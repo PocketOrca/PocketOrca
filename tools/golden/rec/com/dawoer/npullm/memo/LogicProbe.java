@@ -30,6 +30,7 @@ public final class LogicProbe {
         write(new File(outDir, "inject.json"), injectCases());
         write(new File(outDir, "memologic.json"), memoCases());
         write(new File(outDir, "factlogic.json"), factCases());
+        write(new File(outDir, "recall.json"), recallCases());
         System.out.println("logic goldens written to " + outDir.getAbsolutePath());
     }
 
@@ -537,6 +538,193 @@ public final class LogicProbe {
     }
 
     /* ================= 工具 ================= */
+
+    /* ================= Recall（vc233 召回管线） ================= */
+
+    static JSONObject qJ(Recall.Q q) {
+        JSONObject o = new JSONObject();
+        o.put("raw", q.raw);
+        o.put("terms", new JSONArray(q.terms));
+        o.put("ents", new JSONArray(q.ents));
+        o.put("from", q.from);
+        o.put("to", q.to);
+        return o;
+    }
+
+    static JSONObject rowJ(FactLogic.Row r) {
+        JSONObject o = new JSONObject();
+        o.put("id", r.id); o.put("ent", r.ent); o.put("pred", r.pred);
+        if (r.val == null) o.put("val", JSONObject.NULL); else o.put("val", r.val);
+        o.put("ts", r.ts); o.put("alias", r.alias); o.put("kind", r.kind);
+        o.put("tags", r.tags); o.put("src", r.src); o.put("srcRef", r.srcRef);
+        o.put("trust", r.trust); o.put("superseded", r.superseded); o.put("pending", r.pending);
+        o.put("conflictOf", r.conflictOf); o.put("created", r.created); o.put("updated", r.updated);
+        o.put("lastHit", r.lastHit); o.put("hits", r.hits); o.put("deleted", r.deleted);
+        o.put("deletedAt", r.deletedAt);
+        return o;
+    }
+
+    static FactLogic.Row rowOf(JSONObject o) {
+        FactLogic.Row r = new FactLogic.Row();
+        r.id = o.getString("id"); r.ent = o.getString("ent"); r.pred = o.getString("pred");
+        r.val = o.isNull("val") ? null : o.getString("val");
+        r.ts = o.getLong("ts"); r.alias = o.getString("alias"); r.kind = o.getString("kind");
+        r.tags = o.getString("tags"); r.src = o.getString("src"); r.srcRef = o.getString("srcRef");
+        r.trust = o.getDouble("trust"); r.superseded = o.getInt("superseded"); r.pending = o.getInt("pending");
+        r.conflictOf = o.getString("conflictOf"); r.created = o.getLong("created"); r.updated = o.getLong("updated");
+        r.lastHit = o.getLong("lastHit"); r.hits = o.getLong("hits"); r.deleted = o.getInt("deleted");
+        r.deletedAt = o.getLong("deletedAt");
+        return r;
+    }
+
+    static FactLogic.Row mkRow(String id, String ent, String pred, String val,
+                               long ts, double trust, long updated) {
+        FactLogic.Row r = new FactLogic.Row();
+        r.id = id; r.ent = ent; r.pred = pred; r.val = val; r.ts = ts;
+        r.trust = trust; r.updated = updated; r.created = updated;
+        return r;
+    }
+
+    static JSONArray hitsOut(java.util.List<Recall.Hit> hits) {
+        JSONArray a = new JSONArray();
+        for (Recall.Hit h : hits) {
+            JSONObject o = new JSONObject();
+            o.put("id", h.row.id);
+            o.put("score", h.score);
+            o.put("exact", h.exact);
+            a.put(o);
+        }
+        return a;
+    }
+
+    static JSONArray recallCases() throws Exception {
+        JSONArray a = new JSONArray();
+        final long NOW = LogicProbe.NOW;
+        final long DAY = 86400000L;
+
+        // ---- parse：别名/谓词/问句词/停用词 ----
+        String[] qs = {
+            "我妈生日是哪天", "海康威视我持仓多少股", "请问", "我的钱去哪了", "妈妈生日",
+            "妈妈过生日", "我妈的電話", "老婆的爱人", "住在哪", "干什么的", "叫什么名字",
+            "是什么", "", "  ", null, "昨天天气", "今天天气", "前天", "明天", "后天", "大后天",
+            "上个月买的基金", "下个月", "这个月", "上星期", "下星期", "这星期",
+            "上周", "本周", "这周", "下周", "上月", "本月", "下月", "去年", "今年", "明年",
+            "三月十二", "12月6日", "12月6号 妈妈生日", "2026-03-12", "03-12",
+            "客户B7", "客户B71", "我", "娘", "生日生日生日生日生日生日生日生日生日",
+            "a b  c 123 ABC abc", "，。！是了的我", "海康威视持仓 三月十二 是什么"
+        };
+        for (String q : qs) {
+            a.put(c("parse").put("ms", NOW).put("in", q == null ? JSONObject.NULL : q)
+                    .put("out", qJ(Recall.parse(q, NOW)).toString()));
+        }
+
+        // ---- parse：8 词块上限（重复词去重后压满） ----
+        {
+            StringBuilder longQ = new StringBuilder("妈妈生日");
+            for (int i = 0; i < 12; i++) longQ.append(" 词块").append(i);
+            a.put(c("parse").put("ms", NOW).put("in", longQ.toString())
+                    .put("out", qJ(Recall.parse(longQ.toString(), NOW)).toString()));
+        }
+
+        // ---- score：全词/仅实体/trust/新旧/时间窗/精确实体加成/标签/alias 命中 ----
+        {
+            FactLogic.Row rBirth = mkRow("f1", "妈妈", "生日", "三月十二", 0, 0.9, NOW - DAY * 30);
+            FactLogic.Row rPhone = mkRow("f2", "妈妈", "手机号", "13800000000", 0, 0.9, NOW - DAY * 30);
+            FactLogic.Row rTag = mkRow("f3", "妈妈", "备注", "x", 0, 0.9, NOW - DAY * 30); rTag.tags = "生日,家人";
+            FactLogic.Row rAlias = mkRow("f4", "妈妈", "备注", "x", 0, 0.9, NOW - DAY * 30); rAlias.alias = "三月十二";
+            FactLogic.Row rLo = mkRow("f5", "妈妈", "生日", "三月十二", 0, 0.2, NOW - DAY * 30);
+            FactLogic.Row rOld = mkRow("f6", "妈妈", "生日", "三月十二", 0, 0.9, NOW - DAY * 300);
+            FactLogic.Row rNull = null;
+            Recall.Q qa = Recall.parse("妈妈生日", NOW);
+            Recall.Q qWin = Recall.parse("上个月基金", NOW);
+            FactLogic.Row rIn = mkRow("f7", "基金", "买入", "1000", qWin.from + DAY, 0.9, NOW - DAY * 3);
+            FactLogic.Row rOut = mkRow("f8", "基金", "买入", "1000", qWin.from - DAY * 40, 0.9, NOW - DAY * 3);
+            FactLogic.Row rB7 = mkRow("f9", "客户B7", "备注", "x", 0, 0.9, NOW - DAY);
+            Recall.Q qB7 = Recall.parse("客户B7", NOW);
+            Recall.Q qEmpty = Recall.parse("请问", NOW);
+            FactLogic.Row[] rows = {rBirth, rPhone, rTag, rAlias, rLo, rOld, rIn, rOut, rB7};
+            for (FactLogic.Row r : rows) {
+                a.put(c("score").put("ms", NOW).put("row", rowJ(r)).put("q", qJ(qa).toString())
+                        .put("out", String.valueOf(Recall.score(r, qa, NOW))));
+            }
+            a.put(c("score").put("ms", NOW).put("row", JSONObject.NULL).put("q", qJ(qa).toString())
+                    .put("out", String.valueOf(Recall.score(null, qa, NOW))));
+            a.put(c("score").put("ms", NOW).put("row", rowJ(rBirth)).put("q", "null")
+                    .put("out", String.valueOf(Recall.score(rBirth, null, NOW))));
+            a.put(c("score").put("ms", NOW).put("row", rowJ(rBirth)).put("q", qJ(qEmpty).toString())
+                    .put("out", String.valueOf(Recall.score(rBirth, qEmpty, NOW))));
+            a.put(c("score").put("ms", NOW).put("row", rowJ(rIn)).put("q", qJ(qWin).toString())
+                    .put("out", String.valueOf(Recall.score(rIn, qWin, NOW))));
+            a.put(c("score").put("ms", NOW).put("row", rowJ(rOut)).put("q", qJ(qWin).toString())
+                    .put("out", String.valueOf(Recall.score(rOut, qWin, NOW))));
+            a.put(c("score").put("ms", NOW).put("row", rowJ(rB7)).put("q", qJ(qB7).toString())
+                    .put("out", String.valueOf(Recall.score(rB7, qB7, NOW))));
+            // time words → windowStart/windowEnd（逐词钉值）
+            String[] tw = {"大后天", "上个月", "下个月", "这个月", "上星期", "下星期", "这星期",
+                    "今天", "昨天", "前天", "明天", "后天", "上周", "本周", "下周", "上月", "本月", "下月",
+                    "去年", "今年", "明年"};
+            for (String w : tw) {
+                long t = Norm.isoToMs(Norm.date(w, NOW));
+                a.put(c("window").put("ms", NOW).put("w", w).put("t", t)
+                        .put("out", String.valueOf(Recall.windowStart(w, t)) + "," + String.valueOf(Recall.windowEnd(w, t))));
+            }
+        }
+
+        // ---- rank：红线过滤/去重/上限/全不中 ----
+        {
+            Recall.Q qa = Recall.parse("妈妈生日", NOW);
+            java.util.List<FactLogic.Row> rows = new java.util.ArrayList<>();
+            rows.add(mkRow("a1", "妈妈", "生日", "三月十二", 0, 0.9, NOW - DAY * 10));
+            FactLogic.Row sup = mkRow("a2", "妈妈", "生日", "三月初三", 0, 0.9, NOW); sup.superseded = 1;
+            FactLogic.Row pend = mkRow("a3", "妈妈", "生日", "五月五", 0, 0.9, NOW); pend.pending = 1;
+            FactLogic.Row del = mkRow("a4", "妈妈", "生日", "六月六", 0, 0.9, NOW); del.deleted = 1;
+            rows.add(sup); rows.add(pend); rows.add(del);
+            rows.add(mkRow("a5", "妈妈", "手机号", "139", 0, 0.5, NOW - DAY * 10));
+            // 同 (ent,pred) 脏数据去重：后到的分更高必须替换，后到的分低必须保留前者
+            FactLogic.Row d1 = mkRow("d1", "妈妈", "生日", "脏1", 0, 0.5, NOW - DAY * 20);
+            FactLogic.Row d2 = mkRow("d2", "妈妈", "生日", "脏2高", 0, 0.95, NOW - DAY);
+            FactLogic.Row d3 = mkRow("d3", "妈妈", "生日", "脏3低", 0, 0.5, NOW - DAY * 20);
+            rows.add(d1); rows.add(d2); rows.add(d3);
+            rows.add(mkRow("a6", "完全无关", "词", "x", 0, 0.9, NOW));
+            FactLogic.Row neg = mkRow("a7", "妈妈", "生日", "三月十二", 0, 0.1, NOW - DAY * 400); // age 衰减后可能 ≤0.05
+            rows.add(neg);
+            for (int lim : new int[]{5, 1, 0, 25}) {
+                a.put(c("rank").put("ms", NOW).put("limit", lim).put("q", qJ(qa).toString())
+                        .put("rows", rowsToJson(rows))
+                        .put("out", hitsOut(Recall.rank(rows, qa, NOW, lim)).toString()));
+            }
+            a.put(c("rank").put("ms", NOW).put("limit", 5).put("q", "null")
+                    .put("rows", rowsToJson(rows)).put("out", hitsOut(Recall.rank(rows, null, NOW, 5)).toString()));
+            a.put(c("rank").put("ms", NOW).put("limit", 5).put("q", qJ(qa).toString())
+                    .put("rows", JSONObject.NULL)
+                    .put("out", hitsOut(Recall.rank(null, qa, NOW, 5)).toString()));
+        }
+
+        // ---- fallback：trust/7 天/exact=false/上限 ----
+        {
+            java.util.List<FactLogic.Row> fb = new java.util.ArrayList<>();
+            fb.add(mkRow("b1", "今天", "天气", "晴", 0, 0.9, NOW - DAY * 2));
+            fb.add(mkRow("b2", "昨天", "天气", "雨", 0, 0.8, NOW - DAY * 3));
+            fb.add(mkRow("b3", "低信任", "备注", "x", 0, 0.3, NOW - DAY));
+            fb.add(mkRow("b4", "很久", "之前", "y", 0, 0.9, NOW - DAY * 30));
+            fb.add(mkRow("b5", "零时", "间", "z", 0, 0.9, 0)); // base<=0
+            for (int mx : new int[]{2, 0, 99, 1}) {
+                a.put(c("fallback").put("ms", NOW).put("max", mx)
+                        .put("rows", rowsToJson(fb))
+                        .put("out", hitsOut(Recall.fallback(fb, NOW, mx)).toString()));
+            }
+            a.put(c("fallback").put("ms", NOW).put("max", 2)
+                    .put("rows", JSONObject.NULL)
+                    .put("out", hitsOut(Recall.fallback(null, NOW, 2)).toString()));
+        }
+        return a;
+    }
+
+    static JSONArray rowsToJson(java.util.List<FactLogic.Row> rows) {
+        JSONArray a = new JSONArray();
+        for (FactLogic.Row r : rows) a.put(rowJ(r));
+        return a;
+    }
 
     static JSONArray copy(JSONArray a) {
         try { return new JSONArray(a.toString()); } catch (Exception e) { throw new RuntimeException(e); }

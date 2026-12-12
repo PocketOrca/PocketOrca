@@ -17,6 +17,7 @@ mkdir -p "$CLS" "$OUT"
 
 $JDK/javac --release 11 -encoding UTF-8 -nowarn -cp "$JSON" -d "$CLS" \
   "$MEMO/Norm.java" "$MEMO/FactLogic.java" "$MEMO/MemoLogic.java" "$MEMO/InjectLogic.java" \
+  "$MEMO/Recall.java" \
   "$HERE/rec/com/dawoer/npullm/memo/LogicProbe.java"
 
 $JDK/java -Duser.timezone=Asia/Shanghai -Dfile.encoding=UTF-8 -cp "$CLS:$JSON" \
@@ -24,7 +25,7 @@ $JDK/java -Duser.timezone=Asia/Shanghai -Dfile.encoding=UTF-8 -cp "$CLS:$JSON" \
 
 RES="$HERE/../../core/src/jvmTest/resources/golden"
 mkdir -p "$RES"
-for f in inject.json memologic.json factlogic.json; do
+for f in inject.json memologic.json factlogic.json recall.json; do
   cp "$OUT/$f" "$RES/$f"
   echo "copied -> $RES/$f"
 done
