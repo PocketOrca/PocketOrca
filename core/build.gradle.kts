@@ -32,6 +32,14 @@ kotlin {
     }
 }
 
+// jvmTest 必须钉 locale/TZ：sun.jnu.encoding 跟随 LC_ALL，C locale 下中文文件名（设定.md/记忆.md）
+// 会被映射成同一个 "??.md" 互相覆盖 → 文件层 golden 全废（BC-2b/BC-3b 各踩一次）。
+tasks.withType<Test>().configureEach {
+    environment("LC_ALL", "C.UTF-8")
+    environment("TZ", "Asia/Shanghai")
+    jvmArgs("-Dfile.encoding=UTF-8")
+}
+
 android {
     namespace = "com.pocketorca.bot.core"
     compileSdk = 36
