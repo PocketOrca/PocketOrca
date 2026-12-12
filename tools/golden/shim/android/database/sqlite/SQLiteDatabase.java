@@ -162,7 +162,9 @@ public class SQLiteDatabase {
 
     public void beginTransaction() {
         if (txDepth++ > 0) return;
-        txOk = true;
+        // 真机语义：事务默认失败，只有 setTransactionSuccessful 才提交（此处曾误置 true，
+        // 导致抛异常的事务被提交 → 探针录出「失败也落库」的假 golden）
+        txOk = false;
         try {
             c.setAutoCommit(false);
         } catch (Exception e) {
