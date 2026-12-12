@@ -1,0 +1,380 @@
+package com.pocketorca.bot.ui
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pocketorca.bot.core.Settings
+import kotlin.math.roundToInt
+
+/**
+ * 设置面板（对应 web 端 SettingsPanel.tsx）：右侧毛玻璃抽屉。
+ * Base URL / API Key / 拉取模型 + 模型下拉 / 主题色（20 套）/ 字号字色背景 / Mock / 深色 / 毛玻璃开关。
+ */
+@Composable
+fun SettingsPanel(
+    settings: Settings,
+    models: List<String>,
+    fetching: Boolean,
+    fetchError: String,
+    onFetchModels: () -> Unit,
+    onUpdate: (Settings) -> Unit,
+    onDismiss: () -> Unit,
+    onOpenMemory: () -> Unit,
+) {
+    var modelMenu by remember { mutableStateOf(false) }
+
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.38f))
+                .clickable(onClickLabel = "关闭设置") { onDismiss() },
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(340.dp)
+                .align(Alignment.CenterEnd)
+                .glassSurface(
+                    glass = settings.glass,
+                    shape = RoundedCornerShape(topStart = 26.dp, bottomStart = 26.dp),
+                    tint = MaterialTheme.colorScheme.surface,
+                )
+                .verticalScroll(rememberScrollState())
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("设置", fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                Box(
+                    Modifier
+                        .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onDismiss() },
+                    contentAlignment = Alignment.Center,
+                ) { Text("✕", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface) }
+            }
+
+            Label("Base URL（OpenAI 兼容）")
+            OutlinedTextField(
+                value = settings.baseUrl,
+                onValueChange = { onUpdate(settings.copy(baseUrl = it)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text("http://192.168.1.213:8080/v1", fontSize = 13.sp) },
+                shape = RoundedCornerShape(10.dp),
+            )
+
+            Label("API Key（可空）")
+            OutlinedTextField(
+                value = settings.apiKey,
+                onValueChange = { onUpdate(settings.copy(apiKey = it)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                shape = RoundedCornerShape(10.dp),
+            )
+
+            Button(
+                onClick = onFetchModels,
+                enabled = !fetching,
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            ) {
+                Text(if (fetching) "拉取中…" else "拉取模型列表", fontSize = 13.sp)
+            }
+            if (fetchError.isNotBlank()) {
+                Text(fetchError, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+            }
+
+            Label("模型")
+            Box {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        .clickable { modelMenu = true }
+                        .padding(vertical = 12.dp, horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        settings.model.ifBlank { if (models.isEmpty()) "未选择（先拉取）" else "未选择" },
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("▾", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
+                    if (models.isEmpty()) {
+                        DropdownMenuItem(text = { Text("暂无模型，先拉取", fontSize = 13.sp) }, onClick = { modelMenu = false })
+                    }
+                    models.forEach { id ->
+                        DropdownMenuItem(
+                            text = { Text(id, fontSize = 13.sp) },
+                            onClick = {
+                                onUpdate(settings.copy(model = id))
+                                modelMenu = false
+                            },
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+            Spacer(Modifier.height(4.dp))
+
+            Label("主题色（左右滑动）")
+            val accents = AccentPalette.all
+            val selIndex = accents.indexOfFirst { it.id == settings.accent }.coerceAtLeast(0)
+            val accentRow = rememberLazyListState()
+            LaunchedEffect(settings.accent) {
+                accentRow.animateScrollToItem((selIndex - 1).coerceAtLeast(0))
+            }
+            LazyRow(
+                state = accentRow,
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp),
+            ) {
+                itemsIndexed(accents) { _, accent ->
+                    val selected = settings.accent == accent.id
+                    val dot by animateDpAsState(if (selected) 36.dp else 26.dp, label = "dot")
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .clickable(onClickLabel = "主题色 ${accent.label}") {
+                                onUpdate(settings.copy(accent = accent.id))
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(dot)
+                                .clip(CircleShape)
+                                .border(
+                                    2.dp,
+                                    if (selected) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f) else Color.Transparent,
+                                    CircleShape,
+                                )
+                                .padding(3.dp)
+                                .clip(CircleShape)
+                                .background(accent.seed),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) Text("✓", fontSize = 12.sp, color = Color.White)
+                        }
+                    }
+                }
+            }
+            Text(
+                "${accents[selIndex].label} · 共 ${accents.size} 套",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(Modifier.height(6.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+            Spacer(Modifier.height(4.dp))
+
+            Label("文字大小")
+            var dragSize by remember(settings.fontSize) { mutableFloatStateOf(settings.fontSize.toFloat()) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("A", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Slider(
+                    value = dragSize,
+                    onValueChange = { dragSize = it },
+                    onValueChangeFinished = {
+                        val v = dragSize.roundToInt()
+                        if (v != settings.fontSize) onUpdate(settings.copy(fontSize = v))
+                    },
+                    valueRange = 12f..40f,
+                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                )
+                Text("A", fontSize = 24.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(
+                "${dragSize.roundToInt()} sp",
+                fontSize = maxOf(11, dragSize.roundToInt()).sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Label("文字颜色")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FontColorOptions.forEach { opt ->
+                    ChoiceChip(
+                        label = opt.label,
+                        selected = settings.fontColor == opt.id,
+                        dot = messageTextColor(opt.id),
+                        onClick = { onUpdate(settings.copy(fontColor = opt.id)) },
+                    )
+                }
+            }
+
+            Label("背景")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                BgStyleOptions.forEach { opt ->
+                    ChoiceChip(
+                        label = opt.label,
+                        selected = settings.bgStyle == opt.id,
+                        onClick = { onUpdate(settings.copy(bgStyle = opt.id)) },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+            SwitchRow(
+                title = "Mock 模式（断网演示）",
+                checked = settings.useMock,
+                onCheckedChange = { onUpdate(settings.copy(useMock = it)) },
+            )
+            SwitchRow(
+                title = "深色模式",
+                checked = settings.dark,
+                onCheckedChange = { onUpdate(settings.copy(dark = it)) },
+            )
+            SwitchRow(
+                title = "毛玻璃特效",
+                checked = settings.glass,
+                onCheckedChange = { onUpdate(settings.copy(glass = it)) },
+            )
+
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenMemory() }
+                    .padding(vertical = 14.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("记忆", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        "事实 / 原文 / 技能三层，BC 模块接入",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "设置保存在本机。默认端点指向 VM .213:8080（35B）。",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Label(text: String) {
+    Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+}
+
+@Composable
+private fun ChoiceChip(
+    label: String,
+    selected: Boolean,
+    dot: Color? = null,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier = Modifier
+            .clip(shape)
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            )
+            .border(
+                1.dp,
+                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f) else Color.Transparent,
+                shape,
+            )
+            .clickable(onClickLabel = label) { onClick() }
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (dot != null) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            label,
+            fontSize = 12.sp,
+            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}

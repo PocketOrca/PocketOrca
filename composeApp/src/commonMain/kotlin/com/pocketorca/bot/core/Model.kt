@@ -1,0 +1,59 @@
+package com.pocketorca.bot.core
+
+import kotlinx.serialization.Serializable
+
+/**
+ * 数据契约（冻结，对应 PocketOrca-UI src/types/index.ts）。
+ * UI / mock / http / 测试四方引用同一份；memo 平移 KMP 时以此为准。
+ */
+@Serializable
+enum class Role { USER, ASSISTANT }
+
+@Serializable
+data class ChatMessage(
+    val id: Long,
+    val role: Role,
+    val text: String,
+    val streaming: Boolean = false,
+    val done: Boolean = false,
+)
+
+/** 多会话（对应 types/index.ts Conversation；标题=首条消息前 20 字）。 */
+@Serializable
+data class Conversation(
+    val id: String,
+    val title: String,
+    val messages: List<ChatMessage> = emptyList(),
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+)
+
+/** 设置（对应 services/settings.ts Settings，字段名一致）。 */
+@Serializable
+data class Settings(
+    val baseUrl: String = "",
+    val apiKey: String = "",
+    val model: String = "",
+    val dark: Boolean = true,
+    /** 原则 #9：mock 与 http 同接口，断网可跑通全 UI。 */
+    val useMock: Boolean = false,
+    /** 主题色 id（见 ui/AccentPalette：orange/blue/violet/emerald/rose/cyan）。 */
+    val accent: String = "orange",
+    /** 毛玻璃质感开关（iOS 风格半透明 + 背景极光）。 */
+    val glass: Boolean = true,
+    /** 消息正文字号（sp）：13 小 / 15 标准 / 17 大 / 20 特大。 */
+    val fontSize: Int = 15,
+    /** 消息正文颜色：default 默认 / accent 主题色 / soft 柔和灰 / contrast 高对比黑白。 */
+    val fontColor: String = "default",
+    /** 背景：solid 纯色 / effect 纯色+主题特效（默认）/ aurora 极光。 */
+    val bgStyle: String = "effect",
+) {
+    /** 与 web 端 canSend 同口径：有模型名，或开了 mock。 */
+    val canSend: Boolean get() = model.isNotBlank() || useMock
+}
+
+/** 会话标题口径：取前 20 字，超出加省略号。 */
+fun titleOf(firstMessage: String): String {
+    val t = firstMessage.trim()
+    return if (t.length > 20) t.take(20) + "..." else t
+}

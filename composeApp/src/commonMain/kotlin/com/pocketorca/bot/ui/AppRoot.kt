@@ -1,0 +1,218 @@
+package com.pocketorca.bot.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pocketorca.bot.core.ChatService
+import com.pocketorca.bot.core.ChatStore
+import com.pocketorca.bot.core.Persistence
+import com.pocketorca.bot.core.Settings
+import kotlinx.coroutines.launch
+
+private enum class Page { CHAT, MEMORY }
+
+/**
+ * 装配层（对应 web 端 ChatRoute 装配部分）：
+ * 持久化装载、settings 状态、mock/http 切换、两个抽屉（滑入/滑出动画）与记忆页。
+ */
+@Composable
+fun AppRoot(
+    persistence: Persistence,
+    serviceFor: (Settings) -> ChatService,
+) {
+    val scope = rememberCoroutineScope()
+    var settings by remember { mutableStateOf(persistence.loadSettings() ?: Settings()) }
+    var models by remember { mutableStateOf(emptyList<String>()) }
+    var fetching by remember { mutableStateOf(false) }
+    var fetchError by remember { mutableStateOf("") }
+    var showSettings by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf(Page.CHAT) }
+    // 诊断版：上次未捕获崩溃的现场（堆栈 + 埋点），选中可复制
+    var crashText by remember { mutableStateOf(persistence.lastCrash()) }
+
+    val store = remember {
+        ChatStore(scope, serviceFor) { list -> persistence.saveConversations(list) }
+    }
+    LaunchedEffect(Unit) { store.load(persistence.loadConversations()) }
+    val state by store.state.collectAsState()
+
+    fun updateSettings(next: Settings) {
+        settings = next
+        persistence.saveSettings(next)
+    }
+
+    fun fetchModels() {
+        if (fetching) return
+        fetching = true
+        fetchError = ""
+        val snapshot = settings
+        scope.launch {
+            try {
+                val ids = serviceFor(snapshot).listModels(snapshot.baseUrl, snapshot.apiKey)
+                models = ids
+                if (ids.isNotEmpty() && snapshot.model !in ids) {
+                    updateSettings(snapshot.copy(model = ids.first()))
+                }
+            } catch (e: Exception) {
+                fetchError = "拉取模型列表失败：${e.message ?: e::class.simpleName ?: "未知错误"}"
+            } catch (e: Throwable) {
+                fetchError = "拉取模型列表失败（${e::class.simpleName}）：${e.message ?: ""}"
+            } finally {
+                fetching = false
+            }
+        }
+    }
+
+    PocketOrcaTheme(dark = settings.dark, accentId = settings.accent) {
+        Box(Modifier.fillMaxSize()) {
+            when (page) {
+                Page.MEMORY -> MemoryScreen(onBack = { page = Page.CHAT })
+                Page.CHAT -> ChatRoute(
+                    state = state,
+                    settings = settings,
+                    onInput = store::onInput,
+                    onSend = { store.send(settings) },
+                    onStop = store::stop,
+                    onNewChat = store::newChat,
+                    onToggleTheme = { updateSettings(settings.copy(dark = !settings.dark)) },
+                    onOpenHistory = { showHistory = true },
+                    onOpenSettings = { showSettings = true },
+                    onRegen = { index -> store.regen(index, settings) },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = showHistory,
+                enter = slideInHorizontally(animationSpec = tween(260)) { it } + fadeIn(tween(200)),
+                exit = slideOutHorizontally(animationSpec = tween(220)) { it } + fadeOut(tween(160)),
+            ) {
+                HistoryPanel(
+                    conversations = state.conversations,
+                    currentId = state.currentId,
+                    glass = settings.glass,
+                    onSelect = store::switchTo,
+                    onDismiss = { showHistory = false },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = showSettings,
+                enter = slideInHorizontally(animationSpec = tween(260)) { it } + fadeIn(tween(200)),
+                exit = slideOutHorizontally(animationSpec = tween(220)) { it } + fadeOut(tween(160)),
+            ) {
+                SettingsPanel(
+                    settings = settings,
+                    models = models,
+                    fetching = fetching,
+                    fetchError = fetchError,
+                    onFetchModels = ::fetchModels,
+                    onUpdate = ::updateSettings,
+                    onDismiss = { showSettings = false },
+                    onOpenMemory = {
+                        showSettings = false
+                        page = Page.MEMORY
+                    },
+                )
+            }
+
+            if (crashText.isNotBlank()) {
+                CrashCard(
+                    text = crashText,
+                    onDismiss = {
+                        persistence.clearCrash()
+                        crashText = ""
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 崩溃现场卡片：诊断版专用，展示上次闪退的堆栈与埋点，可一键复制给开发者。
+ */
+@Composable
+private fun CrashCard(text: String, onDismiss: () -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(18.dp)
+                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
+                .padding(14.dp),
+        ) {
+            Text(
+                "上次闪退记录（诊断版，请复制发我）",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.error,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text.take(4000),
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Button(onClick = { clipboard.setText(AnnotatedString(text)) }) {
+                    Text("复制全部", fontSize = 13.sp)
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("清除并关闭", fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,435 @@
+package com.pocketorca.bot.ui
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pocketorca.bot.core.ChatMessage
+import com.pocketorca.bot.core.ChatState
+import com.pocketorca.bot.core.Role
+import com.pocketorca.bot.core.Settings
+import kotlinx.coroutines.launch
+
+/**
+ * 对话主屏（对应 web 端 ChatRoute + TopBar + MessageList + InputBar）。
+ * 视觉：主题极光背景 + 毛玻璃浮层（顶栏/输入区）+ 全局动效（极光漂移/消息入场/光标脉冲）。
+ */
+@Composable
+fun ChatRoute(
+    state: ChatState,
+    settings: Settings,
+    onInput: (String) -> Unit,
+    onSend: () -> Unit,
+    onStop: () -> Unit,
+    onNewChat: () -> Unit,
+    onToggleTheme: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onRegen: (Int) -> Unit,
+) {
+    val messages = state.messages
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    var copiedIndex by remember { mutableStateOf(-1) }
+
+    // 反向列表（reverseLayout）：index 0 固定在底部，流式增长天然贴底，不再依赖逐帧补滚动。
+    // 用户上拖即离开 index 0，新内容不会把画面拽回；回到底部（或点「↓」）才恢复跟随。
+    val atBottom by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 24
+        }
+    }
+
+    // 消息数量变化（发送 / 重新生成）或切换会话 → 回到底部。
+    LaunchedEffect(state.currentId, messages.size) {
+        if (messages.isEmpty()) return@LaunchedEffect
+        listState.animateScrollToItem(0)
+    }
+
+    Box(Modifier.fillMaxSize().imePadding()) {
+        ThemeBackground(style = settings.bgStyle)
+
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (messages.isEmpty()) {
+                    EmptyState()
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        reverseLayout = true,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 78.dp, bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        val display = messages.asReversed()
+                        itemsIndexed(display, key = { _, m -> m.id }) { i, msg ->
+                            val orig = messages.lastIndex - i
+                            MessageRow(
+                                modifier = Modifier,
+                                msg = msg,
+                                fontSp = settings.fontSize,
+                                textColor = messageTextColor(settings.fontColor),
+                                copied = copiedIndex == orig,
+                                onCopy = {
+                                    clipboard.setText(AnnotatedString(msg.text))
+                                    copiedIndex = orig
+                                },
+                                onRegen = { onRegen(orig) },
+                            )
+                        }
+                    }
+                }
+                if (!atBottom && messages.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 16.dp, bottom = 12.dp)
+                            .size(38.dp)
+                            .glassSurface(glass = settings.glass, shape = CircleShape)
+                            .clip(CircleShape)
+                            .clickable(onClickLabel = "回到底部") {
+                                scope.launch {
+                                    listState.animateScrollToItem(0)
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("↓", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+
+            if (state.error.isNotBlank() || state.stats.isNotBlank()) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp, vertical = 2.dp),
+                ) {
+                    if (state.error.isNotBlank()) {
+                        Text("⚠ ${state.error}", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    }
+                    if (state.stats.isNotBlank()) {
+                        Text(state.stats, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+
+            InputArea(
+                input = state.input,
+                streaming = state.streaming,
+                canSend = state.input.isNotBlank() && settings.canSend,
+                glass = settings.glass,
+                onInput = onInput,
+                onSend = onSend,
+                onStop = onStop,
+            )
+        }
+
+        TopBarRow(
+            modifier = Modifier.align(Alignment.TopCenter),
+            modelLabel = if (settings.useMock) "Mock · 离线演示" else settings.model.ifBlank { "未连接" },
+            dark = settings.dark,
+            glass = settings.glass,
+            onOpenHistory = onOpenHistory,
+            onNewChat = onNewChat,
+            onToggleTheme = onToggleTheme,
+            onOpenSettings = onOpenSettings,
+        )
+    }
+}
+
+@Composable
+private fun TopBarRow(
+    modifier: Modifier = Modifier,
+    modelLabel: String,
+    dark: Boolean,
+    glass: Boolean,
+    onOpenHistory: () -> Unit,
+    onNewChat: () -> Unit,
+    onToggleTheme: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .fillMaxWidth()
+            .glassSurface(glass = glass, shape = RoundedCornerShape(22.dp))
+            .height(50.dp)
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("🐋", fontSize = 17.sp, modifier = Modifier.padding(start = 6.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            modelLabel,
+            fontSize = 14.sp,
+            maxLines = 1,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        TopIcon("☰", "历史对话", onOpenHistory)
+        TopIcon("＋", "新对话", onNewChat)
+        TopIcon(if (dark) "🌙" else "☀️", "明暗切换", onToggleTheme)
+        TopIcon("⚙", "设置", onOpenSettings)
+    }
+}
+
+@Composable
+private fun TopIcon(glyph: String, label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minWidth = 42.dp, minHeight = 42.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClickLabel = label) { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(glyph, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+private fun EmptyState() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("🐋", fontSize = 56.sp)
+            Spacer(Modifier.height(12.dp))
+            Text("PocketOrca", fontSize = 18.sp, color = MaterialTheme.colorScheme.onBackground)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "连接本地模型，开始对话",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MessageRow(
+    modifier: Modifier = Modifier,
+    msg: ChatMessage,
+    fontSp: Int,
+    textColor: Color,
+    copied: Boolean,
+    onCopy: () -> Unit,
+    onRegen: () -> Unit,
+) {
+    if (msg.role == Role.USER) {
+        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 300.dp)
+                    .background(
+                        MaterialTheme.colorScheme.primary,
+                        RoundedCornerShape(18.dp, 18.dp, 5.dp, 18.dp),
+                    )
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    msg.text,
+                    fontSize = fontSp.sp,
+                    lineHeight = (fontSp * 1.5f).sp,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
+            }
+        }
+    } else {
+        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("🐋", fontSize = 14.sp)
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    if (msg.text.isNotEmpty()) {
+                        Text(
+                            msg.text,
+                            fontSize = fontSp.sp,
+                            lineHeight = (fontSp * 1.5f).sp,
+                            color = textColor,
+                        )
+                    } else if (msg.streaming) {
+                        ThinkingDots(fontSp)
+                    }
+                    if (msg.streaming && msg.text.isNotEmpty()) {
+                        StreamingCursor(fontSp)
+                    }
+                }
+                if (msg.done && msg.text.isNotBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = onCopy, modifier = Modifier.height(38.dp)) {
+                            Text(if (copied) "已复制" else "复制", fontSize = 12.sp)
+                        }
+                        TextButton(onClick = onRegen, modifier = Modifier.height(38.dp)) {
+                            Text("重新生成", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 首字未到时的三点波浪：比静态「…」更能说明"在等模型"，避免用户以为卡死。
+ * 只用一个无限动画驱动三个相位，开销极低。
+ */
+@Composable
+private fun ThinkingDots(fontSp: Int) {
+    val t by rememberInfiniteTransition(label = "dots").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1150, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "dotsT",
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.height((fontSp * 1.5f).dp),
+    ) {
+        repeat(3) { i ->
+            val phase = ((t - i * 0.17f) % 1f + 1f) % 1f
+            val lift = kotlin.math.sin(phase.toDouble() * kotlin.math.PI).toFloat()
+            Box(
+                Modifier
+                    .padding(horizontal = 2.5.dp)
+                    .offset(y = (-3.5f * lift).dp)
+                    .size(6.dp)
+                    .alpha(0.3f + 0.7f * lift)
+                    .background(MaterialTheme.colorScheme.primary, CircleShape),
+            )
+        }
+    }
+}
+
+/** 流式光标：细圆角条整体呼吸（不整块闪烁），与文字底对齐且略微上提，不压行距。 */
+@Composable
+private fun StreamingCursor(fontSp: Int) {
+    val a by rememberInfiniteTransition(label = "cursor").animateFloat(
+        initialValue = 0.9f,
+        targetValue = 0.25f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 820, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "cursorA",
+    )
+    Box(
+        Modifier
+            .padding(start = 3.dp)
+            .offset(y = (-(fontSp * 0.18f)).dp)
+            .size(width = 3.dp, height = (fontSp * 1.05f).dp)
+            .alpha(a)
+            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)),
+    )
+}
+
+@Composable
+private fun InputArea(
+    input: String,
+    streaming: Boolean,
+    canSend: Boolean,
+    glass: Boolean,
+    onInput: (String) -> Unit,
+    onSend: () -> Unit,
+    onStop: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .glassSurface(glass = glass, shape = RoundedCornerShape(24.dp))
+                .padding(8.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            OutlinedTextField(
+                value = input,
+                onValueChange = onInput,
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("输入消息…", fontSize = 15.sp) },
+                maxLines = 5,
+                shape = RoundedCornerShape(18.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                    unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                ),
+            )
+            Spacer(Modifier.width(8.dp))
+            Button(
+                onClick = { if (streaming) onStop() else onSend() },
+                enabled = streaming || canSend,
+                modifier = Modifier.height(54.dp).widthIn(min = 72.dp),
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+            ) {
+                Text(if (streaming) "停止" else "发送", fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+

@@ -1,0 +1,9 @@
+.gradle/
+build/
+*/build/
+.kotlin/
+local.properties
+*.apk
+*.aab
+.idea/
+.DS_Store
