@@ -1,0 +1,481 @@
+[
+  {
+    "call": "parse",
+    "in": "- [事实] 12-06 妈妈：生日 = 三月十二 (src:chat)",
+    "out": "{\"val\":\"三月十二\",\"mmdd\":\"12-06\",\"pred\":\"生日\",\"src\":\"chat\",\"cat\":\"事实\",\"raw\":\"- [事实] 12-06 妈妈：生日 = 三月十二 (src:chat)\",\"ent\":\"妈妈\",\"ok\":true}"
+  },
+  {
+    "call": "parse",
+    "in": "- [偏好] 12-06 我: 偏好 = 了吗 (src:import)",
+    "out": "{\"val\":\"了吗\",\"mmdd\":\"12-06\",\"pred\":\"偏好\",\"src\":\"import\",\"cat\":\"偏好\",\"raw\":\"- [偏好] 12-06 我: 偏好 = 了吗 (src:import)\",\"ent\":\"我\",\"ok\":true}"
+  },
+  {
+    "call": "parse",
+    "in": "- [事实] 妈妈：生日 = 三月十二",
+    "out": "{\"val\":\"三月十二\",\"mmdd\":\"\",\"pred\":\"生日\",\"src\":\"user\",\"cat\":\"事实\",\"raw\":\"- [事实] 妈妈：生日 = 三月十二\",\"ent\":\"妈妈\",\"ok\":true}"
+  },
+  {
+    "call": "parse",
+    "in": "- [事实] 12-06 我 说 (src:import) 然后呢",
+    "out": "{\"val\":\"\",\"mmdd\":\"12-06\",\"pred\":\"\",\"src\":\"import\",\"cat\":\"事实\",\"raw\":\"- [事实] 12-06 我 说 (src:import) 然后呢\",\"ent\":\"\",\"ok\":false}"
+  },
+  {
+    "call": "parse",
+    "in": "随便写一句不是条目",
+    "out": "{\"val\":\"\",\"mmdd\":\"\",\"pred\":\"\",\"src\":\"user\",\"cat\":\"事实\",\"raw\":\"随便写一句不是条目\",\"ent\":\"\",\"ok\":false}"
+  },
+  {
+    "call": "parse",
+    "in": "- [事实] 12-06 缺等号",
+    "out": "{\"val\":\"\",\"mmdd\":\"12-06\",\"pred\":\"\",\"src\":\"user\",\"cat\":\"事实\",\"raw\":\"- [事实] 12-06 缺等号\",\"ent\":\"\",\"ok\":false}"
+  },
+  {
+    "call": "parse",
+    "in": "- [事实] 12-06 ：生日 = 三月十二",
+    "out": "{\"val\":\"\",\"mmdd\":\"12-06\",\"pred\":\"\",\"src\":\"user\",\"cat\":\"事实\",\"raw\":\"- [事实] 12-06 ：生日 = 三月十二\",\"ent\":\"\",\"ok\":false}"
+  },
+  {
+    "call": "parse",
+    "in": "- [事实] 12-06 妈妈：生日 = ",
+    "out": "{\"val\":\"\",\"mmdd\":\"12-06\",\"pred\":\"\",\"src\":\"user\",\"cat\":\"事实\",\"raw\":\"- [事实] 12-06 妈妈：生日 = \",\"ent\":\"妈妈\",\"ok\":false}"
+  },
+  {
+    "call": "parse",
+    "in": "- [事实] 12-06 妈妈：生日 = 三月十二 (src:user) 追加",
+    "out": "{\"val\":\"三月十二 追加\",\"mmdd\":\"12-06\",\"pred\":\"生日\",\"src\":\"user\",\"cat\":\"事实\",\"raw\":\"- [事实] 12-06 妈妈：生日 = 三月十二 (src:user) 追加\",\"ent\":\"妈妈\",\"ok\":true}"
+  },
+  {
+    "call": "parse",
+    "in": "  - [习惯] 12-06 我：作息 = 早睡  ",
+    "out": "{\"val\":\"早睡\",\"mmdd\":\"12-06\",\"pred\":\"作息\",\"src\":\"user\",\"cat\":\"习惯\",\"raw\":\"  - [习惯] 12-06 我：作息 = 早睡  \",\"ent\":\"我\",\"ok\":true}"
+  },
+  {
+    "call": "parse",
+    "in": "- [偏好]　12-06　我：偏好 = 全角空格",
+    "out": "{\"val\":\"全角空格\",\"mmdd\":\"\",\"pred\":\"偏好\",\"src\":\"user\",\"cat\":\"偏好\",\"raw\":\"- [偏好]　12-06　我：偏好 = 全角空格\",\"ent\":\"　12-06　我\",\"ok\":true}"
+  },
+  {
+    "call": "parseAll",
+    "in": "- [事实] 12-06 妈妈：生日 = 三月十二 (src:chat)\n\n前言\n- [偏好] 12-06 我：偏好 = 简洁 (src:user)\n",
+    "out": "[{\"val\":\"三月十二\",\"mmdd\":\"12-06\",\"pred\":\"生日\",\"src\":\"chat\",\"cat\":\"事实\",\"raw\":\"- [事实] 12-06 妈妈：生日 = 三月十二 (src:chat)\",\"ent\":\"妈妈\",\"ok\":true},{\"val\":\"\",\"mmdd\":\"\",\"pred\":\"\",\"src\":\"user\",\"cat\":\"事实\",\"raw\":\"前言\",\"ent\":\"\",\"ok\":false},{\"val\":\"简洁\",\"mmdd\":\"12-06\",\"pred\":\"偏好\",\"src\":\"user\",\"cat\":\"偏好\",\"raw\":\"- [偏好] 12-06 我：偏好 = 简洁 (src:user)\",\"ent\":\"我\",\"ok\":true}]"
+  },
+  {
+    "call": "kindOf",
+    "in": "事实",
+    "out": "fact"
+  },
+  {
+    "call": "kindOf",
+    "in": "偏好",
+    "out": "pref"
+  },
+  {
+    "call": "kindOf",
+    "in": "习惯",
+    "out": "habit"
+  },
+  {
+    "call": "kindOf",
+    "in": "身份",
+    "out": "profile"
+  },
+  {
+    "call": "kindOf",
+    "in": "备注",
+    "out": "note"
+  },
+  {
+    "call": "kindOf",
+    "in": "pref",
+    "out": "pref"
+  },
+  {
+    "call": "kindOf",
+    "in": "habit",
+    "out": "habit"
+  },
+  {
+    "call": "kindOf",
+    "in": "profile",
+    "out": "profile"
+  },
+  {
+    "call": "kindOf",
+    "in": "note",
+    "out": "note"
+  },
+  {
+    "call": "kindOf",
+    "in": "其它",
+    "out": "fact"
+  },
+  {
+    "call": "kindOf",
+    "in": "",
+    "out": "fact"
+  },
+  {
+    "call": "catOf",
+    "in": "fact",
+    "out": "事实"
+  },
+  {
+    "call": "catOf",
+    "in": "pref",
+    "out": "偏好"
+  },
+  {
+    "call": "catOf",
+    "in": "habit",
+    "out": "习惯"
+  },
+  {
+    "call": "catOf",
+    "in": "profile",
+    "out": "身份"
+  },
+  {
+    "call": "catOf",
+    "in": "note",
+    "out": "备注"
+  },
+  {
+    "call": "catOf",
+    "in": "other",
+    "out": "事实"
+  },
+  {
+    "call": "catOf",
+    "in": "",
+    "out": "事实"
+  },
+  {
+    "call": "catOfLine",
+    "in": "- [偏好] 12-06 我：偏好 = 简洁",
+    "out": "偏好"
+  },
+  {
+    "call": "catOfLine",
+    "in": "x[错误]y",
+    "out": "错误"
+  },
+  {
+    "call": "catOfLine",
+    "in": "no bracket]",
+    "out": "事实"
+  },
+  {
+    "call": "catOfLine",
+    "in": "- [  习惯  ] z",
+    "out": "习惯"
+  },
+  {
+    "call": "catOfLine",
+    "in": "",
+    "out": "事实"
+  },
+  {
+    "call": "catOfLine",
+    "in": null,
+    "out": "事实"
+  },
+  {
+    "call": "line",
+    "row": {
+      "val": "三月十二",
+      "trust": 0.9,
+      "src": "user",
+      "kind": "fact",
+      "created": 0,
+      "pending": 0,
+      "ent": "妈妈",
+      "hits": 0,
+      "deleted": 0,
+      "pred": "生日",
+      "id": "",
+      "superseded": 0,
+      "updated": 0,
+      "ts": 0
+    },
+    "mark": "",
+    "out": "- [事实] 妈妈：生日 = 三月十二 (src:user)"
+  },
+  {
+    "call": "line",
+    "row": {
+      "val": "三月十二",
+      "trust": 0.65,
+      "src": "llm",
+      "kind": "fact",
+      "created": 0,
+      "pending": 0,
+      "ent": "妈妈",
+      "hits": 0,
+      "deleted": 0,
+      "pred": "生日",
+      "id": "",
+      "superseded": 0,
+      "updated": 0,
+      "ts": 0
+    },
+    "mark": "确",
+    "out": "- [测] 妈妈：生日 = 三月十二 (src:llm)"
+  },
+  {
+    "call": "line",
+    "row": {
+      "val": "随手记",
+      "trust": 0.5,
+      "src": "user",
+      "kind": "note",
+      "created": 0,
+      "pending": 0,
+      "ent": "我",
+      "hits": 0,
+      "deleted": 0,
+      "pred": "备注",
+      "id": "",
+      "superseded": 0,
+      "updated": 0,
+      "ts": 0
+    },
+    "mark": "确",
+    "out": "随手记"
+  },
+  {
+    "call": "render",
+    "rows": [
+      {
+        "val": "三月十二",
+        "trust": 0.9,
+        "src": "user",
+        "kind": "fact",
+        "created": 0,
+        "pending": 0,
+        "ent": "妈妈",
+        "hits": 0,
+        "deleted": 0,
+        "pred": "生日",
+        "id": "",
+        "superseded": 0,
+        "updated": 0,
+        "ts": 0
+      },
+      {
+        "val": "三月十二",
+        "trust": 0.65,
+        "src": "llm",
+        "kind": "fact",
+        "created": 0,
+        "pending": 0,
+        "ent": "妈妈",
+        "hits": 0,
+        "deleted": 0,
+        "pred": "生日",
+        "id": "",
+        "superseded": 0,
+        "updated": 0,
+        "ts": 0
+      },
+      {
+        "val": "随手记",
+        "trust": 0.5,
+        "src": "user",
+        "kind": "note",
+        "created": 0,
+        "pending": 0,
+        "ent": "我",
+        "hits": 0,
+        "deleted": 0,
+        "pred": "备注",
+        "id": "",
+        "superseded": 0,
+        "updated": 0,
+        "ts": 0
+      }
+    ],
+    "out": "- [事实] 妈妈：生日 = 三月十二 (src:user)\n- [测] 妈妈：生日 = 三月十二 (src:llm)\n随手记\n"
+  },
+  {
+    "call": "decide",
+    "new": "三月十二 ",
+    "src": "user",
+    "old": "三月十二",
+    "out": "same"
+  },
+  {
+    "call": "decide",
+    "new": "三月十三",
+    "src": "user",
+    "old": "三月十二",
+    "out": "replace"
+  },
+  {
+    "call": "decide",
+    "new": "三月十三",
+    "src": "import",
+    "old": "三月十二",
+    "out": "conflict"
+  },
+  {
+    "call": "residentScore",
+    "trust": 1,
+    "hits": 0,
+    "created": 0,
+    "now": 1797037200000,
+    "updated": 1796950800000,
+    "out": "0.6933333333333334"
+  },
+  {
+    "call": "residentScore",
+    "trust": 0.65,
+    "hits": 10,
+    "created": 1788397200000,
+    "now": 1797037200000,
+    "updated": 1793581200000,
+    "out": "0.625"
+  },
+  {
+    "call": "decayDue",
+    "trust": 0.65,
+    "hits": 0,
+    "now": 1797037200000,
+    "updated": 1791853200000,
+    "out": "true"
+  },
+  {
+    "call": "decayDue",
+    "trust": 0.65,
+    "hits": 0,
+    "now": 1797037200000,
+    "updated": 1791853200001,
+    "out": "false"
+  },
+  {
+    "call": "decayDue",
+    "trust": 1,
+    "hits": 0,
+    "now": 1797037200000,
+    "updated": 1789261200000,
+    "out": "false"
+  },
+  {
+    "call": "uuidV7",
+    "a": 4660,
+    "b": 773738363261118345,
+    "ms": 1797037200000,
+    "out": "01a267c3-9280-7412-8abc-def123456789"
+  },
+  {
+    "call": "plan",
+    "md": "- [事实] 12-06 妈妈：生日 = 三月十三 (src:user)\n前言保留\n- [事实] 12-06 我：咖啡 = 不加糖 (src:user)\n",
+    "now": 1797037200000,
+    "rows": [
+      {
+        "val": "三月十二",
+        "trust": 0.9,
+        "src": "user",
+        "kind": "fact",
+        "created": 0,
+        "pending": 0,
+        "ent": "妈妈",
+        "hits": 0,
+        "deleted": 0,
+        "pred": "生日",
+        "id": "",
+        "superseded": 0,
+        "updated": 0,
+        "ts": 0
+      },
+      {
+        "val": "杭州",
+        "trust": 0.9,
+        "src": "user",
+        "kind": "fact",
+        "created": 0,
+        "pending": 0,
+        "ent": "我",
+        "hits": 0,
+        "deleted": 0,
+        "pred": "城市",
+        "id": "",
+        "superseded": 0,
+        "updated": 0,
+        "ts": 0
+      },
+      {
+        "val": "五月一日",
+        "trust": 0.9,
+        "src": "user",
+        "kind": "fact",
+        "created": 0,
+        "pending": 0,
+        "ent": "老婆",
+        "hits": 0,
+        "deleted": 0,
+        "pred": "生日",
+        "id": "",
+        "superseded": 0,
+        "updated": 0,
+        "ts": 0
+      }
+    ],
+    "out": "[{\"entry\":{\"val\":\"三月十三\",\"mmdd\":\"12-06\",\"pred\":\"生日\",\"src\":\"user\",\"cat\":\"事实\",\"raw\":\"- [事实] 12-06 妈妈：生日 = 三月十三 (src:user)\",\"ent\":\"妈妈\",\"ok\":true},\"kind\":2,\"old\":{\"val\":\"三月十二\",\"trust\":0.9,\"src\":\"user\",\"kind\":\"fact\",\"created\":0,\"pending\":0,\"ent\":\"妈妈\",\"hits\":0,\"deleted\":0,\"pred\":\"生日\",\"id\":\"\",\"superseded\":0,\"updated\":0,\"ts\":0}},{\"entry\":{\"val\":\"\",\"mmdd\":\"\",\"pred\":\"\",\"src\":\"user\",\"cat\":\"事实\",\"raw\":\"前言保留\",\"ent\":\"\",\"ok\":false},\"kind\":5,\"old\":null},{\"entry\":{\"val\":\"不加糖\",\"mmdd\":\"12-06\",\"pred\":\"咖啡\",\"src\":\"user\",\"cat\":\"事实\",\"raw\":\"- [事实] 12-06 我：咖啡 = 不加糖 (src:user)\",\"ent\":\"我\",\"ok\":true},\"kind\":1,\"old\":null},{\"entry\":null,\"kind\":4,\"old\":{\"val\":\"杭州\",\"trust\":0.9,\"src\":\"user\",\"kind\":\"fact\",\"created\":0,\"pending\":0,\"ent\":\"我\",\"hits\":0,\"deleted\":0,\"pred\":\"城市\",\"id\":\"\",\"superseded\":0,\"updated\":0,\"ts\":0}},{\"entry\":null,\"kind\":4,\"old\":{\"val\":\"五月一日\",\"trust\":0.9,\"src\":\"user\",\"kind\":\"fact\",\"created\":0,\"pending\":0,\"ent\":\"老婆\",\"hits\":0,\"deleted\":0,\"pred\":\"生日\",\"id\":\"\",\"superseded\":0,\"updated\":0,\"ts\":0}}]"
+  },
+  {
+    "call": "planSummary",
+    "md": "- [事实] 12-06 妈妈：生日 = 三月十三 (src:user)\n前言保留\n- [事实] 12-06 我：咖啡 = 不加糖 (src:user)\n",
+    "now": 1797037200000,
+    "rows": [
+      {
+        "val": "三月十二",
+        "trust": 0.9,
+        "src": "user",
+        "kind": "fact",
+        "created": 0,
+        "pending": 0,
+        "ent": "妈妈",
+        "hits": 0,
+        "deleted": 0,
+        "pred": "生日",
+        "id": "",
+        "superseded": 0,
+        "updated": 0,
+        "ts": 0
+      },
+      {
+        "val": "杭州",
+        "trust": 0.9,
+        "src": "user",
+        "kind": "fact",
+        "created": 0,
+        "pending": 0,
+        "ent": "我",
+        "hits": 0,
+        "deleted": 0,
+        "pred": "城市",
+        "id": "",
+        "superseded": 0,
+        "updated": 0,
+        "ts": 0
+      },
+      {
+        "val": "五月一日",
+        "trust": 0.9,
+        "src": "user",
+        "kind": "fact",
+        "created": 0,
+        "pending": 0,
+        "ent": "老婆",
+        "hits": 0,
+        "deleted": 0,
+        "pred": "生日",
+        "id": "",
+        "superseded": 0,
+        "updated": 0,
+        "ts": 0
+      }
+    ],
+    "out": "新增 1 · 覆盖 1 · 未变 0 · 删除 2 · 备注 1"
+  }
+]

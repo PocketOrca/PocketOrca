@@ -118,6 +118,28 @@ public final class GoldenRecorder {
 
         port.inject(msgs);
 
+        // BC-2b：把块组装的「输入」一并落盘，Kotlin 侧才能只重放 InjectLogic+MemoLogic
+        // （Recall/FactStore 未平移前不参与对拍）。today 从旧块里抽，旧 buildFor 用的是真实时钟。
+        String block = port.frozenBlock();
+        String settingNow = store.read(MemoStore.SETTING).trim();
+        List<String> hits = port.frozenHits();
+        List<String> resident = store.residentLines(hits);
+        int ver = store.blockVersion();
+        String today = "";
+        int ti = block.indexOf("[今天] ");
+        if (ti >= 0) {
+            int te = block.indexOf('\n', ti);
+            today = block.substring(ti, te < 0 ? block.length() : te);
+        }
+        // 自检：用落盘输入重建块，若与旧端口产出不等，说明输入没抓全 / 语义有副作用
+        if (block.length() > 0) {
+            MemoLogic.Block re = MemoLogic.build(settingNow, null, resident, hits, ver, today);
+            if (!block.equals(re.text)) {
+                System.out.println("WARN " + name + " rebuild mismatch: golden=" + block.length()
+                        + " rebuilt=" + re.text.length());
+            }
+        }
+
         JSONObject golden = new JSONObject();
         golden.put("case", name);
         golden.put("now", now);
@@ -125,11 +147,17 @@ public final class GoldenRecorder {
         golden.put("injectOn", injectOn);
         golden.put("factsOn", factsOn);
         golden.put("setting", setting);
+        golden.put("settingTrimmed", settingNow);
         golden.put("query", query);
         golden.put("fixture", fixture);
         golden.put("messages", msgs);
-        golden.put("block", port.frozenBlock());
-        golden.put("hits", new JSONArray(port.frozenHits()));
+        golden.put("block", block);
+        golden.put("hits", new JSONArray(hits));
+        golden.put("resident", new JSONArray(resident));
+        golden.put("ver", ver);
+        golden.put("today", today);
+        golden.put("s0", store.s0Text());
+        golden.put("messagesStr", msgs.toString());
         golden.put("blockVersion", store.blockVersion());
         golden.put("s0Md5", md5(InjectLogic.S0));
         golden.put("messagesMd5", md5(msgs.toString()));

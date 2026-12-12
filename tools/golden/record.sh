@@ -2,6 +2,10 @@
 # BC-1 golden 录制：旧 Java 源码（只读）+ android shim + org-json，JVM 上跑真实注入链。
 # 用法：tools/golden/record.sh [nowMs]
 set -euo pipefail
+# 必须钉 UTF-8 locale：LC_ALL=C 时 JVM 的 sun.jnu.encoding=ASCII，中文文件名（设定.md/记忆.md…）
+# 会被映射成同一个 "??.md"，五个记忆文件互相覆盖 → golden 块内容语义错误（BC-2b 实测）。
+export LC_ALL=${GOLDEN_LC_ALL:-C.UTF-8}
+export TZ=${GOLDEN_TZ:-Asia/Shanghai}
 ROOT=/home/user/npu-llm-apk
 HERE=$(cd "$(dirname "$0")" && pwd)
 JDK=$HOME/llama-apk/sdk/jdk21/bin
