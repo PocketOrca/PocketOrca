@@ -1,0 +1,25 @@
+{
+  "query": "妈妈生日是哪天",
+  "s0Md5": "e3d7f7f384aa2c4e3c78a3dad5346e40",
+  "factsOn": true,
+  "setting": "你是小王的对象助手，称呼我老板。",
+  "fixture": [{
+    "val": "三月十二",
+    "trust": 0.9,
+    "pred": "生日",
+    "ent": "妈妈",
+    "ts": 1794445200000
+  }],
+  "hits": [],
+  "messagesMd5": "399d997b1dcd191208be878b04098d42",
+  "now": 1797037200000,
+  "injectOn": false,
+  "messages": [{
+    "role": "user",
+    "content": "妈妈生日是哪天"
+  }],
+  "block": "",
+  "window": 2048,
+  "blockVersion": 1,
+  "case": "inject_off"
+}
