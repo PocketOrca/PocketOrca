@@ -77,4 +77,103 @@ class DbSmokeTest {
         assertEquals(setOf("三月十二", "五月一日"), vals.toSet())
         d.close()
     }
+
+    // ---- BC-3 步骤 0：Db 三缺口 ----
+
+    @Test
+    fun execReturnsAffectedRowCount() {
+        val d = db()
+        val ins = "INSERT INTO facts(id,ent,pred,val,ts,created,updated) VALUES(?,?,?,?,0,0,0)"
+        assertEquals(1, d.exec(ins, listOf("1", "我", "城市", "杭州")))
+        assertEquals(1, d.exec(ins, listOf("2", "我", "国家", "中国")))
+        // 旧码 `db().update(...)>0` 判成功的形态
+        assertEquals(1, d.exec("UPDATE facts SET val=? WHERE id=? AND deleted=0", listOf("苏州", "1")))
+        assertEquals(0, d.exec("UPDATE facts SET val=? WHERE id=? AND deleted=0", listOf("苏州", "nope")))
+        assertEquals(1, d.exec("DELETE FROM facts WHERE id=?", listOf("2")))
+        assertEquals(0, d.exec("DELETE FROM facts WHERE id=?", listOf("2")))
+        d.close()
+    }
+
+    @Test
+    fun insertReturnsRowIdLikeAndroid() {
+        val d = db()
+        val cols = listOf("cid", "started_ts", "model", "engine", "ctx", "maxtok", "caps")
+        val id1 = d.insert("seg", cols, listOf("c1", 100L, "m", "e", 4096L, 512L, ""))
+        val id2 = d.insert("seg", cols, listOf("c1", 200L, "m", "e", 4096L, 512L, ""))
+        assertEquals(true, id1 > 0)
+        assertEquals(id1 + 1, id2) // AUTOINCREMENT 连号
+        // msg 表：旧码 `long id=db.insert("msg",...)` 后 `id>0`
+        val mid = d.insert(
+            "msg",
+            listOf("cid", "role", "content", "ts"),
+            listOf("c1", "user", "你好", 100L),
+        )
+        assertEquals(true, mid > 0)
+        assertEquals(mid, d.longOrZero("SELECT id FROM msg WHERE cid='c1' AND content='你好'"))
+        d.close()
+    }
+
+    @Test
+    fun insertIgnoreReturnsMinusOneAndKeepsFirstRow() {
+        val d = db()
+        val cols = listOf("id", "ent", "pred", "val", "ts", "created", "updated")
+        val first = d.insert("facts", cols, listOf("a", "我", "城市", "杭州", 0L, 0L, 0L))
+        assertEquals(true, first > 0)
+        // 同 (ent,pred) live 冲突：IGNORE → -1，且不覆盖
+        val dup = d.insert("facts", cols, listOf("b", "我", "城市", "上海", 0L, 0L, 0L), Conflict.IGNORE)
+        assertEquals(-1L, dup)
+        assertEquals("杭州", d.stringOrNull("SELECT val FROM facts WHERE id='a'"))
+        assertEquals(1L, d.longOrZero("SELECT COUNT(*) FROM facts"))
+        // REPLACE：主键/唯一冲突时替换，rowid 换新
+        val rep = d.insert("facts", cols, listOf("a", "我", "城市", "北京", 0L, 0L, 0L), Conflict.REPLACE)
+        assertEquals(true, rep > 0)
+        assertEquals("北京", d.stringOrNull("SELECT val FROM facts WHERE id='a'"))
+        assertEquals(1L, d.longOrZero("SELECT COUNT(*) FROM facts"))
+        d.close()
+    }
+
+    @Test
+    fun foreignKeysPragmaIsOn() {
+        val d = db()
+        assertEquals(1L, d.longOrZero("PRAGMA foreign_keys"))
+        d.close()
+    }
+
+    @Test
+    fun concurrentWritersAreSerialized() {
+        val d = db()
+        val threads = 8
+        val per = 25
+        val errs = java.util.Collections.synchronizedList(ArrayList<Throwable>())
+        val ts = (0 until threads).map { t ->
+            Thread {
+                try {
+                    repeat(per) { i ->
+                        d.insert(
+                            "msg",
+                            listOf("cid", "role", "content", "ts"),
+                            listOf("c$t", "user", "m$t-$i", (t * 1000 + i).toLong()),
+                        )
+                    }
+                } catch (e: Throwable) { errs.add(e) }
+            }
+        }
+        // 并发事务也必须串行（JVM 单 Connection 不具备并发能力，靠锁兜住）
+        val txThreads = (0 until 4).map { t ->
+            Thread {
+                try {
+                    d.tx {
+                        d.exec("INSERT INTO seg(cid,started_ts) VALUES(?,?)", listOf("tx$t", 1L))
+                        d.exec("UPDATE seg SET model=? WHERE cid=?", listOf("m", "tx$t"))
+                    }
+                } catch (e: Throwable) { errs.add(e) }
+            }
+        }
+        (ts + txThreads).forEach { it.start() }
+        (ts + txThreads).forEach { it.join() }
+        assertEquals(emptyList<Throwable>(), errs)
+        assertEquals((threads * per).toLong(), d.longOrZero("SELECT COUNT(*) FROM msg"))
+        assertEquals(4L, d.longOrZero("SELECT COUNT(*) FROM seg"))
+        d.close()
+    }
 }
