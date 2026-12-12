@@ -1,0 +1,886 @@
+[
+  {
+    "call": "sysMd5",
+    "out": "97f8a56e1fc86ede844a6b7ea76345d6"
+  },
+  {
+    "call": "consts",
+    "out": "2000|1200|800|40|0.3|0.6"
+  },
+  {
+    "call": "clipInput",
+    "reply": "好的",
+    "user": "我在北京",
+    "out": "【用户】我在北京\n【助手】好的"
+  },
+  {
+    "call": "clipInput",
+    "reply": null,
+    "user": null,
+    "out": "【用户】\n【助手】"
+  },
+  {
+    "call": "clipInput",
+    "reply": "\t制表\n",
+    "user": "  空格包着  ",
+    "out": "【用户】空格包着\n【助手】制表"
+  },
+  {
+    "call": "clipInput",
+    "reply": "",
+    "user": "　全角　",
+    "out": "【用户】　全角　\n【助手】"
+  },
+  {
+    "call": "clipInput",
+    "reply": "短",
+    "user": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "out": "【用户】aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n【助手】短"
+  },
+  {
+    "call": "clipInput",
+    "reply": "短",
+    "user": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "out": "【用户】aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n\u2026（中略）\u2026\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n【助手】短"
+  },
+  {
+    "call": "clipInput",
+    "reply": "回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回",
+    "user": "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+    "out": "【用户】中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中\n\u2026（中略）\u2026\n回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回回"
+  },
+  {
+    "call": "buildPrompt",
+    "today": "12-08",
+    "reply": "真好，猫多大了",
+    "user": "我养了一只叫豆豆的猫",
+    "out": "今天日期：12-08\n\n把下面这段对话里值得长期记住的事实抽出来，输出 JSON 数组，每项形如\n{\"ent\":\"实体\",\"pred\":\"属性\",\"val\":\"值\",\"cat\":\"身份|偏好|计划|事实\",\"conf\":0到1之间的小数}\n规则：只记用户自己的身份、偏好、计划和事实；助手的话一律不是事实来源；用户的寒暄（你好/收工/好/嗯）、提问、感叹、任务指令（如\u201c先把XX完善\u201d）、系统通知和测试消息一律不记；拿不准的宁可不抽，输出 []；\n\n示例一：\n用户：我养了一只叫豆豆的猫\n输出：[{\"ent\":\"我\",\"pred\":\"宠物\",\"val\":\"猫，叫豆豆\",\"cat\":\"事实\",\"conf\":0.9}]\n示例二：\n用户：帮我看看现在几点\n输出：[]\n示例三：\n用户：先把便签记忆系统完善\n助手：好。\n输出：[]\n\n对话：\n【用户】我养了一只叫豆豆的猫\n【助手】真好，猫多大了\n\n输出："
+  },
+  {
+    "call": "buildPrompt",
+    "today": null,
+    "reply": "你好",
+    "user": "你好",
+    "out": "今天日期：\n\n把下面这段对话里值得长期记住的事实抽出来，输出 JSON 数组，每项形如\n{\"ent\":\"实体\",\"pred\":\"属性\",\"val\":\"值\",\"cat\":\"身份|偏好|计划|事实\",\"conf\":0到1之间的小数}\n规则：只记用户自己的身份、偏好、计划和事实；助手的话一律不是事实来源；用户的寒暄（你好/收工/好/嗯）、提问、感叹、任务指令（如\u201c先把XX完善\u201d）、系统通知和测试消息一律不记；拿不准的宁可不抽，输出 []；\n\n示例一：\n用户：我养了一只叫豆豆的猫\n输出：[{\"ent\":\"我\",\"pred\":\"宠物\",\"val\":\"猫，叫豆豆\",\"cat\":\"事实\",\"conf\":0.9}]\n示例二：\n用户：帮我看看现在几点\n输出：[]\n示例三：\n用户：先把便签记忆系统完善\n助手：好。\n输出：[]\n\n对话：\n【用户】你好\n【助手】你好\n\n输出："
+  },
+  {
+    "call": "buildPrompt",
+    "today": " 2025-12-12 ",
+    "reply": "嗯",
+    "user": " 今天天气不错 ",
+    "out": "今天日期：2025-12-12\n\n把下面这段对话里值得长期记住的事实抽出来，输出 JSON 数组，每项形如\n{\"ent\":\"实体\",\"pred\":\"属性\",\"val\":\"值\",\"cat\":\"身份|偏好|计划|事实\",\"conf\":0到1之间的小数}\n规则：只记用户自己的身份、偏好、计划和事实；助手的话一律不是事实来源；用户的寒暄（你好/收工/好/嗯）、提问、感叹、任务指令（如\u201c先把XX完善\u201d）、系统通知和测试消息一律不记；拿不准的宁可不抽，输出 []；\n\n示例一：\n用户：我养了一只叫豆豆的猫\n输出：[{\"ent\":\"我\",\"pred\":\"宠物\",\"val\":\"猫，叫豆豆\",\"cat\":\"事实\",\"conf\":0.9}]\n示例二：\n用户：帮我看看现在几点\n输出：[]\n示例三：\n用户：先把便签记忆系统完善\n助手：好。\n输出：[]\n\n对话：\n【用户】今天天气不错\n【助手】嗯\n\n输出："
+  },
+  {
+    "call": "buildPrompt",
+    "today": "12-12",
+    "reply": "好",
+    "user": "长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长",
+    "out": "今天日期：12-12\n\n把下面这段对话里值得长期记住的事实抽出来，输出 JSON 数组，每项形如\n{\"ent\":\"实体\",\"pred\":\"属性\",\"val\":\"值\",\"cat\":\"身份|偏好|计划|事实\",\"conf\":0到1之间的小数}\n规则：只记用户自己的身份、偏好、计划和事实；助手的话一律不是事实来源；用户的寒暄（你好/收工/好/嗯）、提问、感叹、任务指令（如\u201c先把XX完善\u201d）、系统通知和测试消息一律不记；拿不准的宁可不抽，输出 []；\n\n示例一：\n用户：我养了一只叫豆豆的猫\n输出：[{\"ent\":\"我\",\"pred\":\"宠物\",\"val\":\"猫，叫豆豆\",\"cat\":\"事实\",\"conf\":0.9}]\n示例二：\n用户：帮我看看现在几点\n输出：[]\n示例三：\n用户：先把便签记忆系统完善\n助手：好。\n输出：[]\n\n对话：\n【用户】长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长\n\u2026（中略）\u2026\n长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长\n【助手】好\n\n输出："
+  },
+  {
+    "call": "stripFence",
+    "in": "```json\n[{\"ent\":\"我\"}]\n```",
+    "out": "[{\"ent\":\"我\"}]"
+  },
+  {
+    "call": "stripFence",
+    "in": "```JSON\n[]\n```",
+    "out": "[]"
+  },
+  {
+    "call": "stripFence",
+    "in": "```\n[]\n```",
+    "out": "[]"
+  },
+  {
+    "call": "stripFence",
+    "in": "  ```json [] ```  ",
+    "out": "[]"
+  },
+  {
+    "call": "stripFence",
+    "in": "[]",
+    "out": "[]"
+  },
+  {
+    "call": "stripFence",
+    "in": "   ",
+    "out": ""
+  },
+  {
+    "call": "stripFence",
+    "in": null,
+    "out": ""
+  },
+  {
+    "call": "parse",
+    "in": "```json\n[{\"ent\":\"我\",\"pred\":\"宠物\",\"val\":\"猫，叫豆豆\",\"cat\":\"事实\",\"conf\":0.9}]\n```",
+    "dropped": 0,
+    "failed": false,
+    "rows": [{
+      "val": "猫，叫豆豆",
+      "pred": "宠物",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "[]",
+    "dropped": 0,
+    "failed": false,
+    "rows": [],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "我不记得了",
+    "dropped": 0,
+    "failed": true,
+    "rows": [],
+    "errKind": "no-array"
+  },
+  {
+    "call": "parse",
+    "in": "[{\"ent\":\"我\",]",
+    "dropped": 0,
+    "failed": true,
+    "rows": [],
+    "errKind": "json-error"
+  },
+  {
+    "call": "parse",
+    "in": "",
+    "dropped": 0,
+    "failed": true,
+    "rows": [],
+    "errKind": "empty"
+  },
+  {
+    "call": "parse",
+    "in": null,
+    "dropped": 0,
+    "failed": true,
+    "rows": [],
+    "errKind": "empty"
+  },
+  {
+    "call": "parse",
+    "in": "  \n\t ",
+    "dropped": 0,
+    "failed": true,
+    "rows": [],
+    "errKind": "empty"
+  },
+  {
+    "call": "parse",
+    "in": "[{\"ent\":\"我\",\"pred\":\"名字\",\"val\":\"张三\",\"cat\":\"事实\",\"conf\":0.9},{\"ent\":\"我\",\"pred\":\"x\"},{\"ent\":\"\",\"pred\":\"\",\"val\":\"孤值\"},{\"ent\":\"我\",\"pred\":\"y\",\"val\":\"低置信\",\"conf\":0.2},\"不是对象\",7,null]",
+    "dropped": 6,
+    "failed": false,
+    "rows": [{
+      "val": "张三",
+      "pred": "名字",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "[{\"ent\":\"我\",\"pred\":\"a\",\"val\":\"b\"}]",
+    "dropped": 0,
+    "failed": false,
+    "rows": [{
+      "val": "b",
+      "pred": "a",
+      "cat": "",
+      "ent": "我",
+      "conf": 0.6
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "[{\"ent\":\"我\",\"pred\":\"a\",\"val\":\"b\",\"conf\":\"0.85\"}]",
+    "dropped": 0,
+    "failed": false,
+    "rows": [{
+      "val": "b",
+      "pred": "a",
+      "cat": "",
+      "ent": "我",
+      "conf": 0.85
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "[{\"ent\":\"我\",\"pred\":\"a\",\"val\":\"b\",\"conf\":\"\"}]",
+    "dropped": 0,
+    "failed": false,
+    "rows": [{
+      "val": "b",
+      "pred": "a",
+      "cat": "",
+      "ent": "我",
+      "conf": 0.6
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "[{\"ent\":\"我\",\"pred\":\"a\",\"val\":\"b\",\"conf\":\"abc\"}]",
+    "dropped": 0,
+    "failed": false,
+    "rows": [{
+      "val": "b",
+      "pred": "a",
+      "cat": "",
+      "ent": "我",
+      "conf": 0.6
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "[{\"ent\":\"我\",\"pred\":\"a\",\"val\":\"b\",\"conf\":1.5}]",
+    "dropped": 0,
+    "failed": false,
+    "rows": [{
+      "val": "b",
+      "pred": "a",
+      "cat": "",
+      "ent": "我",
+      "conf": 1
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "[{\"ent\":\"我\",\"pred\":\"a\",\"val\":\"b\",\"conf\":-0.2}]",
+    "dropped": 1,
+    "failed": false,
+    "rows": [],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "[{\"ent\":\"我\",\"pred\":\"a\",\"val\":\"b\",\"conf\":null}]",
+    "dropped": 0,
+    "failed": false,
+    "rows": [{
+      "val": "b",
+      "pred": "a",
+      "cat": "",
+      "ent": "我",
+      "conf": 0.6
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "[{\"ent\":\" 我 \" ,\"pred\":\" a \",\"val\":\" b \",\"cat\":\" 偏好 \",\"conf\":0.7}]",
+    "dropped": 0,
+    "failed": false,
+    "rows": [{
+      "val": "b",
+      "pred": "a",
+      "cat": "偏好",
+      "ent": "我",
+      "conf": 0.7
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "[{\"ent\":\"我\",\"pred\":\"a\",\"val\":\"b\",\"conf\":true}]",
+    "dropped": 0,
+    "failed": false,
+    "rows": [{
+      "val": "b",
+      "pred": "a",
+      "cat": "",
+      "ent": "我",
+      "conf": 0.6
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "好的，结果如下：[{\"ent\":\"我\",\"pred\":\"a\",\"val\":\"b\",\"conf\":0.8}] 以上。",
+    "dropped": 0,
+    "failed": false,
+    "rows": [{
+      "val": "b",
+      "pred": "a",
+      "cat": "",
+      "ent": "我",
+      "conf": 0.8
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "[{\"ent\":\"我\",\"pred\":\"备注\",\"val\":\"含]右括号和}花括号\",\"conf\":0.8}]",
+    "dropped": 0,
+    "failed": false,
+    "rows": [{
+      "val": "含]右括号和}花括号",
+      "pred": "备注",
+      "cat": "",
+      "ent": "我",
+      "conf": 0.8
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "```JSON\n[{\"ent\":\"我\",\"pred\":\"a\",\"val\":\"b\",\"conf\":0.8}]\n```\n额外的废话",
+    "dropped": 0,
+    "failed": false,
+    "rows": [{
+      "val": "b",
+      "pred": "a",
+      "cat": "",
+      "ent": "我",
+      "conf": 0.8
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "[{\"ent\":\"我\",\"pred\":\"籍贯\",\"val\":\"北京\",\"cat\":\"身份\",\"conf\":0.55}]",
+    "dropped": 0,
+    "failed": false,
+    "rows": [{
+      "val": "北京",
+      "pred": "籍贯",
+      "cat": "身份",
+      "ent": "我",
+      "conf": 0.55
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "[{\"ent\":\"我\",\"pred\":\"a\",\"val\":\"b\",\"conf\":0.3}]",
+    "dropped": 0,
+    "failed": false,
+    "rows": [{
+      "val": "b",
+      "pred": "a",
+      "cat": "",
+      "ent": "我",
+      "conf": 0.3
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "[{\"ent\":\"我\",\"pred\":\"名字\",\"val\":\"张三\",\"cat\":\"事实\",\"conf\":0.9},{\"ent\":\"我\",\"pred\":\"行程\",\"val\":\"下周去北",
+    "dropped": 0,
+    "failed": false,
+    "rows": [{
+      "val": "张三",
+      "pred": "名字",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "[{\"ent\":\"我\"",
+    "dropped": 0,
+    "failed": true,
+    "rows": [],
+    "errKind": "truncated"
+  },
+  {
+    "call": "parse",
+    "in": "[{\"ent\":\"我\",\"pred\":\"a\",\"val\":\"b\"},{\"ent\":\"我\",\"pred\":\"c\",\"va",
+    "dropped": 0,
+    "failed": false,
+    "rows": [{
+      "val": "b",
+      "pred": "a",
+      "cat": "",
+      "ent": "我",
+      "conf": 0.6
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "parse",
+    "in": "[{'ent':'我','pred':'a','val':'b','conf':0.8}]",
+    "dropped": 0,
+    "failed": false,
+    "rows": [{
+      "val": "b",
+      "pred": "a",
+      "cat": "",
+      "ent": "我",
+      "conf": 0.8
+    }],
+    "errKind": ""
+  },
+  {
+    "call": "absolutize",
+    "in": "明天去北京",
+    "ms": 1797037200000,
+    "out": "2026-12-13去北京"
+  },
+  {
+    "call": "absolutize",
+    "in": "后天交报告",
+    "ms": 1797037200000,
+    "out": "2026-12-14交报告"
+  },
+  {
+    "call": "absolutize",
+    "in": "大后天放假",
+    "ms": 1797037200000,
+    "out": "2026-12-15放假"
+  },
+  {
+    "call": "absolutize",
+    "in": "昨天没睡好",
+    "ms": 1797037200000,
+    "out": "2026-12-11没睡好"
+  },
+  {
+    "call": "absolutize",
+    "in": "今天开始健身",
+    "ms": 1797037200000,
+    "out": "2026-12-12开始健身"
+  },
+  {
+    "call": "absolutize",
+    "in": "下周去上海",
+    "ms": 1797037200000,
+    "out": "2026-12-19去上海"
+  },
+  {
+    "call": "absolutize",
+    "in": "上周感冒了",
+    "ms": 1797037200000,
+    "out": "2026-12-05感冒了"
+  },
+  {
+    "call": "absolutize",
+    "in": "下个月房租到期",
+    "ms": 1797037200000,
+    "out": "2027-01-12房租到期"
+  },
+  {
+    "call": "absolutize",
+    "in": "上个月搬的家",
+    "ms": 1797037200000,
+    "out": "2026-11-12搬的家"
+  },
+  {
+    "call": "absolutize",
+    "in": "明年换工作",
+    "ms": 1797037200000,
+    "out": "2027-12-12换工作"
+  },
+  {
+    "call": "absolutize",
+    "in": "去年买的车",
+    "ms": 1797037200000,
+    "out": "2025-12-12买的车"
+  },
+  {
+    "call": "absolutize",
+    "in": "前天见客户",
+    "ms": 1797037200000,
+    "out": "2026-12-10见客户"
+  },
+  {
+    "call": "absolutize",
+    "in": "今年 30 岁",
+    "ms": 1797037200000,
+    "out": "2026-12-12 30 岁"
+  },
+  {
+    "call": "absolutize",
+    "in": "明天和后天都忙",
+    "ms": 1797037200000,
+    "out": "2026-12-13和2026-12-14都忙"
+  },
+  {
+    "call": "absolutize",
+    "in": "没有时间词",
+    "ms": 1797037200000,
+    "out": "没有时间词"
+  },
+  {
+    "call": "absolutize",
+    "in": null,
+    "ms": 1797037200000,
+    "out": ""
+  },
+  {
+    "call": "catOf",
+    "in": "身份",
+    "out": "身份"
+  },
+  {
+    "call": "catOf",
+    "in": "profile",
+    "out": "身份"
+  },
+  {
+    "call": "catOf",
+    "in": "个人",
+    "out": "身份"
+  },
+  {
+    "call": "catOf",
+    "in": "偏好",
+    "out": "偏好"
+  },
+  {
+    "call": "catOf",
+    "in": "pref",
+    "out": "偏好"
+  },
+  {
+    "call": "catOf",
+    "in": "喜欢",
+    "out": "偏好"
+  },
+  {
+    "call": "catOf",
+    "in": "计划",
+    "out": "计划"
+  },
+  {
+    "call": "catOf",
+    "in": "plan",
+    "out": "计划"
+  },
+  {
+    "call": "catOf",
+    "in": "安排",
+    "out": "计划"
+  },
+  {
+    "call": "catOf",
+    "in": "事实",
+    "out": "事实"
+  },
+  {
+    "call": "catOf",
+    "in": "乱写",
+    "out": "事实"
+  },
+  {
+    "call": "catOf",
+    "in": "",
+    "out": "事实"
+  },
+  {
+    "call": "catOf",
+    "in": null,
+    "out": "事实"
+  },
+  {
+    "call": "catOf",
+    "in": " 身份 ",
+    "out": "身份"
+  },
+  {
+    "call": "catOf",
+    "in": "PROFILE",
+    "out": "事实"
+  },
+  {
+    "call": "clean",
+    "note": "ent/pred 全空→从 val 反推",
+    "in": [{
+      "val": "我喜欢喝美式咖啡",
+      "pred": "",
+      "cat": "偏好",
+      "ent": "",
+      "conf": 0.8
+    }],
+    "rows": [{
+      "val": "我喜欢喝美式咖啡",
+      "pred": "偏好",
+      "cat": "偏好",
+      "ent": "我",
+      "conf": 0.8
+    }]
+  },
+  {
+    "call": "clean",
+    "note": "正常",
+    "in": [{
+      "val": "猫，叫豆豆",
+      "pred": "宠物",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    }],
+    "rows": [{
+      "val": "猫，叫豆豆",
+      "pred": "宠物",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    }]
+  },
+  {
+    "call": "clean",
+    "note": "超长 val 截断",
+    "in": [{
+      "val": "长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长",
+      "pred": "x",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    }],
+    "rows": [{
+      "val": "长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长",
+      "pred": "x",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    }]
+  },
+  {
+    "call": "clean",
+    "note": "相对时间绝对化",
+    "in": [{
+      "val": "明天去北京",
+      "pred": "",
+      "cat": "计划",
+      "ent": "",
+      "conf": 0.8
+    }],
+    "rows": [{
+      "val": "2026-12-13去北京",
+      "pred": "计划",
+      "cat": "计划",
+      "ent": "北京",
+      "conf": 0.8
+    }]
+  },
+  {
+    "call": "clean",
+    "note": "raw=null",
+    "in": [],
+    "rows": []
+  },
+  {
+    "call": "clean",
+    "note": "val 全空白→跳过",
+    "in": [{
+      "val": "   ",
+      "pred": "a",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    }],
+    "rows": []
+  },
+  {
+    "call": "clean",
+    "note": "pred 空→落 cat",
+    "in": [{
+      "val": "跑步",
+      "pred": "",
+      "cat": "乱类",
+      "ent": "我",
+      "conf": 0.6
+    }],
+    "rows": [{
+      "val": "跑步",
+      "pred": "事实",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.6
+    }]
+  },
+  {
+    "call": "clean",
+    "note": "ent trim + 空 cat",
+    "in": [{
+      "val": "住北京",
+      "pred": "",
+      "cat": "",
+      "ent": " 张三 ",
+      "conf": 0.6
+    }],
+    "rows": [{
+      "val": "住北京",
+      "pred": "事实",
+      "cat": "事实",
+      "ent": "张三",
+      "conf": 0.6
+    }]
+  },
+  {
+    "call": "clean",
+    "note": "null 字段",
+    "in": [{
+      "val": "值",
+      "pred": "",
+      "cat": "",
+      "ent": "",
+      "conf": 0.5
+    }],
+    "rows": [{
+      "val": "值",
+      "pred": "事实",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.5
+    }]
+  },
+  {
+    "call": "confStr",
+    "conf": 0.9,
+    "out": "0.90"
+  },
+  {
+    "call": "confStr",
+    "conf": 0.6,
+    "out": "0.60"
+  },
+  {
+    "call": "confStr",
+    "conf": 0,
+    "out": "0.00"
+  },
+  {
+    "call": "confStr",
+    "conf": 0.295,
+    "out": "0.30"
+  },
+  {
+    "call": "confStr",
+    "conf": 0.125,
+    "out": "0.13"
+  },
+  {
+    "call": "confStr",
+    "conf": 0.3333333333333333,
+    "out": "0.33"
+  },
+  {
+    "call": "confStr",
+    "conf": 0.005,
+    "out": "0.01"
+  },
+  {
+    "call": "confStr",
+    "conf": 0.999,
+    "out": "1.00"
+  },
+  {
+    "call": "confStr",
+    "conf": 1,
+    "out": "1.00"
+  },
+  {
+    "call": "confStr",
+    "conf": 0.7,
+    "out": "0.70"
+  },
+  {
+    "call": "confStr",
+    "conf": 0.695,
+    "out": "0.70"
+  },
+  {
+    "call": "confStr",
+    "conf": 0.3049999,
+    "out": "0.30"
+  },
+  {
+    "call": "confStr",
+    "conf": 0.805,
+    "out": "0.81"
+  },
+  {
+    "call": "stripConf",
+    "in": "- [偏好] 12-08 我喜欢喝美式咖啡 (src:llm) conf=0.80",
+    "out": "- [偏好] 12-08 我喜欢喝美式咖啡 (src:llm)"
+  },
+  {
+    "call": "stripConf",
+    "in": "没有尾巴",
+    "out": "没有尾巴"
+  },
+  {
+    "call": "stripConf",
+    "in": "... conf=",
+    "out": "..."
+  },
+  {
+    "call": "stripConf",
+    "in": "文末 conf=  ",
+    "out": "文末"
+  },
+  {
+    "call": "stripConf",
+    "in": "文末 conf=abc",
+    "out": "文末 conf=abc"
+  },
+  {
+    "call": "stripConf",
+    "in": "文末 conf=0.9",
+    "out": "文末"
+  },
+  {
+    "call": "stripConf",
+    "in": "文末 conf=0.9 extra",
+    "out": "文末 conf=0.9 extra"
+  },
+  {
+    "call": "stripConf",
+    "in": "  - [事实] 12-08 值 (src:chat) conf=1.00  ",
+    "out": "- [事实] 12-08 值 (src:chat)"
+  },
+  {
+    "call": "stripConf",
+    "in": "多处 conf=0.5 再 conf=0.7",
+    "out": "多处 conf=0.5 再"
+  },
+  {
+    "call": "stripConf",
+    "in": "",
+    "out": ""
+  },
+  {
+    "call": "stripConf",
+    "in": null,
+    "out": ""
+  },
+  {
+    "call": "toLine",
+    "val": "猫，叫豆豆",
+    "mmdd": "12-08",
+    "pred": "宠物",
+    "cat": "事实",
+    "ent": "我",
+    "conf": 0.8,
+    "out": "- [事实] 12-08 猫，叫豆豆 (src:llm) conf=0.80"
+  },
+  {
+    "call": "toLine",
+    "val": "明天去北京",
+    "mmdd": null,
+    "pred": "",
+    "cat": "计划",
+    "ent": "我",
+    "conf": 1,
+    "out": "- [计划]  明天去北京 (src:llm) conf=1.00"
+  }
+]

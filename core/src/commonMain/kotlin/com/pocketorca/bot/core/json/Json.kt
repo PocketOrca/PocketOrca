@@ -23,6 +23,9 @@ class JObj {
 
     fun has(key: String): Boolean = map.containsKey(key)
 
+    /** org.json JSONObject.opt：缺失返回 null；值原样（不做 String 转换）。 */
+    fun opt(key: String): Any? = map[key]
+
     fun remove(key: String) {
         map.remove(key)
     }
@@ -209,7 +212,7 @@ internal object JsonText {
             return when (s[pos]) {
                 '{' -> obj()
                 '[' -> arr()
-                '"' -> str()
+                '"', '\'' -> str()
                 't' -> { expect("true"); true }
                 'f' -> { expect("false"); false }
                 'n' -> { expect("null"); null }
@@ -257,13 +260,16 @@ internal object JsonText {
         }
 
         fun str(): String {
-            require(pos < s.length && s[pos] == '"') { "expect string at $pos" }
+            // 旧实现吃的是 org.json（Android JSONTokener）：字符串可用单引号或双引号开引，
+            // 遇到同种引号即结束。ExtractLogic.parse 解析模型输出，宽松语义必须一致。
+            require(pos < s.length && (s[pos] == '"' || s[pos] == '\'')) { "expect string at $pos" }
+            val q = s[pos]
             pos++
             val sb = StringBuilder()
             while (pos < s.length) {
                 val c = s[pos++]
                 when (c) {
-                    '"' -> return sb.toString()
+                    q -> return sb.toString()
                     '\\' -> {
                         require(pos < s.length) { "bad escape" }
                         when (val e = s[pos++]) {
