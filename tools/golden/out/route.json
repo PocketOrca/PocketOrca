@@ -1,0 +1,544 @@
+[
+  {
+    "call": "consts",
+    "out": "0.7|insert|touch|replace|proposal|0.65|0.85"
+  },
+  {
+    "call": "actFor",
+    "note": "无命中高置信",
+    "hit": null,
+    "row": {
+      "val": "北京",
+      "pred": "籍贯",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    },
+    "out": "insert"
+  },
+  {
+    "call": "actFor",
+    "note": "无命中低置信",
+    "hit": null,
+    "row": {
+      "val": "上海",
+      "pred": "城市",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.5
+    },
+    "out": "proposal"
+  },
+  {
+    "call": "actFor",
+    "note": "无命中 conf=0.7 边界",
+    "hit": null,
+    "row": {
+      "val": "安卓开发",
+      "pred": "职业",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.7
+    },
+    "out": "insert"
+  },
+  {
+    "call": "actFor",
+    "note": "无命中 conf<0.7",
+    "hit": null,
+    "row": {
+      "val": "安卓开发",
+      "pred": "职业",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.6999999
+    },
+    "out": "proposal"
+  },
+  {
+    "call": "actFor",
+    "note": "命中值相同",
+    "hit": {
+      "val": "北京",
+      "trust": 1,
+      "pred": "城市",
+      "src": "user",
+      "ent": "我"
+    },
+    "row": {
+      "val": "北京",
+      "pred": "城市",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.8
+    },
+    "out": "touch"
+  },
+  {
+    "call": "actFor",
+    "note": "命中值不同高置信",
+    "hit": {
+      "val": "北京",
+      "trust": 1,
+      "pred": "城市",
+      "src": "user",
+      "ent": "我"
+    },
+    "row": {
+      "val": "上海",
+      "pred": "城市",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.85
+    },
+    "out": "replace"
+  },
+  {
+    "call": "actFor",
+    "note": "命中值不同低置信",
+    "hit": {
+      "val": "北京",
+      "trust": 1,
+      "pred": "城市",
+      "src": "user",
+      "ent": "我"
+    },
+    "row": {
+      "val": "上海",
+      "pred": "城市",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.5
+    },
+    "out": "proposal"
+  },
+  {
+    "call": "actFor",
+    "note": "命中值不同 conf=0.7",
+    "hit": {
+      "val": "北京",
+      "trust": 1,
+      "pred": "城市",
+      "src": "user",
+      "ent": "我"
+    },
+    "row": {
+      "val": "上海",
+      "pred": "城市",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.7
+    },
+    "out": "replace"
+  },
+  {
+    "call": "actFor",
+    "note": "row=null",
+    "hit": {
+      "val": "北京",
+      "trust": 1,
+      "pred": "城市",
+      "src": "user",
+      "ent": "我"
+    },
+    "row": null,
+    "out": "proposal"
+  },
+  {
+    "call": "actFor",
+    "note": "row=null hit=null",
+    "hit": null,
+    "row": null,
+    "out": "proposal"
+  },
+  {
+    "call": "actFor",
+    "note": "大小写差异",
+    "hit": {
+      "val": "Raymond",
+      "trust": 1,
+      "pred": "英文名",
+      "src": "user",
+      "ent": "我"
+    },
+    "row": {
+      "val": "raymond",
+      "pred": "英文名",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    },
+    "out": "touch"
+  },
+  {
+    "call": "actFor",
+    "note": "全角差异",
+    "hit": {
+      "val": "Raymond",
+      "trust": 1,
+      "pred": "英文名",
+      "src": "user",
+      "ent": "我"
+    },
+    "row": {
+      "val": "Ｒａｙｍｏｎｄ",
+      "pred": "英文名",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    },
+    "out": "touch"
+  },
+  {
+    "call": "actFor",
+    "note": "尾标点差异",
+    "hit": {
+      "val": "Raymond",
+      "trust": 1,
+      "pred": "英文名",
+      "src": "user",
+      "ent": "我"
+    },
+    "row": {
+      "val": "raymond。",
+      "pred": "英文名",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    },
+    "out": "touch"
+  },
+  {
+    "call": "actFor",
+    "note": "空白差异",
+    "hit": {
+      "val": "Raymond",
+      "trust": 1,
+      "pred": "英文名",
+      "src": "user",
+      "ent": "我"
+    },
+    "row": {
+      "val": "  raymond  ",
+      "pred": "英文名",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    },
+    "out": "touch"
+  },
+  {
+    "call": "actFor",
+    "note": "值空 vs 值",
+    "hit": {
+      "val": "Raymond",
+      "trust": 1,
+      "pred": "英文名",
+      "src": "user",
+      "ent": "我"
+    },
+    "row": {
+      "val": "",
+      "pred": "英文名",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    },
+    "out": "replace"
+  },
+  {
+    "call": "findHit",
+    "note": "命中第一条",
+    "row": {
+      "val": "x",
+      "pred": "城市",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    },
+    "actives": [
+      {
+        "val": "北京",
+        "trust": 1,
+        "pred": "城市",
+        "src": "user",
+        "ent": "我"
+      },
+      {
+        "val": "Raymond",
+        "trust": 1,
+        "pred": "英文名",
+        "src": "user",
+        "ent": "我"
+      },
+      null
+    ],
+    "out": "城市"
+  },
+  {
+    "call": "findHit",
+    "note": "命中第二条（ent/pred 精确）",
+    "row": {
+      "val": "x",
+      "pred": "英文名",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    },
+    "actives": [
+      {
+        "val": "北京",
+        "trust": 1,
+        "pred": "城市",
+        "src": "user",
+        "ent": "我"
+      },
+      {
+        "val": "Raymond",
+        "trust": 1,
+        "pred": "英文名",
+        "src": "user",
+        "ent": "我"
+      },
+      null
+    ],
+    "out": "英文名"
+  },
+  {
+    "call": "findHit",
+    "note": "ent 不同不命中",
+    "row": {
+      "val": "x",
+      "pred": "城市",
+      "cat": "事实",
+      "ent": "妈妈",
+      "conf": 0.9
+    },
+    "actives": [
+      {
+        "val": "北京",
+        "trust": 1,
+        "pred": "城市",
+        "src": "user",
+        "ent": "我"
+      },
+      {
+        "val": "Raymond",
+        "trust": 1,
+        "pred": "英文名",
+        "src": "user",
+        "ent": "我"
+      },
+      null
+    ],
+    "out": null
+  },
+  {
+    "call": "findHit",
+    "note": "pred 不同不命中",
+    "row": {
+      "val": "x",
+      "pred": "城市2",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    },
+    "actives": [
+      {
+        "val": "北京",
+        "trust": 1,
+        "pred": "城市",
+        "src": "user",
+        "ent": "我"
+      },
+      {
+        "val": "Raymond",
+        "trust": 1,
+        "pred": "英文名",
+        "src": "user",
+        "ent": "我"
+      },
+      null
+    ],
+    "out": null
+  },
+  {
+    "call": "findHit",
+    "note": "actives=null",
+    "row": {
+      "val": "x",
+      "pred": "城市",
+      "cat": "事实",
+      "ent": "我",
+      "conf": 0.9
+    },
+    "actives": [],
+    "out": null
+  },
+  {
+    "call": "findHit",
+    "note": "row=null",
+    "row": null,
+    "actives": [
+      {
+        "val": "北京",
+        "trust": 1,
+        "pred": "城市",
+        "src": "user",
+        "ent": "我"
+      },
+      {
+        "val": "Raymond",
+        "trust": 1,
+        "pred": "英文名",
+        "src": "user",
+        "ent": "我"
+      },
+      null
+    ],
+    "out": null
+  },
+  {
+    "call": "route",
+    "note": "4 行批量",
+    "rows": [
+      {
+        "val": "北京",
+        "pred": "籍贯",
+        "cat": "事实",
+        "ent": "我",
+        "conf": 0.9
+      },
+      {
+        "val": "北京",
+        "pred": "城市",
+        "cat": "事实",
+        "ent": "我",
+        "conf": 0.8
+      },
+      {
+        "val": "上海",
+        "pred": "城市",
+        "cat": "事实",
+        "ent": "我",
+        "conf": 0.85
+      },
+      {
+        "val": "上海",
+        "pred": "城市",
+        "cat": "事实",
+        "ent": "我",
+        "conf": 0.5
+      }
+    ],
+    "actives": [
+      {
+        "val": "北京",
+        "trust": 1,
+        "pred": "城市",
+        "src": "user",
+        "ent": "我"
+      },
+      {
+        "val": "Raymond",
+        "trust": 1,
+        "pred": "英文名",
+        "src": "user",
+        "ent": "我"
+      },
+      null
+    ],
+    "out": [
+      {
+        "val": "北京",
+        "act": "insert",
+        "pred": "籍贯",
+        "hitPred": null,
+        "ent": "我",
+        "hitVal": null
+      },
+      {
+        "val": "北京",
+        "act": "touch",
+        "pred": "城市",
+        "hitPred": "城市",
+        "ent": "我",
+        "hitVal": "北京"
+      },
+      {
+        "val": "上海",
+        "act": "replace",
+        "pred": "城市",
+        "hitPred": "城市",
+        "ent": "我",
+        "hitVal": "北京"
+      },
+      {
+        "val": "上海",
+        "act": "proposal",
+        "pred": "城市",
+        "hitPred": "城市",
+        "ent": "我",
+        "hitVal": "北京"
+      }
+    ]
+  },
+  {
+    "call": "route",
+    "note": "rows=null",
+    "rows": null,
+    "actives": [
+      {
+        "val": "北京",
+        "trust": 1,
+        "pred": "城市",
+        "src": "user",
+        "ent": "我"
+      },
+      {
+        "val": "Raymond",
+        "trust": 1,
+        "pred": "英文名",
+        "src": "user",
+        "ent": "我"
+      },
+      null
+    ],
+    "out": []
+  },
+  {
+    "call": "line",
+    "trust": 0.65,
+    "src": "llm",
+    "mark": null,
+    "out": "- [测] 我：城市 = 北京 (src:llm)"
+  },
+  {
+    "call": "line",
+    "trust": 0.65,
+    "src": "llm",
+    "mark": "确",
+    "out": "- [测] 我：城市 = 北京 (src:llm)"
+  },
+  {
+    "call": "line",
+    "trust": 0.85,
+    "src": "llm",
+    "mark": null,
+    "out": "- [事实] 我：城市 = 北京 (src:llm)"
+  },
+  {
+    "call": "line",
+    "trust": 0.5,
+    "src": "user",
+    "mark": null,
+    "out": "- [事实] 我：城市 = 北京 (src:user)"
+  },
+  {
+    "call": "line",
+    "trust": 0.65,
+    "src": "llm",
+    "mark": "可能",
+    "out": "- [测] 我：城市 = 北京 (src:llm)"
+  }
+]
