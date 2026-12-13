@@ -1,0 +1,116 @@
+[
+  {
+    "reasoning": "",
+    "reasonings": [],
+    "statsJson": "{\"completion_tokens\":12,\"prompt_tokens\":34,\"total_ms\":137,\"first_token_ms\":137}",
+    "error": null,
+    "content": "你好，世界",
+    "pieces": 2,
+    "name": "plain_basic",
+    "finishReason": null,
+    "promptTokens": 34,
+    "tokens": 12,
+    "toolCalls": "[]",
+    "deltas": [
+      "你好",
+      "，世界"
+    ],
+    "status": 200
+  },
+  {
+    "reasoning": "先想想，再答",
+    "reasonings": [
+      "先想想",
+      "，再答"
+    ],
+    "statsJson": "{\"completion_tokens\":5,\"prompt_tokens\":9,\"total_ms\":3,\"first_token_ms\":3}",
+    "error": null,
+    "content": "答案",
+    "pieces": 1,
+    "name": "plain_timings",
+    "finishReason": null,
+    "promptTokens": 9,
+    "tokens": 0,
+    "toolCalls": "[]",
+    "deltas": ["答案"],
+    "status": 200
+  },
+  {
+    "reasoning": "",
+    "reasonings": [],
+    "statsJson": null,
+    "error": null,
+    "content": "我来查一下",
+    "pieces": 1,
+    "name": "tool_calls_split",
+    "finishReason": "tool_calls",
+    "promptTokens": 88,
+    "tokens": 21,
+    "toolCalls": "[{\"function\":{\"name\":\"note\",\"arguments\":\"{\\\"text\\\":\\\"hi\\\"}\"},\"id\":\"call_1\",\"type\":\"function\"},{\"function\":{\"name\":\"calc\",\"arguments\":\"{\\\"expr\\\":\\\"1+1\\\"}\"},\"id\":\"call_2\",\"type\":\"function\"}]",
+    "deltas": ["我来查一下"],
+    "status": 200
+  },
+  {
+    "reasoning": "",
+    "reasonings": [],
+    "statsJson": null,
+    "error": "HTTP 500 · {\"error\":{\"message\":\"boom bad request\"}}",
+    "content": "",
+    "pieces": 0,
+    "name": "http_500",
+    "finishReason": null,
+    "promptTokens": 0,
+    "tokens": 0,
+    "toolCalls": "[]",
+    "deltas": [],
+    "status": 500
+  },
+  {
+    "reasoning": "",
+    "reasonings": [],
+    "statsJson": null,
+    "error": "模型不存在",
+    "content": "",
+    "pieces": 0,
+    "name": "err_in_body_200",
+    "finishReason": null,
+    "promptTokens": 0,
+    "tokens": 0,
+    "toolCalls": "[]",
+    "deltas": [],
+    "status": 400
+  },
+  {
+    "reasoning": "",
+    "reasonings": [],
+    "statsJson": null,
+    "error": null,
+    "content": "ab",
+    "pieces": 2,
+    "name": "crlf_no_done",
+    "finishReason": null,
+    "promptTokens": 0,
+    "tokens": 0,
+    "toolCalls": "[]",
+    "deltas": [
+      "a",
+      "b"
+    ],
+    "status": 200
+  },
+  {
+    "reasoning": "",
+    "reasonings": [],
+    "statsJson": null,
+    "error": "模型声称要调工具但没有给出可解析的 tool_calls",
+    "content": "嗯",
+    "pieces": 1,
+    "name": "tool_calls_empty",
+    "finishReason": "tool_calls",
+    "promptTokens": 0,
+    "tokens": 0,
+    "toolCalls": "[]",
+    "deltas": ["嗯"],
+    "status": 200
+  }
+]

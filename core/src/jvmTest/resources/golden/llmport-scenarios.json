@@ -1,0 +1,95 @@
+{
+  "scenarios": [
+    {
+      "name": "plain_basic",
+      "status": 200,
+      "contentType": "text/event-stream",
+      "body": "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"你好\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"，世界\"}}],\"usage\":{\"completion_tokens\":12,\"prompt_tokens\":34}}\n\ndata: [DONE]\n\n",
+      "call": {
+        "plain": true,
+        "readTimeoutMs": 20000,
+        "errClip": 400,
+        "logTag": "chatSSE",
+        "logHttpErrorBody": false
+      }
+    },
+    {
+      "name": "plain_timings",
+      "status": 200,
+      "contentType": "text/event-stream",
+      "body": "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"先想想\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"reasoning_content\":\"，再答\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"答案\"}}]}\n\ndata: {\"choices\":[],\"timings\":{\"predicted_n\":5,\"prompt_n\":9}}\n\ndata: [DONE]\n\n",
+      "call": {
+        "plain": true,
+        "readTimeoutMs": 20000,
+        "errClip": 400,
+        "logTag": "chatSSE",
+        "logHttpErrorBody": false
+      }
+    },
+    {
+      "name": "tool_calls_split",
+      "status": 200,
+      "contentType": "text/event-stream",
+      "body": "data: {\"choices\":[{\"delta\":{\"content\":\"我来查一下\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"no\",\"arguments\":\"{\\\"te\"}}]}}]}\n\ndata: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"te\",\"arguments\":\"xt\\\":\\\"hi\\\"}\"}}]}}]}\n\ndata: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"calc\",\"arguments\":\"{\\\"expr\\\":\\\"1+1\\\"}\"}}]}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}],\"usage\":{\"completion_tokens\":21,\"prompt_tokens\":88}}\n\ndata: [DONE]\n\n",
+      "call": {
+        "plain": false,
+        "readTimeoutMs": 20000,
+        "errClip": 1200,
+        "logTag": "chatAgent",
+        "logHttpErrorBody": true
+      }
+    },
+    {
+      "name": "http_500",
+      "status": 500,
+      "contentType": "application/json",
+      "body": "{\"error\":{\"message\":\"boom   bad\nrequest\"}}",
+      "call": {
+        "plain": false,
+        "readTimeoutMs": 20000,
+        "errClip": 60,
+        "logTag": "chatAgent",
+        "logHttpErrorBody": true
+      }
+    },
+    {
+      "name": "err_in_body_200",
+      "status": 200,
+      "contentType": "text/event-stream",
+      "body": "data: {\"error\":{\"message\":\"模型不存在\"}}\n\ndata: [DONE]\n\n",
+      "call": {
+        "plain": true,
+        "readTimeoutMs": 20000,
+        "errClip": 400,
+        "logTag": "chatSSE",
+        "logHttpErrorBody": false
+      }
+    },
+    {
+      "name": "crlf_no_done",
+      "status": 200,
+      "contentType": "text/event-stream",
+      "body": "data: {\"choices\":[{\"delta\":{\"content\":\"a\"}}]}\r\n\r\ndata: {\"choices\":[{\"delta\":{\"content\":\"b\"}}]}\r\n",
+      "call": {
+        "plain": true,
+        "readTimeoutMs": 20000,
+        "errClip": 400,
+        "logTag": "chatSSE",
+        "logHttpErrorBody": false
+      }
+    },
+    {
+      "name": "tool_calls_empty",
+      "status": 200,
+      "contentType": "text/event-stream",
+      "body": "data: {\"choices\":[{\"delta\":{\"content\":\"嗯\"},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+      "call": {
+        "plain": false,
+        "readTimeoutMs": 20000,
+        "errClip": 1200,
+        "logTag": "chatAgent",
+        "logHttpErrorBody": true
+      }
+    }
+  ]
+}

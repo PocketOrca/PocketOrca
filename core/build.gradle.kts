@@ -19,9 +19,15 @@ kotlin {
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
             implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.2")
+            // D 组 HTTP：与 composeApp 同版本（3.2.3，本机 gradle 缓存已有，勿升级）
+            implementation("io.ktor:ktor-client-core:3.2.3")
         }
         jvmMain.dependencies {
             implementation("org.xerial:sqlite-jdbc:3.46.0.0")
+            implementation("io.ktor:ktor-client-okhttp:3.2.3")
+        }
+        androidMain.dependencies {
+            implementation("io.ktor:ktor-client-okhttp:3.2.3")
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
