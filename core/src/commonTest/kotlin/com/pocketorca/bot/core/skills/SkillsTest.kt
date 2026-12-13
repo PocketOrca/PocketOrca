@@ -1,0 +1,76 @@
+package com.pocketorca.bot.core.skills
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** 模块 D 技能层：触发词命中（纯函数）与注入块口径。 */
+class SkillsTest {
+
+    private fun ids() = Skills.all.map { it.id }
+
+    @Test
+    fun threeBuiltinSkillsArePresent() {
+        assertEquals(listOf("note_organize", "simple_calc", "web_lookup"), ids())
+        // 每个 SKILL.md 必须含 BRIEF 要求的四段
+        for (s in Skills.all) {
+            for (sec in listOf("触发条件", "步骤", "允许工具", "输出格式")) {
+                assertTrue(s.body.contains(sec), "技能 ${s.id} 缺段落：$sec")
+            }
+        }
+    }
+
+    @Test
+    fun noteOrganizeMatchesNoteWords() {
+        assertEquals("note_organize", Skills.match("帮我把待办列一下")?.id)
+        assertEquals("note_organize", Skills.match("记到便签里")?.id)
+        assertEquals("note_organize", Skills.match("整理笔记")?.id)
+    }
+
+    @Test
+    fun writeIntentPhrasesDoNotTriggerNoteSkill() {
+        // 「记一下/帮我记」归 WriteIntent 确定性写事实层（vc21），技能层不得抢，否则双写
+        assertNull(Skills.match("帮我记住：我的车是黑色途观"))
+        assertNull(Skills.match("记一下：明天开会"))
+    }
+
+    @Test
+    fun simpleCalcMatchesCalcWords() {
+        assertEquals("simple_calc", Skills.match("算一下 23.5*4")?.id)
+        assertEquals("simple_calc", Skills.match("总共花了多少钱")?.id)
+        assertEquals("simple_calc", Skills.match("记账 午饭 18 块")?.id)
+    }
+
+    @Test
+    fun webLookupMatchesLookupWords() {
+        assertEquals("web_lookup", Skills.match("帮我查一下明天的天气")?.id)
+        assertEquals("web_lookup", Skills.match("现在几点了")?.id)
+        assertEquals("web_lookup", Skills.match("搜一下最新的新闻")?.id)
+    }
+
+    @Test
+    fun noMatchReturnsNull() {
+        assertNull(Skills.match("你好"))
+        assertNull(Skills.match(""))
+        assertNull(Skills.match("   "))
+    }
+
+    @Test
+    fun moreHitsWinsDeterministically() {
+        // 「算一下多少钱」两词都属 simple_calc（≥2 命中），不应被 web_lookup 的「多少钱一」抢走
+        assertEquals("simple_calc", Skills.match("算一下这单多少钱")?.id)
+        // 同分时按内置顺序（deterministic）
+        val s = Skills.match("查一下多少钱一公斤")!!
+        assertTrue(s.id == "simple_calc" || s.id == "web_lookup")
+    }
+
+    @Test
+    fun blockCarriesGuardedPrefixAndInstruction() {
+        val b = Skills.block(Skills.all.first())
+        assertTrue(b.startsWith(Skills.INJECT_PREFIX), "注入块必须以【系统注入·技能】开头（MemoLogic 据此跳过）")
+        assertTrue(b.startsWith("【系统注入·"), "前缀须落在 MemoLogic.INJECT_HEAD 口径内")
+        assertTrue(b.contains("完成后用一句话告诉用户结果"))
+        assertTrue(b.contains(Skills.all.first().id))
+    }
+}

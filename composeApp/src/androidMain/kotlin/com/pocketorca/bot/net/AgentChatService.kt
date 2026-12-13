@@ -197,6 +197,14 @@ class AgentChatService(
             msgs.put(JObj().put("role", "user").put("content", block))
             d("recent block chars=${block.length}")
         }
+
+        // ④ 模块 D 技能层：命中内置 SKILL.md 则以独立 role=user 块注入（前缀【系统注入·技能】，
+        //    Qwen 禁第二条 system；前缀同时让 MemoLogic.lastUserText 跳过它，不拿技能正文当查询）。
+        val skill = com.pocketorca.bot.core.skills.Skills.match(lastUser)
+        if (skill != null) {
+            msgs.put(JObj().put("role", "user").put("content", com.pocketorca.bot.core.skills.Skills.block(skill)))
+            d("skill matched=${skill.id}")
+        }
         val body = JObj()
             .put("model", settings.model)
             .put("stream", true)

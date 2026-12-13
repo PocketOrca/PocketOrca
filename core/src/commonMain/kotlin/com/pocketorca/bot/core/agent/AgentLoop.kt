@@ -13,8 +13,33 @@ import com.pocketorca.bot.core.json.parseJson
  */
 object AgentLoop {
 
+    /**
+     * 轮数上限。BRIEF-v0.1.0 定 3 轮，用户 1213 决定**保持 16**（记偏差，后续测试再优化）：
+     * 4B 模型常在一轮里吐多个工具调用，3 轮在多工具串联（记账+算账）场景会顶到上限；
+     * 真正防死循环靠同工具同参熔断。测试可用 [com.pocketorca.bot.core.agent.AgentLoopRunner] 的 maxRounds 注入。
+     */
     const val MAX_ROUNDS = 16
     const val MAX_TOOL_RESULT_CHARS = 1500
+
+    /** 工具结果「没内容」时的回读兜底：不许模型把空结果编成答案。 */
+    const val EMPTY_RESULT = "（工具没有返回内容。不要编造结果，直接告诉用户没查到。）"
+
+    /**
+     * 工具失败判定（BRIEF 模块 D「失败自动重试 1 次」的触发口径）：
+     * 与 ToolRegistry 的人话文案共用前缀——「工具「x」执行出错：」「工具不可用: 」「工具执行失败」。
+     * 只认这三种固定前缀，避免把正常业务文案（如「没有找到便签」）误判成失败。
+     */
+    fun isToolFailure(text: String?): Boolean {
+        val s = (text ?: "").trim()
+        return s.startsWith("工具「") || s.startsWith("工具不可用:") || s.startsWith("工具执行失败")
+    }
+
+    /** 证据回读：瘦身后空串不可进上下文（空串=静默失败），落 [EMPTY_RESULT]。 */
+    fun evidence(raw: String?, tool: String?): String {
+        val s = slimResult(raw, tool)
+        return if (s.trim().isEmpty()) EMPTY_RESULT else s
+    }
+
 
     /** 历史瘦身：只保留最近 TOOL_KEEP 条工具结果原文，更早的替换占位（防 16 轮爆 ctx）。 */
     const val TOOL_KEEP = 6

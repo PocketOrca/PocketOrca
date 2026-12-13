@@ -99,6 +99,8 @@ class AgentLoopFakeServerTest {
                             tools = tools,
                             memory = null,
                             listener = listener,
+                            // 对拍旧 AgentLoop 语义：旧实现无「失败自动重试」（模块 D 新增行为），关掉才能逐请求等价
+                            retryOnFailure = false,
                         ).execute()
                     }
                 } finally {

@@ -85,6 +85,10 @@ class AgentLoopRunner(
     private val tools: ToolPort?,
     private val memory: MemoryPort?,
     private val listener: AgentApi.Listener?,
+    /** 模块 D：工具失败自动重试 1 次（BRIEF 要求）。golden 对拍旧实现语义时传 false。 */
+    private val retryOnFailure: Boolean = true,
+    /** 轮数上限；默认 [AgentLoop.MAX_ROUNDS]，仅测试注入小值。 */
+    private val maxRounds: Int = AgentLoop.MAX_ROUNDS,
 ) {
 
     private var lastCallSig: String? = null
@@ -97,7 +101,7 @@ class AgentLoopRunner(
         try {
             val root = parseJson(bodyJson) as? JObj
             val messages = root?.optJSONArray("messages") ?: JArr()
-            for (round in 0 until AgentLoop.MAX_ROUNDS) {
+            for (round in 0 until maxRounds) {
                 if (session?.aborted == true) {
                     done(200, "{\"aborted\":true}")
                     return
@@ -167,12 +171,24 @@ class AgentLoopRunner(
                         continue
                     }
 
-                    val res: String = if (tools == null) "{\"ok\":false,\"error\":\"工具端口未配置\"}"
-                    else tools.call(name, args.toString())
-                    messages.put(toolMsg(tc.optString("id", ""), AgentLoop.slimResult(res, name)))
+                    var slim: String
+                    if (tools == null) {
+                        slim = AgentLoop.evidence("{\"ok\":false,\"error\":\"工具端口未配置\"}", name)
+                    } else {
+                        slim = AgentLoop.evidence(tools.call(name, args.toString()), name)
+                        // 模块 D：失败自动重试 1 次（同工具同参，只重试一次）
+                        if (retryOnFailure && AgentLoop.isToolFailure(slim)) {
+                            emitTool("⟡ " + name + " 失败，自动重试一次")
+                            slim = AgentLoop.evidence(tools.call(name, args.toString()), name)
+                            if (AgentLoop.isToolFailure(slim)) {
+                                slim += "（已自动重试 1 次仍失败，不要重复调用，直接用现有信息回答或如实告诉用户。）"
+                            }
+                        }
+                    }
+                    messages.put(toolMsg(tc.optString("id", ""), slim))
                 }
             }
-            emit("工具循环已达上限 " + AgentLoop.MAX_ROUNDS + " 轮，停止。请基于已有信息回答。")
+            emit("工具循环已达上限 " + maxRounds + " 轮，停止。请基于已有信息回答。")
             done(200, stats(tok, t0, lastPrompt))
         } catch (e: Throwable) {
             done(-1, "{\"error\":\"" + jesc(if (e.message != null) e::class.simpleName + ": " + e.message else e::class.simpleName) + "\"}")
