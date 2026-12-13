@@ -292,6 +292,7 @@ class AgentChatService(
             }
 
             override fun onTool(line: String) {
+                d("tool-line: ${line.take(160)}")
                 trySend(ChatEvent.Tool(line))
             }
 

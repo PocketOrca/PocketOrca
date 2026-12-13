@@ -172,14 +172,30 @@ fun SettingsPanel(
             }
 
             Label("上下文窗口（token）")
+            // 真机事故（1213）：value 直接绑 settings.contextWindow 且每次输入都 coerceIn，
+            // 删一个字符 → 空 → 0 → 立刻被拉回 2048，等于输入框没法编辑。改为本地草稿 + 只在合法时落库。
+            var ctxText by remember { mutableStateOf(settings.contextWindow.toString()) }
+            LaunchedEffect(settings.contextWindow) {
+                if (ctxText.toIntOrNull() != settings.contextWindow) ctxText = settings.contextWindow.toString()
+            }
+            val ctxValid = ctxText.toIntOrNull()?.let { it in 2048..131072 } == true
             OutlinedTextField(
-                value = settings.contextWindow.toString(),
+                value = ctxText,
                 onValueChange = { v ->
-                    val n = v.filter { it.isDigit() }.take(6).toIntOrNull() ?: 0
-                    onUpdate(settings.copy(contextWindow = n.coerceIn(2048, 131072)))
+                    ctxText = v.filter { it.isDigit() }.take(6)
+                    val n = ctxText.toIntOrNull()
+                    if (n != null && n in 2048..131072) onUpdate(settings.copy(contextWindow = n))
                 },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                isError = !ctxValid,
+                supportingText = {
+                    Text(
+                        if (ctxValid) "当前生效：${settings.contextWindow}（范围 2048–131072）"
+                        else "范围 2048–131072，数字不够时暂不保存",
+                        fontSize = 11.sp,
+                    )
+                },
                 placeholder = { Text("8192（本地 4B 常用；超出会自动裁剪旧对话）", fontSize = 13.sp) },
                 shape = RoundedCornerShape(10.dp),
             )
