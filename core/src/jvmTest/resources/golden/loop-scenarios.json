@@ -1,0 +1,78 @@
+{
+  "scenarios": [
+    {
+      "name": "loop_two_rounds",
+      "body": "{\"model\":\"local\",\"stream\":true,\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"note\",\"parameters\":{\"type\":\"object\"}}}],\"messages\":[{\"role\":\"system\",\"content\":\"S0 系统提示\"},{\"role\":\"user\",\"content\":\"记一下：明天开会\"}]}",
+      "responses": [
+        {
+          "status": 200,
+          "body": "data: {\"choices\":[{\"delta\":{\"content\":\"我记一下。\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"note\",\"arguments\":\"{\\\"text\\\":\\\"明天开会\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}],\"usage\":{\"completion_tokens\":8,\"prompt_tokens\":60}}\n\ndata: [DONE]\n\n"
+        },
+        {
+          "status": 200,
+          "body": "data: {\"choices\":[{\"delta\":{\"content\":\"已经记好了。\"},\"finish_reason\":\"stop\"}],\"usage\":{\"completion_tokens\":5,\"prompt_tokens\":120}}\n\ndata: [DONE]\n\n"
+        }
+      ],
+      "toolResults": [
+        "{\"ok\":true,\"isError\":false,\"content\":[{\"type\":\"text\",\"text\":\"已写入便签\"}]}"
+      ]
+    },
+    {
+      "name": "loop_two_tools_one_round",
+      "body": "{\"model\":\"local\",\"stream\":true,\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"note\",\"parameters\":{\"type\":\"object\"}}}],\"messages\":[{\"role\":\"system\",\"content\":\"S0 系统提示\"},{\"role\":\"user\",\"content\":\"记一下：明天开会\"}]}",
+      "responses": [
+        {
+          "status": 200,
+          "body": "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_a\",\"type\":\"function\",\"function\":{\"name\":\"note\",\"arguments\":\"{\\\"text\\\":\\\"A\\\"}\"}}]}}]}\n\ndata: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call_b\",\"type\":\"function\",\"function\":{\"name\":\"calc\",\"arguments\":\"{\\\"expr\\\":\\\"1+1\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n"
+        },
+        {
+          "status": 200,
+          "body": "data: {\"choices\":[{\"delta\":{\"content\":\"都做完了。\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ],
+      "toolResults": [
+        "{\"ok\":true,\"isError\":false,\"content\":[{\"type\":\"text\",\"text\":\"A 已存\"}]}",
+        "{\"ok\":false,\"error\":\"计算服务未连接\"}"
+      ]
+    },
+    {
+      "name": "loop_dup_fuse",
+      "body": "{\"model\":\"local\",\"stream\":true,\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"note\",\"parameters\":{\"type\":\"object\"}}}],\"messages\":[{\"role\":\"system\",\"content\":\"S0 系统提示\"},{\"role\":\"user\",\"content\":\"记一下：明天开会\"}]}",
+      "responses": [
+        {
+          "status": 200,
+          "body": "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_x\",\"type\":\"function\",\"function\":{\"name\":\"note\",\"arguments\":\"{\\\"text\\\":\\\"同一条\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n"
+        },
+        {
+          "status": 200,
+          "body": "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_y\",\"type\":\"function\",\"function\":{\"name\":\"note\",\"arguments\":\"{\\\"text\\\":\\\"同一条\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n"
+        },
+        {
+          "status": 200,
+          "body": "data: {\"choices\":[{\"delta\":{\"content\":\"不再试了。\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+        }
+      ],
+      "toolResults": [
+        "{\"ok\":true}"
+      ]
+    },
+    {
+      "name": "loop_error_round2",
+      "body": "{\"model\":\"local\",\"stream\":true,\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"note\",\"parameters\":{\"type\":\"object\"}}}],\"messages\":[{\"role\":\"system\",\"content\":\"S0 系统提示\"},{\"role\":\"user\",\"content\":\"记一下：明天开会\"}]}",
+      "responses": [
+        {
+          "status": 200,
+          "body": "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"note\",\"arguments\":\"{\\\"text\\\":\\\"x\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n"
+        },
+        {
+          "status": 500,
+          "contentType": "application/json",
+          "body": "{\"error\":\"inner\"}"
+        }
+      ],
+      "toolResults": [
+        "{\"ok\":true}"
+      ]
+    }
+  ]
+}

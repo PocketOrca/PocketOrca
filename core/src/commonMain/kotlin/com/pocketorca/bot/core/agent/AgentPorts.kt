@@ -23,10 +23,10 @@ interface ToolPort {
     suspend fun call(name: String, argsJson: String): String
 }
 
-/** 每轮请求前就地改写 messages（注入记忆/压缩）；injectBody 供纯聊路径。 */
+/** 每轮请求前就地改写 messages（注入记忆/压缩）；injectBody 供纯聊路径。suspend：内部持锁（旧为 synchronized）。 */
 interface MemoryPort {
-    fun inject(messages: JArr?)
-    fun injectBody(bodyJson: String): String
+    suspend fun inject(messages: JArr?)
+    suspend fun injectBody(bodyJson: String): String
 }
 
 /** 流式增量接收端。 */

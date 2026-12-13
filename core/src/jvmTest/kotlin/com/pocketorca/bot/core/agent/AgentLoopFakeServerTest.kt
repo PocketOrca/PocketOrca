@@ -1,0 +1,154 @@
+package com.pocketorca.bot.core.agent
+
+import com.pocketorca.bot.core.memo.GoldenSupport
+import com.pocketorca.bot.core.memo.GoldenSupport.int
+import com.pocketorca.bot.core.memo.GoldenSupport.jsonEquivalent
+import com.pocketorca.bot.core.memo.GoldenSupport.strOrNull
+import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/**
+ * BC-4c：工具循环 mock 端点对拍。
+ *
+ * 场景 `tools/golden/scenarios/loop.json` 两侧共用；golden 由旧 AgentLoop 真跑录制
+ * （tools/golden/probe-agent.sh → LoopProbe）。本测试用 [AgentLoopRunner] 回放同一脚本，
+ * 比对：listener 事件序列（chunk/reasoning/tool）、done 状态、**每一轮实际发出的请求体**。
+ *
+ * 请求体按 JSON 结构比 —— 旧实现用 JSON-java（HashMap 键序），新实现插入序，语义必须全等。
+ */
+class AgentLoopFakeServerTest {
+
+    @Test
+    fun matchesLegacyAgentLoop() {
+        val scenText = res("/golden/loop-scenarios.json")
+        val scens = (Json.parseToJsonElement(scenText) as JsonObject)["scenarios"] as JsonArray
+        val golden = GoldenSupport.loadArray("/golden/loop.json")
+        assertTrue(scens.size >= 4, "场景数异常: ${scens.size}")
+        assertTrue(scens.size == golden.size, "场景与 golden 数量不一致")
+
+        val client = newKtorClient()
+        val failures = mutableListOf<String>()
+        try {
+            for (i in 0 until scens.size) {
+                val sc = scens[i].jsonObject
+                val g = golden[i].jsonObject
+                val name = sc.strOrNull("name")!!
+                val responses = sc["responses"] as JsonArray
+                val toolResults = sc["toolResults"] as JsonArray?
+                val requests = mutableListOf<String>()
+                val idx = AtomicInteger(0)
+
+                val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+                srv.createContext("/v1/chat/completions") { ex ->
+                    try {
+                        requests += ex.requestBody.readBytes().toString(Charsets.UTF_8)
+                        val cur = responses[minOf(idx.getAndIncrement(), responses.size - 1)].jsonObject
+                        val body = cur.strOrNull("body")!!.toByteArray(Charsets.UTF_8)
+                        val status = cur.int("status")
+                        ex.responseHeaders.set("Content-Type", cur.strOrNull("contentType") ?: "text/event-stream")
+                        ex.sendResponseHeaders(status, body.size.toLong())
+                        ex.responseBody.write(body)
+                    } finally {
+                        ex.close()
+                    }
+                }
+                srv.start()
+
+                val chunks = mutableListOf<String>()
+                val reasonings = mutableListOf<String>()
+                val toolLines = mutableListOf<String>()
+                var doneStatus = "<none>"
+                var doneStats = "<none>"
+                val listener = object : AgentApi.Listener {
+                    override fun onChunk(text: String) { chunks += text }
+                    override fun onReasoning(text: String) { reasonings += text }
+                    override fun onTool(line: String) { toolLines += line }
+                    override fun onDone(status: String, statsJson: String) {
+                        doneStatus = status
+                        doneStats = statsJson
+                    }
+                }
+                val toolIdx = AtomicInteger(0)
+                val tools = object : ToolPort {
+                    override suspend fun call(name: String, argsJson: String): String {
+                        if (toolResults == null) return "{\"ok\":true}"
+                        val k = minOf(toolIdx.getAndIncrement(), toolResults.size - 1)
+                        return (toolResults[k] as JsonPrimitive).content
+                    }
+                }
+
+                try {
+                    val session = AgentSession()
+                    session.beginAttempt()
+                    runBlocking {
+                        AgentLoopRunner(
+                            url = "http://127.0.0.1:${srv.address.port}/v1/chat/completions",
+                            bodyJson = sc.strOrNull("body")!!,
+                            bearer = null,
+                            session = session,
+                            llm = KtorLlmPort(client),
+                            tools = tools,
+                            memory = null,
+                            listener = listener,
+                        ).execute()
+                    }
+                } finally {
+                    srv.stop(0)
+                }
+
+                fun check(field: String, expected: String, actual: String) {
+                    if (expected != actual) failures += "[$name.$field] 旧=$expected 新=$actual"
+                }
+                check("doneStatus", g.strOrNull("doneStatus") ?: "<none>", doneStatus)
+                check("chunks", strings(g["chunks"]).toString(), chunks.toString())
+                check("reasonings", strings(g["reasonings"]).toString(), reasonings.toString())
+                check("tools", strings(g["tools"]).toString(), toolLines.toString())
+                check("requestCount", strings(g["requests"]).size.toString(), requests.size.toString())
+                val expStats = normStats(g.strOrNull("doneStats"))
+                val actStats = normStats(doneStats)
+                if (!jsonEquivalent(expStats, actStats)) failures += "[$name.doneStats] 旧=$expStats 新=$actStats"
+                val expReqs = strings(g["requests"])
+                for (j in expReqs.indices) {
+                    if (j >= requests.size) break
+                    if (!jsonEquivalent(expReqs[j], requests[j])) {
+                        failures += "[$name.request[$j]] 旧=${expReqs[j]} 新=${requests[j]}"
+                    }
+                }
+            }
+        } finally {
+            client.close()
+        }
+        assertTrue(failures.isEmpty(), "BC-4c 工具循环对拍失败 ${failures.size} 条：\n" + failures.joinToString("\n"))
+    }
+
+    private fun strings(el: kotlinx.serialization.json.JsonElement?): List<String> =
+        if (el is JsonArray) el.map { (it as JsonPrimitive).content } else emptyList()
+
+    private fun normStats(s: String?): String? {
+        if (s == null || s == "<none>") return null
+        return try {
+            val o = com.pocketorca.bot.core.json.parseJson(s) as? com.pocketorca.bot.core.json.JObj ?: return s
+            val out = com.pocketorca.bot.core.json.JObj()
+            o.opt("completion_tokens")?.let { out.put("completion_tokens", (it as Number).toInt()) }
+            o.opt("prompt_tokens")?.let { out.put("prompt_tokens", (it as Number).toInt()) }
+            o.opt("aborted")?.let { out.put("aborted", it) }
+            out.toString()
+        } catch (_: Throwable) {
+            s
+        }
+    }
+
+    private fun res(path: String): String =
+        requireNotNull(AgentLoopFakeServerTest::class.java.getResourceAsStream(path)) {
+            "缺少 $path，先跑 tools/golden/probe-agent.sh"
+        }.bufferedReader().use { it.readText() }
+}
