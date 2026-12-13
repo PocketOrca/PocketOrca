@@ -170,8 +170,9 @@ class AgentChatService(
         }
         val lastUser = history.lastOrNull { it.role == Role.USER }?.text ?: ""
 
-        // ① vc21 写入前移：用户明确说「记住…」时由系统确定性写事实层，不赌模型调不调 remember。
-        //    真机实据：vc20 下模型直接回「已记」而 facts 表零写入。
+        // ① vc23 写入全确定性：用户明确说「记住…」→ 系统直接写事实层 + 直接回一句确认，**不进模型**。
+        //    依据：vc21 把确认真相交给 4B，实测回成「你说过：我的车是黑色途观，我对花生过敏。」（照抄历史块）；
+        //    确认句是固定句式，没有需要模型发挥的地方，短路后零幻觉、零等待（原来 2–15s）。
         val write = WriteIntent.content(lastUser)
         if (write != null) {
             val out = try {
@@ -180,10 +181,11 @@ class AgentChatService(
                 "写入失败：" + (t.message ?: t::class.simpleName)
             }
             d("write-intent content=$write -> ${out.take(160)}")
-            msgs.put(
-                JObj().put("role", "user")
-                    .put("content", "【系统注入·记忆写入】$out（本条已由系统写入长期记忆，直接告诉用户记住了即可，不要再说「已记」当作自己做过的动作，也不要重复调用 remember。）"),
-            )
+            val failed = com.pocketorca.bot.core.agent.AgentLoop.isToolFailure(out) || out.contains("写入失败")
+            val reply = if (failed) "没记住，写入出错了：$out" else "已记住：$write"
+            trySend(ChatEvent.Delta(reply))
+            close()
+            return@callbackFlow
         }
 
         // ③ vc21 确定性检索前移：把与当前问题相关的其他会话原文塞进上下文（短省略问句不做全量注入）
