@@ -39,6 +39,10 @@ class AgentApi(
         val bearer: String? = null,
         val tools: Boolean = false,
         val threadName: String? = null,
+        /** P0-1：App 侧确定性算出的算式结果（没有则为 null）。 */
+        val calcHit: com.pocketorca.bot.core.memo.ActionIntent.CalcHit? = null,
+        /** P1-4：上下文窗口 token；<=0 不裁剪。 */
+        val ctxTokens: Int = 0,
     )
 
     /** 把 LLM 增量转发到 Listener。 */
@@ -59,7 +63,10 @@ class AgentApi(
         scope.launch {
             try {
                 if (req.tools) {
-                    AgentLoopRunner(req.url, req.body, req.bearer, session, llm, tools, memory, listener).execute()
+                    AgentLoopRunner(
+                        req.url, req.body, req.bearer, session, llm, tools, memory, listener,
+                        preCalc = req.calcHit, ctxTokens = req.ctxTokens,
+                    ).execute()
                 } else {
                     PlainChatRunner(req.url, req.body, req.bearer, session, llm, memory, listener).run()
                 }
@@ -89,10 +96,27 @@ class AgentLoopRunner(
     private val retryOnFailure: Boolean = true,
     /** 轮数上限；默认 [AgentLoop.MAX_ROUNDS]，仅测试注入小值。 */
     private val maxRounds: Int = AgentLoop.MAX_ROUNDS,
+    /** P0-1：App 侧确定性算出的结果（用户提问里有算式时）。模型没调 calc 时用它校验终答。 */
+    private val preCalc: com.pocketorca.bot.core.memo.ActionIntent.CalcHit? = null,
+    /** P1-4：上下文窗口（token）；<=0 不裁剪。 */
+    private val ctxTokens: Int = 0,
 ) {
 
     private var lastCallSig: String? = null
     private var sameCallStreak = 0
+
+    /** P0-2：同一 (tool,args) 签名被熔断的次数（收敛依据，交替刷同参也能停）。 */
+    private val strikeMap = HashMap<String, Int>()
+
+    /** 最近一轮模型正文（熔断/上限提前收工时用于动作断言）。 */
+    private var lastAnswer = ""
+
+    /** P0-1：本轮（整次 run）成功执行过的工具名，供动作断言校验。 */
+    private val successTools = LinkedHashSet<String>()
+
+    /** P2-2：本次 run 已发过的 tool_call id（缺失时本地生成，重复时加轮次后缀）。 */
+    private val usedCallIds = HashSet<String>()
+    private var localIdSeq = 0
 
     suspend fun execute() {
         val t0 = nowMs()
@@ -101,10 +125,16 @@ class AgentLoopRunner(
         try {
             val root = parseJson(bodyJson) as? JObj
             val messages = root?.optJSONArray("messages") ?: JArr()
+            val userText = lastUserText(messages)
             for (round in 0 until maxRounds) {
                 if (session?.aborted == true) {
                     done(200, "{\"aborted\":true}")
                     return
+                }
+                // P1-4：组请求前按窗口裁剪，先裁旧轮再瘦工具历史
+                if (ctxTokens > 0) {
+                    val omitted = ContextBudget.trim(messages, ctxTokens)
+                    if (omitted > 0) emitTool("⟡ 上下文已裁剪：省略 $omitted 轮早期对话")
                 }
                 AgentLoop.compactToolHistory(messages)
                 memory?.inject(messages)
@@ -124,6 +154,7 @@ class AgentLoopRunner(
                 )
                 tok += r.tokens
                 if (r.promptTokens > 0) lastPrompt = r.promptTokens
+                if (r.content.isNotEmpty()) lastAnswer = r.content.toString()
                 if (session?.aborted == true) {
                     done(200, "{\"aborted\":true}")
                     return
@@ -134,6 +165,7 @@ class AgentLoopRunner(
                     return
                 }
                 if (r.toolCalls.isEmpty()) {
+                    auditFinal(r.content.toString(), userText)
                     done(200, stats(tok, t0, lastPrompt))
                     return
                 }
@@ -141,6 +173,10 @@ class AgentLoopRunner(
                 val asst = JObj()
                 asst.put("role", "assistant")
                 if (r.content.isNotEmpty()) asst.put("content", r.content.toString())
+                for (i in r.toolCalls.indices) {
+                    val tc = r.toolCalls[i]
+                    tc.put("id", normalizeCallId(tc.optString("id", ""), round))
+                }
                 val tcs = JArr()
                 for (c in r.toolCalls) tcs.put(c)
                 asst.put("tool_calls", tcs)
@@ -163,11 +199,20 @@ class AgentLoopRunner(
 
                     emitTool("⟡ " + name + "(" + clip(args.toString(), 80) + ")")
 
-                    // 熔断：同工具同参连续 2 次
+                    // 熔断：同工具同参连续 2 次；P0-2 收敛——同一签名被拦两次即停，不再发下一轮
                     if (sameCall(name, args)) {
+                        val sig = name + "?" + args
+                        val strikes = (strikeMap[sig] ?: 0) + 1
+                        strikeMap[sig] = strikes
                         val msg = "工具调用重复熔断：同一工具同一参数连续第二次，停止执行。请直接用已有信息回答，或换一种做法。"
+                        if (strikes >= 2) {
+                            emitTool("⟡ " + name + " — 同一调用已连续被拦 $strikes 次，停止工具循环。")
+                            auditFinal(lastAnswer, userText)
+                            done(200, stats(tok, t0, lastPrompt))
+                            return
+                        }
                         messages.put(toolMsg(tc.optString("id", ""), msg))
-                        emitTool("⟡ " + name + " — " + msg)
+                        emitTool("⟡ " + name + " — 熔断（同参已拦截 $strikes 次）")
                         continue
                     }
 
@@ -176,8 +221,8 @@ class AgentLoopRunner(
                         slim = AgentLoop.evidence("{\"ok\":false,\"error\":\"工具端口未配置\"}", name)
                     } else {
                         slim = AgentLoop.evidence(tools.call(name, args.toString()), name)
-                        // 模块 D：失败自动重试 1 次（同工具同参，只重试一次）
-                        if (retryOnFailure && AgentLoop.isToolFailure(slim)) {
+                        // 模块 D：失败自动重试 1 次（同工具同参，只重试一次）；P2-1 只重试幂等工具
+                        if (retryOnFailure && AgentLoop.isRetryable(name) && AgentLoop.isToolFailure(slim)) {
                             emitTool("⟡ " + name + " 失败，自动重试一次")
                             slim = AgentLoop.evidence(tools.call(name, args.toString()), name)
                             if (AgentLoop.isToolFailure(slim)) {
@@ -185,14 +230,80 @@ class AgentLoopRunner(
                             }
                         }
                     }
+                    if (!AgentLoop.isToolFailure(slim)) successTools.add(name)
                     messages.put(toolMsg(tc.optString("id", ""), slim))
                 }
             }
-            emit("工具循环已达上限 " + maxRounds + " 轮，停止。请基于已有信息回答。")
+            emitTool("⟡ 已到工具轮数上限（" + maxRounds + " 轮），停止调用工具。")
+            auditFinal(lastAnswer, userText)
             done(200, stats(tok, t0, lastPrompt))
         } catch (e: Throwable) {
             done(-1, "{\"error\":\"" + jesc(if (e.message != null) e::class.simpleName + ": " + e.message else e::class.simpleName) + "\"}")
         }
+    }
+
+    /**
+     * P0-1 终答校验：动作断言（谎报写入）+ 本地计算结果校正。
+     * 只在本轮结束时调一次；确认（successTools）在整个 run 内累计。
+     */
+    private suspend fun auditFinal(content: String, userText: String) {
+        if (content.isEmpty()) return
+        val lie = try {
+            AssertionAudit.audit(content, successTools, userText)
+        } catch (_: Throwable) {
+            null
+        }
+        if (lie != null) correctLie(lie)
+        val pc = preCalc
+        if (pc != null && "calc" !in successTools && !content.contains(pc.value)) {
+            emit("\n\n（本地计算：${pc.expr} = ${pc.value}）")
+            emitTool("⟡ 数值由本地计算 ${pc.expr} = ${pc.value}")
+        }
+    }
+
+    private suspend fun correctLie(lie: AssertionAudit.Lie) {
+        emitTool("⚠ 模型宣称「${lie.claim}」但本轮没有对应的成功调用，已更正")
+        var ok = false
+        val tool = lie.catchUpTool
+        val args = lie.catchUpArgs
+        if (tool != null && args != null && tools != null) {
+            val out = try {
+                tools.call(tool, args)
+            } catch (t: Throwable) {
+                "工具「$tool」执行出错：" + (t.message ?: t::class.simpleName)
+            }
+            ok = !AgentLoop.isToolFailure(out)
+            emitTool("⟡ $tool（补执行）-> " + clip(out, 80))
+            if (ok) successTools.add(tool)
+        }
+        val text = lie.catchUpText
+        val msg = if (ok && text != null)
+            "\n\n（更正：刚才说「${lie.claim}」不准确，实际刚才没有执行保存。现在已经补写成功：$text）"
+        else
+            "\n\n（更正：刚才说「${lie.claim}」不准确，实际没有保存成功。请再发一次，或到便签里确认。）"
+        emit(msg)
+    }
+
+    /** 本轮用户原话：最后一条未被注入块占据的 user 消息。 */
+    private fun lastUserText(messages: JArr): String {
+        for (i in messages.length() - 1 downTo 0) {
+            val m = messages.optJSONObject(i) ?: continue
+            if (m.optString("role", "") != "user") continue
+            val c = m.optString("content", "")
+            if (c.startsWith("【系统注入·")) continue
+            return c
+        }
+        return ""
+    }
+
+    /** P2-2：id 缺失时本地生成，跨轮/同轮重复时追加后缀（assistant 与 tool 两侧同步）。 */
+    private fun normalizeCallId(id: String, round: Int): String {
+        var nid = id
+        if (nid.isEmpty()) nid = "call_local_" + (++localIdSeq)
+        else if (nid in usedCallIds) nid = nid + "_r" + round
+        while (nid in usedCallIds) nid = nid + "_"
+        usedCallIds.add(nid)
+        return nid
     }
 
     private fun sameCall(name: String, args: JObj): Boolean {

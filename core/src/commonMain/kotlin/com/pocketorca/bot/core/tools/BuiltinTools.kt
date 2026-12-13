@@ -194,6 +194,7 @@ object BuiltinTools {
                     val hits = scored.values
                         .sortedWith(compareByDescending<Pair<Hit, Int>> { it.second }.thenByDescending { it.first.ts })
                         .map { it.first }
+                        .let { dedupeByContent(it) }
                         .take(LIST_LIMIT)
                     if (hits.isEmpty()) {
                         // 4B 实测：空结果只说「没找到」会触发编造（曾答「你去过杭州。」）；必须给可依据的原文兜底。
@@ -260,6 +261,18 @@ object BuiltinTools {
     }
 
     private class Hit(val role: String, val content: String, val ts: Long)
+
+    /** P2-4：同一句话在 5 分钟窗内重复出现（回填/重发造成）只留一条；不动库，只在检索侧去重。 */
+    private const val DEDUPE_WINDOW_MS = 5 * 60 * 1000L
+
+    private fun dedupeByContent(hits: List<Hit>): List<Hit> {
+        val out = ArrayList<Hit>(hits.size)
+        for (h in hits) {
+            val dup = out.any { it.content == h.content && kotlin.math.abs(it.ts - h.ts) <= DEDUPE_WINDOW_MS }
+            if (!dup) out.add(h)
+        }
+        return out
+    }
 
     private fun parseHits(json: String): List<Hit> {
         val arr = try {

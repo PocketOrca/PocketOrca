@@ -12,16 +12,49 @@ import com.pocketorca.bot.core.json.parseJson
  */
 object SseParse {
 
-    /** tool_calls 分片拼装（index 对齐；name/arguments 字符串拼接）。 */
+    /**
+     * tool_calls 分片拼装。
+     *
+     * P0-3（AUDIT-1213 缺陷③）：旧实现无条件拼 name、缺 index 全归 0 →
+     * 非严格服务端（每片重复 name / 缺 index / 改 id）会把工具名拼成 `calccalc`、把两个调用挤成一个。
+     * 现规则：
+     *  1. name 只在空槽时写入，重复分片忽略（不再字符串拼接）；
+     *  2. 缺 index 时按 id 认领已有槽，认不到就新开槽；缺 id 且无 index 视为上一槽的续片；
+     *  3. 同一 index 上出现新 id → 视为新调用（新开槽，后续同 index 分片跟随重定向）；
+     *  4. arguments 聚合；若分片是完整 JSON 且槽里已有完整 JSON，按「双发重复」忽略/替换，不再追加。
+     */
     fun assembleToolCalls(tcs: JArr?, acc: MutableList<JObj>) {
         if (tcs == null) return
         try {
+            val redirect = HashMap<Int, Int>()
             for (i in 0 until tcs.length()) {
                 val frag = tcs.optJSONObject(i) ?: continue
-                val idx = frag.optInt("index", 0)
-                while (acc.size <= idx) acc.add(JObj())
-                val one = acc[idx]
-                if (frag.has("id")) one.put("id", frag.optString("id", ""))
+                val hasIdx = frag.has("index")
+                val idx = if (hasIdx) frag.optInt("index", 0) else -1
+                val fid = if (frag.has("id")) frag.optString("id", "") else ""
+
+                var slot: JObj?
+                if (idx >= 0) {
+                    while (acc.size <= idx) acc.add(JObj())
+                    val real = redirect[idx] ?: idx
+                    var cand = acc[real]
+                    val existingId = cand.optString("id", "")
+                    if (fid.isNotEmpty() && existingId.isNotEmpty() && fid != existingId) {
+                        val ns = JObj()
+                        acc.add(ns)
+                        redirect[idx] = acc.size - 1
+                        cand = ns
+                    }
+                    slot = cand
+                } else {
+                    slot = if (fid.isNotEmpty()) acc.firstOrNull { it.optString("id", "") == fid } else acc.lastOrNull()
+                    if (slot == null) {
+                        slot = JObj()
+                        acc.add(slot)
+                    }
+                }
+                val one: JObj = slot!!
+                if (fid.isNotEmpty() && !one.has("id")) one.put("id", fid)
                 if (!one.has("type")) one.put("type", "function")
                 var fAcc = one.optJSONObject("function")
                 if (fAcc == null) {
@@ -31,15 +64,37 @@ object SseParse {
                 val fFrag = frag.optJSONObject("function")
                 if (fFrag != null) {
                     if (fFrag.has("name")) {
-                        fAcc.put("name", fAcc.optString("name", "") + fFrag.optString("name", ""))
+                        val nm = fFrag.optString("name", "")
+                        val cur = fAcc.optString("name", "")
+                        // 重复 name 分片（每片都带同一全名）忽略；真分片（"no"+"te"）仍拼接
+                        if (nm.isNotEmpty() && nm != cur) fAcc.put("name", cur + nm)
                     }
                     if (fFrag.has("arguments")) {
-                        fAcc.put("arguments", fAcc.optString("arguments", "") + fFrag.optString("arguments", ""))
+                        val raw = fFrag.opt("arguments")
+                        val add = when (raw) {
+                            null -> ""
+                            is String -> raw
+                            else -> raw.toString() // 对象/数组型 arguments（非标准服务端）
+                        }
+                        if (add.isNotEmpty()) {
+                            val prev = fAcc.optString("arguments", "")
+                            if (looksCompleteJson(add) && looksCompleteJson(prev)) {
+                                if (add != prev) fAcc.put("arguments", add) // 双发但有差异：以新片为准
+                            } else {
+                                fAcc.put("arguments", prev + add)
+                            }
+                        }
                     }
                 }
             }
         } catch (_: Throwable) {
         }
+    }
+
+    private fun looksCompleteJson(s: String): Boolean {
+        if (s.length < 2) return false
+        val t = s.trim()
+        return (t.startsWith("{") && t.endsWith("}")) || (t.startsWith("[") && t.endsWith("]"))
     }
 
     /** 只取正文 content；缺失/JSON null/非字符串一律空串（org.json optString(key,null) 会返回字面量 "null"）。 */

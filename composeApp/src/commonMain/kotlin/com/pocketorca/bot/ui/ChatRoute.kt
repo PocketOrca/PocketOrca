@@ -152,14 +152,20 @@ fun ChatRoute(
                 }
             }
 
-            if (state.error.isNotBlank() || state.stats.isNotBlank() || state.toolLine.isNotBlank()) {
+            if (state.error.isNotBlank() || state.stats.isNotBlank() || state.toolLines.isNotEmpty()) {
                 Column(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 22.dp, vertical = 2.dp),
                 ) {
-                    if (state.toolLine.isNotBlank()) {
-                        Text(state.toolLine, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                    if (state.toolLines.isNotEmpty()) {
+                        // P2-5：工具状态行独立区域（灰度/主题色小字），不与正文混段
+                        Text(
+                            state.toolLines.joinToString("\n"),
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                        )
                     }
                     if (state.error.isNotBlank()) {
                         Text("⚠ ${state.error}", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)

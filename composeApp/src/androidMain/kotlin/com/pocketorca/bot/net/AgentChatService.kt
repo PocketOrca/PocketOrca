@@ -170,22 +170,47 @@ class AgentChatService(
         }
         val lastUser = history.lastOrNull { it.role == Role.USER }?.text ?: ""
 
+        // ⓪ P0-1 便签写入：说了「便签」→ 确定性写 便签.md 并直接确认（产物层，不进模型）。
+        val noteHit = com.pocketorca.bot.core.memo.ActionIntent.note(lastUser)
+        if (noteHit != null) {
+            val out = try {
+                registry.call("note", JObj().put("action", "add").put("text", noteHit.text).toString())
+            } catch (t: Throwable) {
+                "便签写入失败：" + (t.message ?: t::class.simpleName)
+            }
+            d("note-intent content=${noteHit.text} -> ${out.take(160)}")
+            trySend(ChatEvent.Delta(if (com.pocketorca.bot.core.agent.AgentLoop.isToolFailure(out)) out else "已记到便签：${noteHit.text}"))
+            close()
+            return@callbackFlow
+        }
+
         // ① vc23 写入全确定性：用户明确说「记住…」→ 系统直接写事实层 + 直接回一句确认，**不进模型**。
         //    依据：vc21 把确认真相交给 4B，实测回成「你说过：我的车是黑色途观，我对花生过敏。」（照抄历史块）；
         //    确认句是固定句式，没有需要模型发挥的地方，短路后零幻觉、零等待（原来 2–15s）。
-        val write = WriteIntent.content(lastUser)
-        if (write != null) {
+        //    P1-5：提醒类不支持（固定文案）；「记住X，顺便问Y」只写 X，Y 交回模型回答。
+        val write = com.pocketorca.bot.core.memo.WriteIntent.parse(lastUser)
+        if (write != null && write.unsupported) {
+            d("write-intent unsupported: $lastUser")
+            trySend(ChatEvent.Delta("我还不会设置提醒。你可以把要提醒的事记到便签里，我会记下来。"))
+            close()
+            return@callbackFlow
+        }
+        if (write != null && write.content.isNotEmpty()) {
             val out = try {
-                registry.call("remember", JObj().put("content", write).toString())
+                registry.call("remember", JObj().put("content", write.content).toString())
             } catch (t: Throwable) {
                 "写入失败：" + (t.message ?: t::class.simpleName)
             }
-            d("write-intent content=$write -> ${out.take(160)}")
+            d("write-intent content=${write.content} rest=${write.rest} -> ${out.take(160)}")
             val failed = com.pocketorca.bot.core.agent.AgentLoop.isToolFailure(out) || out.contains("写入失败")
-            val reply = if (failed) "没记住，写入出错了：$out" else "已记住：$write"
-            trySend(ChatEvent.Delta(reply))
-            close()
-            return@callbackFlow
+            if (write.rest.isEmpty()) {
+                val reply = if (failed) "没记住，写入出错了：$out" else "已记住：${write.content}"
+                trySend(ChatEvent.Delta(reply))
+                close()
+                return@callbackFlow
+            }
+            // 事实已写入，剩余问题继续交给模型；回执作为独立注入块（带前缀，不当用户问题检索）
+            msgs.put(JObj().put("role", "user").put("content", "【系统注入·记忆写入】" + out))
         }
 
         // ③ vc21 确定性检索前移：把与当前问题相关的其他会话原文塞进上下文（短省略问句不做全量注入）
@@ -202,10 +227,25 @@ class AgentChatService(
 
         // ④ 模块 D 技能层：命中内置 SKILL.md 则以独立 role=user 块注入（前缀【系统注入·技能】，
         //    Qwen 禁第二条 system；前缀同时让 MemoLogic.lastUserText 跳过它，不拿技能正文当查询）。
-        val skill = com.pocketorca.bot.core.skills.Skills.match(lastUser)
-        if (skill != null) {
-            msgs.put(JObj().put("role", "user").put("content", com.pocketorca.bot.core.skills.Skills.block(skill)))
-            d("skill matched=${skill.id}")
+        //    P1-6：可同时注入 2 个技能；注册表没有 web_search 时剥掉联网步骤。
+        val hasWeb = registry.has("web_search")
+        val skills = com.pocketorca.bot.core.skills.Skills.matchAll(lastUser)
+        for (s in skills) {
+            msgs.put(JObj().put("role", "user").put("content", com.pocketorca.bot.core.skills.Skills.block(s, hasWeb)))
+            d("skill matched=${s.id} web=$hasWeb")
+        }
+
+        // ⑤ P0-1 计算前移：提问里有能机械求值的算式 → 本地算出确定值前置给模型，
+        //    并在终答处校验（AgentLoopRunner.auditFinal：模型没调 calc 时补正）。
+        val calcHit = com.pocketorca.bot.core.memo.ActionIntent.calc(lastUser)
+        if (calcHit != null) {
+            msgs.put(
+                JObj().put("role", "user").put(
+                    "content",
+                    "【系统注入·计算】${calcHit.expr} = ${calcHit.value}。回答这类算式必须使用这个本地计算结果，不要心算、不要给别的数值。",
+                ),
+            )
+            d("calc-intent expr=${calcHit.expr} = ${calcHit.value}")
         }
         val body = JObj()
             .put("model", settings.model)
@@ -241,7 +281,11 @@ class AgentChatService(
             }
         }
 
-        val session = api.start(io, AgentApi.Request(url, body.toString(), settings.apiKey, tools = true), listener)
+        val req = AgentApi.Request(
+            url, body.toString(), settings.apiKey, tools = true,
+            calcHit = calcHit, ctxTokens = settings.contextWindow,
+        )
+        val session = api.start(io, req, listener)
         log("agent", "session=${session.id} started")
         awaitClose {
             api.abort(session)

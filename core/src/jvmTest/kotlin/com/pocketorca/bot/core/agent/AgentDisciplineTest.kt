@@ -21,6 +21,8 @@ class AgentDisciplineTest {
         val tool: suspend (name: String, args: String) -> String,
         val maxRounds: Int = AgentLoop.MAX_ROUNDS,
         val retryOnFailure: Boolean = true,
+        val userText: String = "记一下：明天开会",
+        val preCalc: com.pocketorca.bot.core.memo.ActionIntent.CalcHit? = null,
     ) {
         val requests = mutableListOf<String>()
         val chunks = mutableListOf<String>()
@@ -28,6 +30,8 @@ class AgentDisciplineTest {
         var doneStatus = "<none>"
         var doneStats = "<none>"
         val idx = AtomicInteger(0)
+
+        fun body(): String = bodyJson(userText)
 
         fun run() {
             val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -61,7 +65,7 @@ class AgentDisciplineTest {
                 runBlocking {
                     AgentLoopRunner(
                         url = "http://127.0.0.1:${srv.address.port}/v1/chat/completions",
-                        bodyJson = BODY,
+                        bodyJson = body(),
                         bearer = null,
                         session = session,
                         llm = KtorLlmPort(newKtorClient()),
@@ -70,6 +74,7 @@ class AgentDisciplineTest {
                         listener = listener,
                         retryOnFailure = retryOnFailure,
                         maxRounds = maxRounds,
+                        preCalc = preCalc,
                     ).execute()
                 }
             } finally {
@@ -93,27 +98,45 @@ class AgentDisciplineTest {
     @Test
     fun failedToolRetriesOnceBeforeFeedingBack() {
         val calls = AtomicInteger(0)
-        val h = Harness(oneToolRound, tool = { _, _ ->
-            if (calls.incrementAndGet() == 1) "工具「note」执行出错：磁盘已满" else "已写入便签：明天开会"
-        })
+        val h = Harness(
+            listOf(calcCall("{\"expr\":\"1+1\"}"), sse("""{"choices":[{"delta":{"content":"已完成。"},"finish_reason":"stop"}]}""")),
+            tool = { _, _ ->
+                if (calls.incrementAndGet() == 1) "工具「calc」执行出错：磁盘已满" else "= 2"
+            },
+        )
         h.run()
         assertEquals(2, calls.get(), "失败后必须重试一次")
         assertEquals(2, h.requests.size, "重试不应多开一轮 LLM 请求")
         assertTrue(h.toolLines.any { it.contains("自动重试一次") }, "工具行要如实显示重试: ${h.toolLines}")
-        assertTrue(h.requests[1].contains("已写入便签"), "第二轮要把重试成功的结果回读给模型")
+        assertTrue(h.requests[1].contains("= 2"), "第二轮要把重试成功的结果回读给模型")
         assertTrue(!h.requests[1].contains("已自动重试 1 次仍失败"), "重试已成功，不该再标失败")
     }
 
     @Test
     fun retryStillFailingIsMarkedAndNotLooped() {
         val calls = AtomicInteger(0)
+        val h = Harness(
+            listOf(calcCall("{\"expr\":\"1+1\"}"), sse("""{"choices":[{"delta":{"content":"没算出来"},"finish_reason":"stop"}]}""")),
+            tool = { _, _ ->
+                calls.incrementAndGet()
+                "工具「calc」执行出错：磁盘已满"
+            },
+        )
+        h.run()
+        assertEquals(2, calls.get(), "只重试一次，不无限重试")
+        assertTrue(h.requests[1].contains("已自动重试 1 次仍失败"), "两次都失败须明确告知模型别再调")
+    }
+
+    @Test
+    fun writeToolsAreNotRetried() {
+        // P2-1：note/remember 是写操作，失败重试会翻倍写入 → 一律不重试
+        val calls = AtomicInteger(0)
         val h = Harness(oneToolRound, tool = { _, _ ->
             calls.incrementAndGet()
             "工具「note」执行出错：磁盘已满"
         })
         h.run()
-        assertEquals(2, calls.get(), "只重试一次，不无限重试")
-        assertTrue(h.requests[1].contains("已自动重试 1 次仍失败"), "两次都失败须明确告知模型别再调")
+        assertEquals(1, calls.get(), "写工具失败不许重试")
     }
 
     @Test
@@ -135,13 +158,83 @@ class AgentDisciplineTest {
         h.run()
         assertEquals(3, h.requests.size, "maxRounds=3 只发 3 次请求")
         assertEquals("200", h.doneStatus)
-        assertTrue(h.chunks.any { it.contains("工具循环已达上限 3 轮") }, "要明示停止原因: ${h.chunks}")
+        // P0-2：内部文案走状态行（onTool），不进用户正文
+        assertTrue(h.toolLines.any { it.contains("已到工具轮数上限（3 轮）") }, "状态行要明示停止原因: ${h.toolLines}")
+        assertTrue(h.chunks.none { it.contains("工具循环已达上限") }, "内部文案不许进正文: ${h.chunks}")
+    }
+
+    // ------------------------------------------------------ P0-2 熔断收敛
+
+    @Test
+    fun repeatedSameCallConvergesWithinThreeRequests() {
+        // 模型一直用同工具同参刷：第 2 次被拦 +1，第 3 次被拦即停（不再发第 4 个请求）
+        val responses = List(5) { toolCall("{\"n\":1}") }
+        val h = Harness(responses, tool = { _, _ -> "ok" })
+        h.run()
+        assertTrue(h.requests.size <= 3, "同参刷屏必须收敛，实际请求数=${h.requests.size}")
+        assertTrue(h.toolLines.any { it.contains("连续被拦 2 次") || it.contains("已连续被拦") }, "要点明熔断收敛: ${h.toolLines}")
+    }
+
+    // ------------------------------------------------------ P0-1 谎报改写
+
+    @Test
+    fun lieAboutNoteIsCorrectedAndCatchUpExecuted() {
+        val calls = mutableListOf<String>()
+        val h = Harness(
+            responses = listOf(sse("""{"choices":[{"delta":{"content":"已记到便签：明天买牛奶"},"finish_reason":"stop"}]}""")),
+            tool = { name, args ->
+                calls += "$name $args"
+                "已记到便签：明天买牛奶"
+            },
+            userText = "记到便签：明天买牛奶",
+        )
+        h.run()
+        assertEquals(1, calls.size, "应补执行一次 note")
+        assertTrue(calls[0].startsWith("note"), "补执行应是 note: $calls")
+        assertTrue(calls[0].contains("明天买牛奶"), "补执行内容来自用户原话: $calls")
+        assertTrue(h.chunks.any { it.contains("更正") && it.contains("补写成功") }, "必须更正并说明已补写: ${h.chunks}")
+        assertTrue(h.toolLines.any { it.contains("宣称") }, "状态行要点出拦截: ${h.toolLines}")
+    }
+
+    @Test
+    fun truthfulToolCallIsNotCorrected() {
+        val h = Harness(oneToolRound, tool = { _, _ -> "已记到便签：明天开会" })
+        h.run()
+        assertTrue(h.chunks.none { it.contains("更正") }, "有成功 note 调用时不许误杀: ${h.chunks}")
+    }
+
+    // ------------------------------------------------------ P0-1 本地计算校正
+
+    @Test
+    fun localCalcResultAppendedWhenModelDidNotCallCalc() {
+        val h = Harness(
+            responses = listOf(sse("""{"choices":[{"delta":{"content":"一共 118 元"},"finish_reason":"stop"}]}""")),
+            tool = { _, _ -> "" },
+            preCalc = com.pocketorca.bot.core.memo.ActionIntent.CalcHit("88*77", "6776"),
+        )
+        h.run()
+        assertTrue(h.chunks.any { it.contains("本地计算：88*77 = 6776") }, "终答数值不对时必须补本地确定值: ${h.chunks}")
+    }
+
+    @Test
+    fun localCalcNotDuplicatedWhenAnswerAlreadyCorrect() {
+        val h = Harness(
+            responses = listOf(sse("""{"choices":[{"delta":{"content":"6776"},"finish_reason":"stop"}]}""")),
+            tool = { _, _ -> "" },
+            preCalc = com.pocketorca.bot.core.memo.ActionIntent.CalcHit("88*77", "6776"),
+        )
+        h.run()
+        assertTrue(h.chunks.none { it.contains("本地计算") }, "答案已含正确值时不重复: ${h.chunks}")
     }
 
     private companion object {
-        val BODY = """{"model":"local","stream":true,"tools":[{"type":"function","function":{"name":"note","parameters":{"type":"object"}}}],"messages":[{"role":"system","content":"S0"},{"role":"user","content":"记一下：明天开会"}]}"""
+        fun bodyJson(userText: String): String =
+            "{\"model\":\"local\",\"stream\":true,\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"note\",\"parameters\":{\"type\":\"object\"}}}],\"messages\":[{\"role\":\"system\",\"content\":\"S0\"},{\"role\":\"user\",\"content\":\"" + userText + "\"}]}"
 
         fun sse(json: String): String = "data: $json\n\ndata: [DONE]\n\n"
+
+        fun calcCall(args: String): String =
+            sse("""{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_c","type":"function","function":{"name":"calc","arguments":"${args.replace("\"", "\\\"")}"}}]},"finish_reason":"tool_calls"}]}""")
 
         /** 固定 id 但参数可变的工具调用轮（同参第二次会触发熔断，轮数上限测试用不同参数）。 */
         fun toolCall(args: String): String =

@@ -40,6 +40,14 @@ object AgentLoop {
         return if (s.trim().isEmpty()) EMPTY_RESULT else s
     }
 
+    /**
+     * P2-1：失败自动重试的资格（只有幂等、无副作用的工具）。
+     * note/remember 是写操作：失败重试会翻倍写入（审计 P2 实据），一律不重试，直接如实报错。
+     */
+    private val RETRYABLE = setOf("now", "calc", "recall_chat")
+
+    fun isRetryable(tool: String?): Boolean = tool != null && tool in RETRYABLE
+
 
     /** 历史瘦身：只保留最近 TOOL_KEEP 条工具结果原文，更早的替换占位（防 16 轮爆 ctx）。 */
     const val TOOL_KEEP = 6

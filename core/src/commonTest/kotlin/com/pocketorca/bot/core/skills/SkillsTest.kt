@@ -74,3 +74,38 @@ class SkillsTest {
         assertTrue(b.contains(Skills.all.first().id))
     }
 }
+
+/** P1-6：多技能合并 + 无 web_search 时剥步骤（AUDIT-1213 缺陷⑥）。 */
+class SkillsMatchAllTest {
+
+    @Test
+    fun calcAndNoteBothMatch() {
+        val ids = Skills.matchAll("算一下 23*4，记到便签").map { it.id }
+        assertTrue(ids.contains("simple_calc"), "应命中 simple_calc: $ids")
+        assertTrue(ids.contains("note_organize"), "应命中 note_organize: $ids")
+        assertTrue(ids.size <= 2, "最多注入 2 个")
+    }
+
+    @Test
+    fun orderByHitCount() {
+        val ids = Skills.matchAll("算一下多少钱，总共花了多少").map { it.id }
+        assertEquals("simple_calc", ids.first())
+    }
+
+    @Test
+    fun singleSkillTextStillOne() {
+        assertEquals(listOf("web_lookup"), Skills.matchAll("今天几号").map { it.id })
+        assertTrue(Skills.matchAll("你好").isEmpty())
+    }
+
+    @Test
+    fun webLookupStrippedWhenNoWebSearch() {
+        val web = Skills.all.first { it.id == "web_lookup" }
+        val withWeb = Skills.block(web, hasWebSearch = true)
+        val without = Skills.block(web, hasWebSearch = false)
+        assertTrue(withWeb.contains("web_search"), "有工具时保留联网步骤")
+        assertTrue(!without.contains("web_search"), "无工具时必须剥掉 web_search 步骤")
+        assertTrue(without.contains("如实告诉用户你查不到"), "无工具时给如实兜底话术")
+        assertTrue(without.startsWith(Skills.INJECT_PREFIX))
+    }
+}

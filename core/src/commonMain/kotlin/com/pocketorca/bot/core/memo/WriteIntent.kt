@@ -10,8 +10,20 @@ package com.pocketorca.bot.core.memo
  *
  * 口径刻意收紧：只认**祈使句开头**的「记住/记一下/别忘了」，不对陈述句
  * （如「我下周三去杭州出差」）擅自入库 —— 那是模型判断的活儿，写错比不写更坏。
+ *
+ * P1-5（AUDIT-1213 缺陷⑤）：
+ *  - 切句：「记住X，顺便问Y」只取 X 入库，Y 交回正常问答（[Write.rest]）；
+ *  - 问句不当事实写：「记住，我的车是什么颜色？」一律返回 null（交给模型回答）；
+ *  - 提醒类（提醒我/到点叫我）系统不做，显式标 [Write.unsupported]，由 App 回固定文案。
  */
 object WriteIntent {
+
+    /**
+     * @param content 要写入事实层的正文
+     * @param rest 同一句里剩下的、需要模型回答的部分（空 = 纯写入）
+     * @param unsupported 命中但不支持的动作（如设置提醒）
+     */
+    data class Write(val content: String, val rest: String = "", val unsupported: Boolean = false)
 
     /** 祈使式写入动词（长词在前，命中后整段剥掉）。 */
     private val VERBS = arrayOf(
@@ -20,13 +32,28 @@ object WriteIntent {
         "别忘了", "别忘记", "不要忘记", "记得提醒我", "提醒我",
     )
 
+    /** 命中后不写事实、由 App 回固定文案的动作。 */
+    private val UNSUPPORTED = arrayOf("提醒我", "记得提醒我", "到点叫我", "叫我起床")
+
     private const val LEAD = " \t\n:：,，、。;；"
     private const val TAIL = "。.！!？?~～ \t\n"
 
-    /**
-     * 命中返回要写入的事实正文（已剥掉动词前缀与引导/收尾标点）；未命中返回 null。
-     */
+    /** 疑问线索：出现则说明这句话是提问，不是（或不只是）写入。 */
+    private val QUESTION_CUES = arrayOf(
+        "什么", "几", "多少", "哪", "吗", "呢", "怎么", "为什么", "是否", "?", "？",
+    )
+
+    /** 句界（用于切出「写入内容」与「剩余问题」）。 */
+    private const val SPLITS = "，,；;。！!？?\n"
+
+    /** 只取正文（纯写入场景的便捷入口；有剩余问题时返回 null，由调用方走 [parse]）。 */
     fun content(text: String?): String? {
+        val w = parse(text) ?: return null
+        if (w.unsupported || w.rest.isNotEmpty()) return null
+        return w.content
+    }
+
+    fun parse(text: String?): Write? {
         val t = Norm.text(text ?: "").jtrim()
         if (t.isEmpty()) return null
         var verb: String? = null
@@ -37,12 +64,35 @@ object WriteIntent {
             }
         }
         if (verb == null) return null
-        var rest = t.substring(verb.length)
-        rest = rest.trimStart { it in LEAD }.trimEnd { it in TAIL }.jtrim()
+
+        var rest0 = t.substring(verb.length).trimStart { it in LEAD }.trimEnd { it in TAIL }.jtrim()
+        // 提醒类：整句都不写，交给固定文案
+        if (UNSUPPORTED.any { verb == it }) {
+            return Write("", rest0, unsupported = true)
+        }
+
+        // 切句：在「剩余部分本身是提问」的句界处切开——前面当事实，后面交回模型。
+        // 例：「我对花生过敏，顺便告诉我今天几号」→ 事实=我对花生过敏，问题=顺便告诉我今天几号
+        var content = rest0
+        var rest = ""
+        for (i in rest0.indices) {
+            if (rest0[i] !in SPLITS) continue
+            val tailPart = rest0.substring(i + 1).trimStart { it in LEAD }.trimEnd { it in TAIL }.jtrim()
+            if (tailPart.isNotEmpty() && isQuestion(tailPart)) {
+                content = rest0.substring(0, i).trimEnd { it in TAIL }.jtrim()
+                rest = tailPart
+                break
+            }
+        }
+
         // 剥完只剩语气词/疑问尾巴的，不当写入意图
-        rest = rest.trimEnd('吗', '吧', '呢', '啊', '呀').jtrim()
-        if (rest.length < 2) return null
-        if (rest.length > 120) return null
-        return rest
+        content = content.trimEnd('吗', '吧', '呢', '啊', '呀').jtrim()
+        if (content.length < 2) return null
+        if (content.length > 120) return null
+        // 纯提问：不是事实
+        if (isQuestion(content)) return null
+        return Write(content, rest)
     }
+
+    private fun isQuestion(s: String): Boolean = QUESTION_CUES.any { s.contains(it) }
 }

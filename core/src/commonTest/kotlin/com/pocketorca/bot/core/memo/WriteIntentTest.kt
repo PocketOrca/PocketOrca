@@ -3,6 +3,7 @@ package com.pocketorca.bot.core.memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * 写入意图识别（vc21）：只认祈使句开头的「记住…」，对陈述句与提问一律不写。
@@ -45,5 +46,30 @@ class WriteIntentTest {
     @Test
     fun rejectsOverlongPayload() {
         assertNull(WriteIntent.content("记住" + "啊".repeat(200)))
+    }
+
+    // ------------------------------------------------ P1-5 切句 / 提问 / 提醒
+
+    @Test
+    fun splitsFactFromFollowUpQuestion() {
+        val w = WriteIntent.parse("帮我记住：我对花生过敏，顺便告诉我今天几号")!!
+        assertEquals("我对花生过敏", w.content)
+        assertEquals("顺便告诉我今天几号", w.rest)
+        // 有剩余问题时 content() 便捷入口返回 null（由调用方走 parse）
+        assertNull(WriteIntent.content("帮我记住：我对花生过敏，顺便告诉我今天几号"))
+    }
+
+    @Test
+    fun questionIsNeverWrittenAsFact() {
+        assertNull(WriteIntent.parse("记住，我的车是什么颜色？"))
+        assertNull(WriteIntent.parse("帮我记住我生日是哪天"))
+    }
+
+    @Test
+    fun reminderIsUnsupported() {
+        val w = WriteIntent.parse("提醒我明天开会")!!
+        assertTrue(w.unsupported)
+        val w2 = WriteIntent.parse("到点叫我起床") // 不以提醒动词开头 → 不命中
+        assertNull(w2)
     }
 }

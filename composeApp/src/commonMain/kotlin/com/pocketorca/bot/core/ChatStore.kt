@@ -19,8 +19,8 @@ data class ChatState(
     val streaming: Boolean = false,
     val error: String = "",
     val stats: String = "",
-    /** 工具活动行（如「⟡ calc(...)」）；流式时展示，结束清空。 */
-    val toolLine: String = "",
+    /** 工具活动行（如「⟡ calc(...)」）；流式时展示最近 3 条，结束清空（P2-3：并行调用都可见）。 */
+    val toolLines: List<String> = emptyList(),
 ) {
     val current: Conversation? get() = conversations.firstOrNull { it.id == currentId }
     val messages: List<ChatMessage> get() = current?.messages ?: emptyList()
@@ -116,7 +116,7 @@ class ChatStore(
                 streaming = true,
                 error = "",
                 stats = "",
-                toolLine = "",
+                toolLines = emptyList(),
             )
         }
         persist()
@@ -160,7 +160,7 @@ class ChatStore(
                     )
                 },
                 streaming = false,
-                toolLine = "",
+                toolLines = emptyList(),
             )
         }
         persist()
@@ -191,7 +191,7 @@ class ChatStore(
                             chunks++
                             feed.trySend(ev.text)
                         }
-                        is ChatEvent.Tool -> _state.update { it.copy(toolLine = ev.line) }
+                        is ChatEvent.Tool -> _state.update { it.copy(toolLines = (it.toolLines + ev.line).takeLast(3)) }
                     }
                 }
             } catch (e: CancellationException) {
@@ -306,7 +306,7 @@ class ChatStore(
                     })
                 },
                 error = message,
-                toolLine = "",
+                toolLines = emptyList(),
             )
         }
     }
@@ -326,7 +326,7 @@ class ChatStore(
                 },
                 streaming = false,
                 stats = formatStats(chunks, firstMs, wallMs, stopped),
-                toolLine = "",
+                toolLines = emptyList(),
             )
         }
         if (botText.isNotBlank() && !stopped) runCatching { onMessage(convId, "assistant", botText) }

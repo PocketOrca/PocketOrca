@@ -47,6 +47,11 @@ data class Settings(
     val fontColor: String = "default",
     /** 背景：solid 纯色 / effect 纯色+主题特效（默认）/ aurora 极光。 */
     val bgStyle: String = "effect",
+    /**
+     * 上下文窗口（token）——P1-4。用于请求前裁剪旧轮，避免 llama-server 静默截断。
+     * 默认 8192：本地 4B 常见窗口，保守值；远端大窗口可自行调大（上限 131072）。
+     */
+    val contextWindow: Int = 8192,
 ) {
     /** 与 web 端 canSend 同口径：有模型名，或开了 mock。 */
     val canSend: Boolean get() = model.isNotBlank() || useMock

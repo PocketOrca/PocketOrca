@@ -81,28 +81,41 @@ object Skills {
     )
 
     /**
-     * 纯函数：命中哪个技能。命中数最多者胜；同分按 [all] 顺序（确定性）。
-     * 空文本、无命中返回 null。
+     * 纯函数：命中的全部技能，按 triggers 命中数降序（同分按 [all] 顺序，确定性）。
+     * P1-6（AUDIT-1213 缺陷⑥）：「算一下 23×4 记到便签」本来同时需要 simple_calc 与 note_organize，
+     * 旧 match 只给一个 → 另一段步骤丢失。
+     *
+     * @param maxSkills 最多注入几个（默认 2：再多小模型也扛不住，且会互相抢步骤）
      */
-    fun match(text: String, skills: List<Skill> = all): Skill? {
+    fun matchAll(text: String, skills: List<Skill> = all, maxSkills: Int = 2): List<Skill> {
         val t = text.trim()
-        if (t.isEmpty()) return null
-        var best: Skill? = null
-        var bestHits = 0
-        for (s in skills) {
-            var hits = 0
-            for (tr in s.triggers) if (tr.isNotEmpty() && t.contains(tr)) hits++
-            if (hits > bestHits) {
-                best = s
-                bestHits = hits
-            }
-        }
-        return best
+        if (t.isEmpty()) return emptyList()
+        val scored = skills.map { s -> s to s.triggers.count { it.isNotEmpty() && t.contains(it) } }
+            .filter { it.second > 0 }
+            .sortedWith(compareByDescending { it.second }) // sortedWith 稳定：同分保序
+        return scored.take(maxSkills.coerceAtLeast(1)).map { it.first }
     }
 
-    /** 组装注入块正文：带前缀、带执行叮嘱（短链路：做完一句话说结果）。 */
-    fun block(skill: Skill): String =
-        INJECT_PREFIX + "当前任务适用技能「" + skill.id + "」，请按下面步骤执行：\n\n" +
-            skill.body.trim() +
+    /** 单个技能（旧入口，保留兼容）。 */
+    fun match(text: String, skills: List<Skill> = all): Skill? = matchAll(text, skills, 1).firstOrNull()
+
+    /**
+     * 组装注入块正文：带前缀、带执行叮嘱（短链路：做完一句话说结果）。
+     *
+     * @param hasWebSearch 注册表里有没有 web_search；没有时把 web_lookup 的联网步骤剥掉，
+     *        换成「如实说查不到」——否则模型会照着步骤去调一个不存在的工具（audit 缺陷⑥后半）。
+     */
+    fun block(skill: Skill, hasWebSearch: Boolean = true): String {
+        var body = skill.body.trim()
+        if (!hasWebSearch && skill.id == "web_lookup") {
+            body = body.split('\n')
+                .filter { !it.contains("web_search") }
+                .joinToString("\n")
+                .trim()
+            body += "\n\n（当前版本没有联网工具：涉及实时/外部信息时如实告诉用户你查不到，绝对不要编。日期时间仍可用 now 工具。）"
+        }
+        return INJECT_PREFIX + "当前任务适用技能「" + skill.id + "」，请按下面步骤执行：\n\n" +
+            body +
             "\n\n（按步骤执行；调用工具失败不要空转。完成后用一句话告诉用户结果。）"
+    }
 }

@@ -171,6 +171,19 @@ fun SettingsPanel(
                 }
             }
 
+            Label("上下文窗口（token）")
+            OutlinedTextField(
+                value = settings.contextWindow.toString(),
+                onValueChange = { v ->
+                    val n = v.filter { it.isDigit() }.take(6).toIntOrNull() ?: 0
+                    onUpdate(settings.copy(contextWindow = n.coerceIn(2048, 131072)))
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text("8192（本地 4B 常用；超出会自动裁剪旧对话）", fontSize = 13.sp) },
+                shape = RoundedCornerShape(10.dp),
+            )
+
             Spacer(Modifier.height(6.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             Spacer(Modifier.height(4.dp))

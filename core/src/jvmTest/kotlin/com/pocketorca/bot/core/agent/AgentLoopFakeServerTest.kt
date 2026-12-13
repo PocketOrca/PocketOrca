@@ -113,7 +113,7 @@ class AgentLoopFakeServerTest {
                 check("doneStatus", g.strOrNull("doneStatus") ?: "<none>", doneStatus)
                 check("chunks", strings(g["chunks"]).toString(), chunks.toString())
                 check("reasonings", strings(g["reasonings"]).toString(), reasonings.toString())
-                check("tools", strings(g["tools"]).toString(), toolLines.toString())
+                check("tools", normToolLines(strings(g["tools"])).toString(), normToolLines(toolLines).toString())
                 check("requestCount", strings(g["requests"]).size.toString(), requests.size.toString())
                 val expStats = normStats(g.strOrNull("doneStats"))
                 val actStats = normStats(doneStats)
@@ -130,6 +130,15 @@ class AgentLoopFakeServerTest {
             client.close()
         }
         assertTrue(failures.isEmpty(), "BC-4c 工具循环对拍失败 ${failures.size} 条：\n" + failures.joinToString("\n"))
+    }
+
+    /**
+     * P0-2 有意偏差（docs/FIX-1213-P0.md）：熔断状态行文案由「工具调用重复熔断：…」改为
+     * 「熔断（同参已拦截 N 次）」（内部长文案不再当模型提示 + 增加计数收敛）。
+     * 旧 golden 保留旧文案：两边只把「熔断」段归一成同一标记，其余文案仍逐字比。
+     */
+    private fun normToolLines(lines: List<String>): List<String> = lines.map { l ->
+        if (l.contains("熔断")) l.substringBefore(" — ") + " — <熔断>" else l
     }
 
     private fun strings(el: kotlinx.serialization.json.JsonElement?): List<String> =
