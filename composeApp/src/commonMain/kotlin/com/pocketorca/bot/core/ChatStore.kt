@@ -181,7 +181,7 @@ class ChatStore(
             try {
                 val service = serviceFor(settings)
                 AppLog.mark("send: service=${service::class.simpleName}")
-                service.stream(history, settings).collect { ev ->
+                service.stream(history, settings, convId).collect { ev ->
                     when (ev) {
                         is ChatEvent.Delta -> {
                             if (firstMs == null) {

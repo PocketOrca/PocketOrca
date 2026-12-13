@@ -105,6 +105,27 @@ class ToolsTest {
     }
 
     @Test
+    fun recallChatMultiKeywordSplitsAndRanks() = runBlocking {
+        chat.append("c1", "user", "我下周三去杭州出差", NOW)
+        chat.append("c1", "user", "杭州天气怎么样", NOW + 1000)
+        // 4B 实测会传「出差 杭州」这种空格串：必须拆词 OR，且同时命中的排前面
+        val out = registry.call("recall_chat", "{\"query\":\"出差 杭州\"}")
+        assertTrue(out.contains("杭州出差"), out)
+        assertTrue(out.contains("杭州天气"), out)
+        assertTrue(out.indexOf("杭州出差") < out.indexOf("杭州天气"), "双词命中应排前：$out")
+        val both = registry.call("recall_chat", "{\"query\":\"出差、杭州\"}")
+        assertTrue(both.contains("杭州出差"), both)
+    }
+
+    @Test
+    fun recallChatVagueQueryFallsBackToRecent() = runBlocking {
+        chat.append("c1", "user", "我下周三去杭州出差", NOW)
+        val out = registry.call("recall_chat", "{\"query\":\"之前\"}")
+        assertTrue(out.contains("太笼统"), out)
+        assertTrue(out.contains("下周三去杭州出差"), "全虚词应回退最近对话：$out")
+    }
+
+    @Test
     fun recallChatEmptyIsClear() = runBlocking {
         val out = registry.call("recall_chat", "{\"query\":\"不存在的词\"}")
         assertTrue(out.startsWith("没有找到含「不存在的词」的历史消息"), out)

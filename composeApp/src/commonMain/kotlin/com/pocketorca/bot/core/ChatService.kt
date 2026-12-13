@@ -16,8 +16,8 @@ interface ChatService {
     /** GET {base}/models → 模型 id 列表。失败抛异常，由调用方显式报出。 */
     suspend fun listModels(baseUrl: String, apiKey: String): List<String>
 
-    /** 流式对话：逐块产出增量文本与工具活动行。 */
-    fun stream(history: List<ChatMessage>, settings: Settings): Flow<ChatEvent>
+    /** 流式对话：逐块产出增量文本与工具活动行。sessionId = 当前会话 id（跨会话注入近期原文时排除自身）。 */
+    fun stream(history: List<ChatMessage>, settings: Settings, sessionId: String? = null): Flow<ChatEvent>
 }
 
 /** 一次流式对话里的事件：正文增量 / 工具活动 / 结束。 */
@@ -43,7 +43,7 @@ class MockChatService(
         return listOf("mock-qwen3.6-35b", "mock-glm-4.7-flash")
     }
 
-    override fun stream(history: List<ChatMessage>, settings: Settings): Flow<ChatEvent> = flow {
+    override fun stream(history: List<ChatMessage>, settings: Settings, sessionId: String?): Flow<ChatEvent> = flow {
         val last = history.lastOrNull { it.role == Role.USER }?.text.orEmpty()
         val reply = "（mock）收到：$last。这是离线演示回复，验证 UI 全流程。"
         delay(firstTokenDelayMs)

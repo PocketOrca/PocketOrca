@@ -17,6 +17,7 @@ import com.pocketorca.bot.core.json.parseJson
 import com.pocketorca.bot.core.memo.ChatStore
 import com.pocketorca.bot.core.memo.MemoPort
 import com.pocketorca.bot.core.memo.MemoStore
+import com.pocketorca.bot.core.memo.RecentChat
 import com.pocketorca.bot.core.port.AndroidMemoFiles
 import com.pocketorca.bot.core.port.PrefsFlagStore
 import com.pocketorca.bot.core.tools.BuiltinTools
@@ -125,7 +126,7 @@ class AgentChatService(
     override suspend fun listModels(baseUrl: String, apiKey: String): List<String> =
         KtorChatService(client).listModels(baseUrl, apiKey)
 
-    override fun stream(history: List<ChatMessage>, settings: Settings): Flow<ChatEvent> = callbackFlow {
+    override fun stream(history: List<ChatMessage>, settings: Settings, sessionId: String?): Flow<ChatEvent> = callbackFlow {
         val url = ApiUrl.chatCompletions(settings.baseUrl)
         if (url.isEmpty()) {
             close(IOException("未配置 base_url"))
@@ -137,6 +138,17 @@ class AgentChatService(
                 JObj().put("role", if (m.role == Role.USER) "user" else "assistant")
                     .put("content", m.text),
             )
+        }
+        // 确定性检索前移：把其他会话最近若干条原文塞进上下文，让「之前说过什么」不依赖模型自觉调工具。
+        val block = try {
+            RecentChat.build(chatStore.all(), sessionId)
+        } catch (t: Throwable) {
+            d("recent THROW ${t.message}")
+            null
+        }
+        if (block != null) {
+            msgs.put(JObj().put("role", "user").put("content", block))
+            d("recent block chars=${block.length}")
         }
         val body = JObj()
             .put("model", settings.model)

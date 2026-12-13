@@ -51,7 +51,7 @@ class KtorChatService(
         return ids
     }
 
-    override fun stream(history: List<ChatMessage>, settings: Settings): Flow<ChatEvent> = flow {
+    override fun stream(history: List<ChatMessage>, settings: Settings, sessionId: String?): Flow<ChatEvent> = flow {
         val url = ApiUrl.chatCompletions(settings.baseUrl)
         if (url.isEmpty()) throw IOException("未配置 base_url")
         AppLog.mark("http: POST $url model=${settings.model}")

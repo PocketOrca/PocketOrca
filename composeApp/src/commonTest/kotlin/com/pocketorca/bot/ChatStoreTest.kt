@@ -26,7 +26,7 @@ class ChatStoreTest {
 
     private class ChunkService(private val chunks: List<String>) : ChatService {
         override suspend fun listModels(baseUrl: String, apiKey: String): List<String> = listOf("m1")
-        override fun stream(history: List<ChatMessage>, settings: Settings): Flow<ChatEvent> = flow {
+        override fun stream(history: List<ChatMessage>, settings: Settings, sessionId: String?): Flow<ChatEvent> = flow {
             chunks.forEach { emit(ChatEvent.Delta(it)) }
         }
     }

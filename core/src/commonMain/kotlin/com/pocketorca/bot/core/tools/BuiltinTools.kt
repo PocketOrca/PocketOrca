@@ -174,25 +174,53 @@ object BuiltinTools {
             } else if (chat == null) {
                 "聊天记录搜索不可用（数据库未就绪）。"
             } else {
-                val raw = chat.search(query, LIST_LIMIT)
-                val hits = parseHits(raw)
-                if (hits.isEmpty()) {
-                    // 4B 实测：空结果只说「没找到」会触发编造（曾答「你去过杭州。」）；必须明令不要编造并给重试指引。
-                    "没有找到含「$query」的历史消息。不要编造；换更具体的关键词（地点、人名或事情，如「出差」「杭州」）再查一次，或如实告诉用户没查到。"
+                // 多关键词：小模型常传「出差 杭州」这种空格串，单串 LIKE 会空手而归 → 拆词 OR 检索，按命中词数排序。
+                val rawKeys = query.split(' ', '　', '，', ',', '、', ';', '；', '/')
+                    .map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(6)
+                // 虚词/问句词做不出有效检索（实测 4B 会传「之前」），先剔掉；全被剔光就要求换词。
+                val keys = rawKeys.filter { it !in STOP_WORDS }.take(4)
+                if (keys.isEmpty()) {
+                    // 全虚词：直接给最近对话兜底，别让模型空手编造。
+                    "关键词「$query」太笼统，查不到具体内容。最近的对话是：\n" + recentLines(chat, tz, 5)
                 } else {
-                    val sb = StringBuilder("找到 ${hits.size} 条含「$query」的历史消息：\n")
-                    for (h in hits) {
-                        val who = if (h.role == "user") "用户" else "助手"
-                        val text = if (h.content.length > 160) h.content.take(160) + "…" else h.content
-                        sb.append("- [").append(shortTime(h.ts, tz)).append("] ").append(who).append("：").append(text).append('\n')
+                    val scored = LinkedHashMap<String, Pair<Hit, Int>>()
+                    for (k in keys) {
+                        for (h in parseHits(chat.search(k, LIST_LIMIT))) {
+                            val id = h.ts.toString() + "|" + h.role + "|" + h.content
+                            val old = scored[id]
+                            scored[id] = if (old == null) (h to 1) else (old.first to old.second + 1)
+                        }
                     }
-                    sb.toString().trimEnd()
+                    val hits = scored.values
+                        .sortedWith(compareByDescending<Pair<Hit, Int>> { it.second }.thenByDescending { it.first.ts })
+                        .map { it.first }
+                        .take(LIST_LIMIT)
+                    if (hits.isEmpty()) {
+                        // 4B 实测：空结果只说「没找到」会触发编造（曾答「你去过杭州。」）；必须给可依据的原文兜底。
+                        "没有找到含「$query」的历史消息。不要编造；最近的对话是：\n" + recentLines(chat, tz, 5)
+                    } else {
+                        val sb = StringBuilder("找到 ${hits.size} 条含「$query」的历史消息：\n")
+                        for (h in hits) {
+                            val who = if (h.role == "user") "用户" else "助手"
+                            val text = if (h.content.length > 160) h.content.take(160) + "…" else h.content
+                            sb.append("- [").append(shortTime(h.ts, tz)).append("] ").append(who).append("：").append(text).append('\n')
+                        }
+                        sb.toString().trimEnd()
+                    }
                 }
             }
         },
     )
 
     /* ------------------------------ helpers ------------------------------ */
+
+    /** 检索无效的虚词/问句词（4B 实测会把整句里的「之前」当关键词传进来）。 */
+    internal val STOP_WORDS = setOf(
+        "之前", "以前", "上次", "上次说", "刚才", "说过", "说", "过", "什么", "啥",
+        "哪", "哪里", "哪儿", "去哪", "哪个", "谁", "什么时候", "多久", "多少",
+        "吗", "呢", "吧", "啊", "呀", "的", "了", "我", "你", "他", "她", "它",
+        "记得", "记不记得", "还记不记得", "回忆", "一下", "请问", "帮我", "查", "找",
+    )
 
     internal fun instantText(ms: Long, tz: TimeZone): String {
         val d = kotlinx.datetime.Instant.fromEpochMilliseconds(ms).toLocalDateTime(tz)
@@ -217,6 +245,18 @@ object BuiltinTools {
         val out = files.read(NOTES_FILE)
         if (out.status == ReadStatus.MISSING || out.status == ReadStatus.ERROR) return emptyList()
         return out.text.split('\n').map { it.trimEnd('\r') }.filter { it.isNotBlank() }
+    }
+
+    private fun recentLines(chat: ChatStore, tz: TimeZone, n: Int): String {
+        val turns = chat.all().filter { (it.role == "user" || it.role == "assistant") && it.content.isNotBlank() }.takeLast(n)
+        if (turns.isEmpty()) return "（暂无历史对话）"
+        val sb = StringBuilder()
+        for (t in turns) {
+            val who = if (t.role == "user") "用户" else "助手"
+            val text = if (t.content.length > 60) t.content.take(60) + "…" else t.content
+            sb.append("- [").append(shortTime(t.ts, tz)).append("] ").append(who).append("：").append(text).append('\n')
+        }
+        return sb.toString().trimEnd()
     }
 
     private class Hit(val role: String, val content: String, val ts: Long)
