@@ -19,6 +19,8 @@ data class ChatState(
     val streaming: Boolean = false,
     val error: String = "",
     val stats: String = "",
+    /** 工具活动行（如「⟡ calc(...)」）；流式时展示，结束清空。 */
+    val toolLine: String = "",
 ) {
     val current: Conversation? get() = conversations.firstOrNull { it.id == currentId }
     val messages: List<ChatMessage> get() = current?.messages ?: emptyList()
@@ -32,6 +34,8 @@ class ChatStore(
     private val scope: CoroutineScope,
     private val serviceFor: (Settings) -> ChatService,
     private val onChange: (List<Conversation>) -> Unit = {},
+    /** 消息落库/落盘回调（原文层）：cid, role("user"/"assistant"), text。 */
+    private val onMessage: (String, String, String) -> Unit = { _, _, _ -> },
 ) {
     private val _state = MutableStateFlow(ChatState())
     val state: StateFlow<ChatState> = _state.asStateFlow()
@@ -112,9 +116,11 @@ class ChatStore(
                 streaming = true,
                 error = "",
                 stats = "",
+                toolLine = "",
             )
         }
         persist()
+        runCatching { onMessage(conv.id, "user", text) }
         streamInto(conv.id, botId, history, settings)
     }
 
@@ -154,6 +160,7 @@ class ChatStore(
                     )
                 },
                 streaming = false,
+                toolLine = "",
             )
         }
         persist()
@@ -174,13 +181,18 @@ class ChatStore(
             try {
                 val service = serviceFor(settings)
                 AppLog.mark("send: service=${service::class.simpleName}")
-                service.stream(history, settings).collect { delta ->
-                    if (firstMs == null) {
-                        firstMs = nowMillis() - t0
-                        AppLog.mark("send: first delta len=${delta.length}")
+                service.stream(history, settings).collect { ev ->
+                    when (ev) {
+                        is ChatEvent.Delta -> {
+                            if (firstMs == null) {
+                                firstMs = nowMillis() - t0
+                                AppLog.mark("send: first delta len=${ev.text.length}")
+                            }
+                            chunks++
+                            feed.trySend(ev.text)
+                        }
+                        is ChatEvent.Tool -> _state.update { it.copy(toolLine = ev.line) }
                     }
-                    chunks++
-                    feed.trySend(delta)
                 }
             } catch (e: CancellationException) {
                 stopped = true
@@ -294,11 +306,14 @@ class ChatStore(
                     })
                 },
                 error = message,
+                toolLine = "",
             )
         }
     }
 
     private fun finish(convId: String, botId: Long, firstMs: Long?, chunks: Int, wallMs: Long, stopped: Boolean) {
+        val botText = _state.value.conversations.firstOrNull { it.id == convId }
+            ?.messages?.firstOrNull { it.id == botId }?.text.orEmpty()
         _state.update { s ->
             s.copy(
                 conversations = s.conversations.map { conv ->
@@ -311,8 +326,10 @@ class ChatStore(
                 },
                 streaming = false,
                 stats = formatStats(chunks, firstMs, wallMs, stopped),
+                toolLine = "",
             )
         }
+        if (botText.isNotBlank() && !stopped) runCatching { onMessage(convId, "assistant", botText) }
         persist()
     }
 

@@ -152,12 +152,15 @@ fun ChatRoute(
                 }
             }
 
-            if (state.error.isNotBlank() || state.stats.isNotBlank()) {
+            if (state.error.isNotBlank() || state.stats.isNotBlank() || state.toolLine.isNotBlank()) {
                 Column(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 22.dp, vertical = 2.dp),
                 ) {
+                    if (state.toolLine.isNotBlank()) {
+                        Text(state.toolLine, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                    }
                     if (state.error.isNotBlank()) {
                         Text("⚠ ${state.error}", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                     }

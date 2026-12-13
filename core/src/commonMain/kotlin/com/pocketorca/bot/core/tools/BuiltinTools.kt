@@ -1,0 +1,236 @@
+package com.pocketorca.bot.core.tools
+
+import com.pocketorca.bot.core.json.JObj
+import com.pocketorca.bot.core.json.parseJson
+import com.pocketorca.bot.core.memo.ChatStore
+import com.pocketorca.bot.core.memo.FactStore
+import com.pocketorca.bot.core.port.MemoFiles
+import com.pocketorca.bot.core.port.ReadStatus
+import kotlinx.datetime.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.toLocalDateTime
+
+/**
+ * v0.1.0 五个内置工具（BRIEF：now / calc / note / remember / recall_chat，免配置）。
+ *
+ * 共同约定：返回纯文本人话；参数缺失/非法也说清楚哪里不对。工具都做成纯函数 + 端口注入，
+ * 便于单测（时钟、文件层、FactStore、ChatStore 都能换成测试实现）。
+ */
+object BuiltinTools {
+
+    /** 便签文件逻辑名（便签属产物层，不进记忆.md）。 */
+    const val NOTES_FILE = "便签.md"
+
+    /** 一次最多返回的便签/历史条数（防小模型上下文被灌爆）。 */
+    const val LIST_LIMIT = 30
+
+    fun all(
+        files: MemoFiles?,
+        facts: FactStore?,
+        chat: ChatStore?,
+        now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+        tz: TimeZone = TimeZone.currentSystemDefault(),
+    ): List<ToolSpec> = listOf(
+        nowTool(now, tz),
+        calcTool(),
+        noteTool(files, now, tz),
+        rememberTool(facts, now),
+        recallChatTool(chat, tz),
+    )
+
+    /* ------------------------------ now ------------------------------ */
+
+    fun nowTool(now: () -> Long, tz: TimeZone = TimeZone.currentSystemDefault()): ToolSpec = ToolSpec(
+        name = "now",
+        description = "获取当前日期、时间和星期。用户问今天几号/现在几点/今天星期几时必须调用，不要猜。",
+        parameters = schema(emptyMap(), emptyList()),
+        handler = {
+            val dt = instantText(now(), tz)
+            "现在是 " + dt
+        },
+    )
+
+    /* ------------------------------ calc ------------------------------ */
+
+    fun calcTool(): ToolSpec = ToolSpec(
+        name = "calc",
+        description = "计算算术表达式，支持 + - * / % 括号和 ^ 乘方，可带百分号（如 15%）。涉及数字计算时必须调用，不要心算。",
+        parameters = schema(
+            mapOf("expr" to ("string" to "要计算的算式，例如 (1280+360)*0.8 或 5000*3%")),
+            listOf("expr"),
+        ),
+        handler = { args ->
+            val expr = args.optString("expr", "").trim()
+            if (expr.isEmpty()) {
+                "需要提供 expr 参数（要计算的算式）。"
+            } else {
+                try {
+                    "= " + Calc.evalText(expr)
+                } catch (e: Calc.ExprError) {
+                    "算式有误：" + (e.message ?: "无法计算")
+                }
+            }
+        },
+    )
+
+    /* ------------------------------ note ------------------------------ */
+
+    fun noteTool(
+        files: MemoFiles?,
+        now: () -> Long,
+        tz: TimeZone = TimeZone.currentSystemDefault(),
+    ): ToolSpec = ToolSpec(
+        name = "note",
+        description = "记便签：把用户要求记住的琐事、清单、购物项写进便签本。action=add 追加（需 text），action=list 查看已有便签。",
+        parameters = schema(
+            mapOf(
+                "action" to ("string" to "add 追加 / list 查看，默认 add"),
+                "text" to ("string" to "要记的便签内容（action=add 时必填）"),
+            ),
+            emptyList(),
+        ),
+        handler = { args ->
+            val action = args.optString("action", "add").trim().ifEmpty { "add" }
+            if (files == null) {
+                "便签功能不可用（文件层未就绪）。"
+            } else if (action == "list") {
+                val lines = readLines(files).takeLast(LIST_LIMIT)
+                if (lines.isEmpty()) "便签本是空的。" else "便签本（最近 ${lines.size} 条）：\n" + lines.joinToString("\n")
+            } else {
+                val text = args.optString("text", "").trim()
+                if (text.isEmpty()) {
+                    "要记什么？请提供 text 参数。"
+                } else {
+                    val line = "[" + instantText(now(), tz).take(16) + "] " + text
+                    val old = readLines(files)
+                    val joined = (old + line).joinToString("\n") + "\n"
+                    if (files.write(NOTES_FILE, joined.encodeToByteArray(), sync = true)) {
+                        "已记到便签：" + text
+                    } else {
+                        "便签写入失败，请稍后再试。"
+                    }
+                }
+            }
+        },
+    )
+
+    /* ---------------------------- remember ---------------------------- */
+
+    fun rememberTool(facts: FactStore?, now: () -> Long): ToolSpec = ToolSpec(
+        name = "remember",
+        description = "长期记住一条事实（跨会话有效）。content 用一句完整的话，例如「我的生日是3月5日」。可选 ent（关于谁，默认我）和 pred（属性名）。",
+        parameters = schema(
+            mapOf(
+                "content" to ("string" to "要记住的事实，一句话，例如：我对花生过敏"),
+                "ent" to ("string" to "实体：这条事实关于谁/什么，默认「我」"),
+                "pred" to ("string" to "属性名，例如 生日/手机号/居住地，可省略"),
+            ),
+            listOf("content"),
+        ),
+        handler = { args ->
+            val content = args.optString("content", "").trim()
+            if (content.isEmpty()) {
+                "要记住什么？请提供 content 参数。"
+            } else if (facts == null) {
+                "记忆功能不可用（数据库未就绪）。"
+            } else {
+                val ent = args.optString("ent", "").trim().ifEmpty { "我" }
+                val pred = args.optString("pred", "").trim().ifEmpty { "备忘" }
+                val id = facts.put(
+                    entRaw = ent,
+                    predRaw = pred,
+                    valRaw = content,
+                    alias = content,
+                    kind = "fact",
+                    src = "tool",
+                    srcRef = "",
+                    trust = 0.8,
+                    ts = 0L,
+                    nowMs = now(),
+                )
+                if (id.isEmpty()) {
+                    "记住失败：" + facts.lastError().ifEmpty { "写入被拒绝" }
+                } else {
+                    "已记住：$ent · $pred = $content"
+                }
+            }
+        },
+    )
+
+    /* --------------------------- recall_chat --------------------------- */
+
+    fun recallChatTool(chat: ChatStore?, tz: TimeZone = TimeZone.currentSystemDefault()): ToolSpec = ToolSpec(
+        name = "recall_chat",
+        description = "在过去的聊天记录里按关键词搜索，用于回答「之前说过什么」。query 给关键词，不要给整句问题。",
+        parameters = schema(
+            mapOf("query" to ("string" to "搜索关键词，例如 出差 或 车险")),
+            listOf("query"),
+        ),
+        handler = { args ->
+            val query = args.optString("query", "").trim()
+            if (query.isEmpty()) {
+                "请提供要搜索的关键词 query。"
+            } else if (chat == null) {
+                "聊天记录搜索不可用（数据库未就绪）。"
+            } else {
+                val raw = chat.search(query, LIST_LIMIT)
+                val hits = parseHits(raw)
+                if (hits.isEmpty()) {
+                    "没有找到包含「$query」的历史消息。"
+                } else {
+                    val sb = StringBuilder("找到 ${hits.size} 条含「$query」的历史消息：\n")
+                    for (h in hits) {
+                        val who = if (h.role == "user") "用户" else "助手"
+                        val text = if (h.content.length > 160) h.content.take(160) + "…" else h.content
+                        sb.append("- [").append(shortTime(h.ts, tz)).append("] ").append(who).append("：").append(text).append('\n')
+                    }
+                    sb.toString().trimEnd()
+                }
+            }
+        },
+    )
+
+    /* ------------------------------ helpers ------------------------------ */
+
+    internal fun instantText(ms: Long, tz: TimeZone): String {
+        val d = kotlinx.datetime.Instant.fromEpochMilliseconds(ms).toLocalDateTime(tz)
+        return pad(d.year, 4) + "-" + pad(d.monthNumber, 2) + "-" + pad(d.dayOfMonth, 2) + " " +
+            pad(d.hour, 2) + ":" + pad(d.minute, 2) + ":" + pad(d.second, 2) + " " + week(d.dayOfWeek.isoDayNumber)
+    }
+
+    private fun shortTime(ms: Long, tz: TimeZone): String {
+        if (ms <= 0) return "未知时间"
+        val d = kotlinx.datetime.Instant.fromEpochMilliseconds(ms).toLocalDateTime(tz)
+        return pad(d.monthNumber, 2) + "-" + pad(d.dayOfMonth, 2) + " " + pad(d.hour, 2) + ":" + pad(d.minute, 2)
+    }
+
+    private fun pad(v: Int, n: Int): String = v.toString().padStart(n, '0')
+
+    private fun week(iso: Int): String = when (iso) {
+        1 -> "星期一"; 2 -> "星期二"; 3 -> "星期三"; 4 -> "星期四"
+        5 -> "星期五"; 6 -> "星期六"; else -> "星期日"
+    }
+
+    private fun readLines(files: MemoFiles): List<String> {
+        val out = files.read(NOTES_FILE)
+        if (out.status == ReadStatus.MISSING || out.status == ReadStatus.ERROR) return emptyList()
+        return out.text.split('\n').map { it.trimEnd('\r') }.filter { it.isNotBlank() }
+    }
+
+    private class Hit(val role: String, val content: String, val ts: Long)
+
+    private fun parseHits(json: String): List<Hit> {
+        val arr = try {
+            parseJson(json) as? com.pocketorca.bot.core.json.JArr
+        } catch (_: Throwable) {
+            null
+        } ?: return emptyList()
+        val out = ArrayList<Hit>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o: JObj = arr.optJSONObject(i) ?: continue
+            out.add(Hit(o.optString("role", ""), o.optString("content", ""), o.opt("ts") as? Long ?: 0L))
+        }
+        return out
+    }
+}

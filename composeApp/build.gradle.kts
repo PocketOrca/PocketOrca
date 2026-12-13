@@ -30,6 +30,7 @@ kotlin {
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
         }
         androidMain.dependencies {
+            implementation(project(":core"))
             implementation("androidx.activity:activity-compose:1.10.1")
             implementation("io.ktor:ktor-client-core:3.2.3")
             implementation("io.ktor:ktor-client-okhttp:3.2.3")
@@ -45,7 +46,7 @@ android {
         applicationId = "com.pocketorca.bot"
         minSdk = 29
         targetSdk = 36
-        versionCode = 15
+        versionCode = 16
         versionName = "0.1.0"
     }
 

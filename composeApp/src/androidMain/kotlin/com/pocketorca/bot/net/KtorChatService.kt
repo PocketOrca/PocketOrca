@@ -2,6 +2,7 @@ package com.pocketorca.bot.net
 
 import com.pocketorca.bot.core.ApiUrl
 import com.pocketorca.bot.core.AppLog
+import com.pocketorca.bot.core.ChatEvent
 import com.pocketorca.bot.core.ChatMessage
 import com.pocketorca.bot.core.ChatService
 import com.pocketorca.bot.core.Settings
@@ -50,7 +51,7 @@ class KtorChatService(
         return ids
     }
 
-    override fun stream(history: List<ChatMessage>, settings: Settings): Flow<String> = flow {
+    override fun stream(history: List<ChatMessage>, settings: Settings): Flow<ChatEvent> = flow {
         val url = ApiUrl.chatCompletions(settings.baseUrl)
         if (url.isEmpty()) throw IOException("未配置 base_url")
         AppLog.mark("http: POST $url model=${settings.model}")
@@ -91,7 +92,7 @@ class KtorChatService(
                 }
                 val data = Sse.dataOf(line) ?: continue
                 if (data == Sse.DONE) break
-                Sse.contentOf(data)?.let { emit(it) }
+                Sse.contentOf(data)?.let { emit(ChatEvent.Delta(it)) }
             }
             AppLog.mark("http: stream closed")
         }

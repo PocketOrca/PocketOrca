@@ -1,0 +1,166 @@
+package com.pocketorca.bot.net
+
+import android.content.Context
+import com.pocketorca.bot.core.AppLog
+import com.pocketorca.bot.core.ApiUrl
+import com.pocketorca.bot.core.ChatEvent
+import com.pocketorca.bot.core.ChatMessage
+import com.pocketorca.bot.core.ChatService
+import com.pocketorca.bot.core.Role
+import com.pocketorca.bot.core.Settings
+import com.pocketorca.bot.core.agent.AgentApi
+import com.pocketorca.bot.core.agent.KtorLlmPort
+import com.pocketorca.bot.core.db.AndroidSqliteDb
+import com.pocketorca.bot.core.json.JArr
+import com.pocketorca.bot.core.json.JObj
+import com.pocketorca.bot.core.json.parseJson
+import com.pocketorca.bot.core.memo.ChatStore
+import com.pocketorca.bot.core.memo.MemoPort
+import com.pocketorca.bot.core.memo.MemoStore
+import com.pocketorca.bot.core.port.AndroidMemoFiles
+import com.pocketorca.bot.core.port.PrefsFlagStore
+import com.pocketorca.bot.core.tools.BuiltinTools
+import com.pocketorca.bot.core.tools.ToolRegistry
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import java.io.IOException
+
+/**
+ * BC-5：把 agent loop（core AgentApi）接到 ChatService 抽象。
+ *
+ * 与 [KtorChatService] 的差别只有一处：请求体带 `tools`，走工具循环；
+ * 正文增量、工具活动行通过 [ChatEvent] 分流（工具行只做状态展示，不混进正文）。
+ *
+ * 记忆：注入走 [MemoPort]（事实层/原文层，会话级冻结块）；会话消息通过 [record]
+ * 写入 bot 自有 chat.db（原文层），供 recall_chat 跨会话检索。
+ */
+class AgentChatService(
+    context: Context,
+    private val log: (String, String) -> Unit = { tag, msg -> AppLog.mark("$tag: $msg") },
+) : ChatService {
+
+    private val appContext: Context = context.applicationContext
+    private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val db = AndroidSqliteDb.open(appContext)
+    private val files = AndroidMemoFiles(appContext)
+    private val memoStore = MemoStore(
+        files,
+        PrefsFlagStore(appContext.getSharedPreferences("pocketorca.memo", Context.MODE_PRIVATE)),
+        db,
+    )
+    private val chatStore = ChatStore(db)
+
+    private val registry = ToolRegistry(
+        BuiltinTools.all(
+            files = files,
+            facts = memoStore.facts(),
+            chat = chatStore,
+        ),
+    )
+
+    private val llm = KtorLlmPort(client) { tag, msg -> log(tag, msg) }
+    private val memoPort = MemoPort(memoStore)
+    private val api = AgentApi(llm, registry, memoPort)
+
+    /** 原文层同步：把一条会话消息写进 chat.db（幂等：同 cid/role/content/ts 只落一行）。 */
+    fun record(cid: String, role: String, text: String) {
+        if (text.isBlank()) return
+        try {
+            chatStore.append(cid, role, text, System.currentTimeMillis())
+        } catch (t: Throwable) {
+            log("chatdb", "append failed: " + (t.message ?: t::class.simpleName))
+        }
+    }
+
+    fun memo(): MemoPort = memoPort
+
+    /** 新会话时提升记忆段（原文层分段边界）。 */
+    fun newSession() {
+        try {
+            memoStore.bumpSession()
+        } catch (_: Throwable) {
+        }
+    }
+
+    override suspend fun listModels(baseUrl: String, apiKey: String): List<String> =
+        KtorChatService(client).listModels(baseUrl, apiKey)
+
+    override fun stream(history: List<ChatMessage>, settings: Settings): Flow<ChatEvent> = callbackFlow {
+        val url = ApiUrl.chatCompletions(settings.baseUrl)
+        if (url.isEmpty()) {
+            close(IOException("未配置 base_url"))
+            return@callbackFlow
+        }
+        val msgs = JArr()
+        for (m in history) {
+            msgs.put(
+                JObj().put("role", if (m.role == Role.USER) "user" else "assistant")
+                    .put("content", m.text),
+            )
+        }
+        val body = JObj()
+            .put("model", settings.model)
+            .put("stream", true)
+            .put("messages", msgs)
+            .put("tools", parseJson(registry.toolsJson().toString()) as JArr)
+        log("agent", "POST $url model=${settings.model} msgs=${history.size} tools=${registry.names().size}")
+
+        val listener = object : AgentApi.Listener {
+            override fun onChunk(text: String) {
+                trySend(ChatEvent.Delta(text))
+            }
+
+            override fun onReasoning(text: String) {
+                // 状态行由工具事件给出；思考内容不进正文（v0.1.0 不展示 reasoning）
+            }
+
+            override fun onTool(line: String) {
+                trySend(ChatEvent.Tool(line))
+            }
+
+            override fun onDone(status: String, statsJson: String) {
+                if (status != "200") {
+                    val msg = errorOf(statsJson) ?: ("HTTP $status")
+                    close(IOException(msg))
+                } else if (errorOf(statsJson) != null) {
+                    close(IOException(errorOf(statsJson)!!))
+                } else {
+                    close()
+                }
+            }
+        }
+
+        val session = api.start(io, AgentApi.Request(url, body.toString(), settings.apiKey, tools = true), listener)
+        log("agent", "session=${session.id} started")
+        awaitClose {
+            api.abort(session)
+            log("agent", "session=${session.id} closed")
+        }
+    }
+
+    private fun errorOf(statsJson: String): String? = try {
+        val o = parseJson(statsJson) as? JObj
+        o?.optString("error", "")?.ifEmpty { null }
+    } catch (_: Throwable) {
+        null
+    }
+
+    private companion object {
+        val client: HttpClient by lazy {
+            HttpClient(OkHttp) {
+                expectSuccess = false
+                install(HttpTimeout) {
+                    connectTimeoutMillis = 15_000
+                }
+            }
+        }
+    }
+}

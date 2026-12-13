@@ -1,5 +1,6 @@
 package com.pocketorca.bot
 
+import com.pocketorca.bot.core.ChatEvent
 import com.pocketorca.bot.core.ChatMessage
 import com.pocketorca.bot.core.ChatService
 import com.pocketorca.bot.core.ChatStore
@@ -25,8 +26,8 @@ class ChatStoreTest {
 
     private class ChunkService(private val chunks: List<String>) : ChatService {
         override suspend fun listModels(baseUrl: String, apiKey: String): List<String> = listOf("m1")
-        override fun stream(history: List<ChatMessage>, settings: Settings): Flow<String> = flow {
-            chunks.forEach { emit(it) }
+        override fun stream(history: List<ChatMessage>, settings: Settings): Flow<ChatEvent> = flow {
+            chunks.forEach { emit(ChatEvent.Delta(it)) }
         }
     }
 
@@ -126,7 +127,7 @@ class ChatStoreTest {
         val chunks = mutableListOf<String>()
         MockChatService(firstTokenDelayMs = 0, chunkDelayMs = 0)
             .stream(listOf(ChatMessage(1, Role.USER, "hello")), Settings(useMock = true))
-            .collect { chunks += it }
+            .collect { ev -> if (ev is ChatEvent.Delta) chunks += ev.text }
         val reply = chunks.joinToString("")
         assertTrue(reply.contains("（mock）收到：hello"))
     }

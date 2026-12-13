@@ -57,6 +57,8 @@ private enum class Page { CHAT, MEMORY }
 fun AppRoot(
     persistence: Persistence,
     serviceFor: (Settings) -> ChatService,
+    /** 原文层落库回调（cid, role, text）：把会话消息同步进 bot 自有 chat.db，供 recall_chat 检索。 */
+    onMessage: (String, String, String) -> Unit = { _, _, _ -> },
 ) {
     val scope = rememberCoroutineScope()
     var settings by remember { mutableStateOf(persistence.loadSettings() ?: Settings()) }
@@ -70,7 +72,7 @@ fun AppRoot(
     var crashText by remember { mutableStateOf(persistence.lastCrash()) }
 
     val store = remember {
-        ChatStore(scope, serviceFor) { list -> persistence.saveConversations(list) }
+        ChatStore(scope, serviceFor, { list -> persistence.saveConversations(list) }, onMessage)
     }
     LaunchedEffect(Unit) { store.load(persistence.loadConversations()) }
     val state by store.state.collectAsState()
