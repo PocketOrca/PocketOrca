@@ -140,4 +140,41 @@ object ActionIntent {
 
     private val NUMBER = Regex("\\d+(?:\\.\\d+)?")
     private val DATE_LIKE = Regex("\\d{4}-\\d{1,2}-\\d{1,2}")
+
+    // ---------------------------------------------------------- 时间问题
+
+    private val TIME_ASKS = arrayOf(
+        "今天几号", "今天几月几号", "今天是几月几号", "今天日期", "今天是哪一天", "今天星期几",
+        "几号了", "星期几", "现在几点", "现在时间", "现在是什么时间", "几点了",
+    )
+
+    /**
+     * 纯时间问题（「今天几号」「现在几点」）：长度 ≤14，可由系统直接答。
+     * 实测事故（vc24 真机）：模型被问「今天几号」时没调 now，答成「星期一」（实为星期日）——
+     * 时间是最不该赌模型的确定性事实，和 calc 一样前移。
+     */
+    fun isTimeQuestion(text: String?): Boolean {
+        val t = Norm.text(text ?: "").jtrim()
+        if (t.isEmpty() || t.length > 14) return false
+        var rest = t
+        val hit = TIME_ASKS.firstOrNull { t.contains(it) } ?: return false
+        rest = rest.replace(hit, "")
+        for (p in TIME_NOISE) rest = rest.replace(p, "")
+        rest = rest.trim { it in " ,，。.？?！!~～" }
+        // 去掉问时间的部分后还有实质内容（如「今天几号发工资」）→ 不是纯时间问题
+        return rest.length < 2
+    }
+
+    /** 时间问句里的寒暄/语气成分（剥掉后仍应为空）。 */
+    private val TIME_NOISE = arrayOf(
+        "帮我看看", "帮我看下", "帮我", "帮忙", "请问", "告诉", "看一下", "看看", "查一下",
+        "现在", "今天", "是", "了", "呀", "呢", "啊", "嘛", "的", "请问一下",
+    )
+
+    /** 句子里只要问到了时间（如「记住X，顺便告诉我今天几号」），就值得前置一条准确时间。 */
+    fun hasTimeAsk(text: String?): Boolean {
+        val t = Norm.text(text ?: "").jtrim()
+        if (t.isEmpty()) return false
+        return TIME_ASKS.any { t.contains(it) }
+    }
 }

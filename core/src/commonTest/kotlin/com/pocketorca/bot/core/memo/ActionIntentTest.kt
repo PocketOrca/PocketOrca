@@ -2,7 +2,9 @@ package com.pocketorca.bot.core.memo
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * P0-1 动作意图：便签写入与算式抽取的确定性识别。
@@ -80,5 +82,23 @@ class ActionIntentTest {
     fun calcRejectsUnparseableExpression() {
         assertNull(ActionIntent.calc("算一下 3*"))
         assertNull(ActionIntent.calc(""))
+    }
+
+    // ------------------------------------------------------------ 时间问题
+
+    @Test
+    fun pureTimeQuestionsRecognized() {
+        assertTrue(ActionIntent.isTimeQuestion("今天几号"))
+        assertTrue(ActionIntent.isTimeQuestion("现在几点了？"))
+        assertTrue(ActionIntent.isTimeQuestion("今天星期几"))
+        // 带别的内容（长句）不算纯时间问题
+        assertFalse(ActionIntent.isTimeQuestion("帮我记住：我对花生过敏，顺便告诉我今天几号"))
+        assertFalse(ActionIntent.isTimeQuestion("今天几号发工资"))
+    }
+
+    @Test
+    fun embeddedTimeAskDetected() {
+        assertTrue(ActionIntent.hasTimeAsk("帮我记住：我对花生过敏，顺便告诉我今天几号"))
+        assertFalse(ActionIntent.hasTimeAsk("你好"))
     }
 }

@@ -170,6 +170,20 @@ class AgentChatService(
         }
         val lastUser = history.lastOrNull { it.role == Role.USER }?.text ?: ""
 
+        // ⓪a P0-1 时间问题：「今天几号/现在几点」这类纯确定性事实直接由 now 工具答，不进模型。
+        //     实测事故（vc24 首测）：模型没调 now、把星期日答成星期一。
+        if (com.pocketorca.bot.core.memo.ActionIntent.isTimeQuestion(lastUser)) {
+            val out = try {
+                registry.call("now", "{}")
+            } catch (t: Throwable) {
+                "读取时间失败：" + (t.message ?: t::class.simpleName)
+            }
+            d("time-intent -> ${out.take(120)}")
+            trySend(ChatEvent.Delta(out))
+            close()
+            return@callbackFlow
+        }
+
         // ⓪ P0-1 便签写入：说了「便签」→ 确定性写 便签.md 并直接确认（产物层，不进模型）。
         val noteHit = com.pocketorca.bot.core.memo.ActionIntent.note(lastUser)
         if (noteHit != null) {
@@ -246,6 +260,19 @@ class AgentChatService(
                 ),
             )
             d("calc-intent expr=${calcHit.expr} = ${calcHit.value}")
+        }
+
+        // ⓪b 句中带时间提问（「…顺便告诉我今天几号」）→ 前置准确时间，防模型凭感觉编星期几
+        if (com.pocketorca.bot.core.memo.ActionIntent.hasTimeAsk(lastUser)) {
+            val out = try {
+                registry.call("now", "{}")
+            } catch (t: Throwable) {
+                ""
+            }
+            if (out.isNotEmpty()) {
+                msgs.put(JObj().put("role", "user").put("content", "【系统注入·当前时间】" + out + "（回答时间/日期必须用这条，不要猜。）"))
+                d("time-block -> ${out.take(80)}")
+            }
         }
         val body = JObj()
             .put("model", settings.model)
