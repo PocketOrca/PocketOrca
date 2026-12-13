@@ -45,7 +45,7 @@ class JObj {
         return when (v) {
             is Number -> v.toInt()
             is String -> v.toIntOrNull() ?: def
-            is Boolean -> if (v) 1 else 0
+            // org.json 语义：Boolean 不是数字 → 回落默认值（BC-4a 对拍实测，勿改成 true=1）
             else -> def
         }
     }

@@ -1,0 +1,2235 @@
+[
+  {
+    "call": "norm",
+    "base": "",
+    "out": ""
+  },
+  {
+    "call": "norm",
+    "base": " ",
+    "out": ""
+  },
+  {
+    "call": "norm",
+    "base": "/",
+    "out": ""
+  },
+  {
+    "call": "norm",
+    "base": "//",
+    "out": ""
+  },
+  {
+    "call": "norm",
+    "base": "http://127.0.0.1:8080",
+    "out": "http://127.0.0.1:8080/v1"
+  },
+  {
+    "call": "norm",
+    "base": "http://127.0.0.1:8080/",
+    "out": "http://127.0.0.1:8080/v1"
+  },
+  {
+    "call": "norm",
+    "base": "http://127.0.0.1:8080/v1",
+    "out": "http://127.0.0.1:8080/v1"
+  },
+  {
+    "call": "norm",
+    "base": "http://127.0.0.1:8080/v1/",
+    "out": "http://127.0.0.1:8080/v1"
+  },
+  {
+    "call": "norm",
+    "base": "http://x/v2",
+    "out": "http://x/v2"
+  },
+  {
+    "call": "norm",
+    "base": "http://x/v1beta",
+    "out": "http://x/v1beta/v1"
+  },
+  {
+    "call": "norm",
+    "base": "http://x/v1beta/",
+    "out": "http://x/v1beta/v1"
+  },
+  {
+    "call": "norm",
+    "base": "http://x/v12",
+    "out": "http://x/v12"
+  },
+  {
+    "call": "norm",
+    "base": " https://api.deepseek.com ",
+    "out": "https://api.deepseek.com/v1"
+  },
+  {
+    "call": "norm",
+    "base": "https://api.deepseek.com/chat/completions",
+    "out": "https://api.deepseek.com/chat/completions/v1"
+  },
+  {
+    "call": "norm",
+    "base": "1.2.3.4:8080",
+    "out": "1.2.3.4:8080/v1"
+  },
+  {
+    "call": "norm",
+    "base": "http://x/index.php",
+    "out": "http://x/index.php/v1"
+  },
+  {
+    "call": "norm",
+    "base": "http://x/v1/v2",
+    "out": "http://x/v1/v2"
+  },
+  {
+    "call": "norm",
+    "base": "http://x/V1",
+    "out": "http://x/V1/v1"
+  },
+  {
+    "call": "ctxOf",
+    "item": "{}",
+    "out": "0"
+  },
+  {
+    "call": "ctxOf",
+    "item": "{\"context_length\":4096}",
+    "out": "4096"
+  },
+  {
+    "call": "ctxOf",
+    "item": "{\"context_window\":8192}",
+    "out": "8192"
+  },
+  {
+    "call": "ctxOf",
+    "item": "{\"max_model_len\":32768}",
+    "out": "32768"
+  },
+  {
+    "call": "ctxOf",
+    "item": "{\"max_context_length\":16384}",
+    "out": "16384"
+  },
+  {
+    "call": "ctxOf",
+    "item": "{\"n_ctx\":2048}",
+    "out": "2048"
+  },
+  {
+    "call": "ctxOf",
+    "item": "{\"meta\":{\"n_ctx\":6144}}",
+    "out": "6144"
+  },
+  {
+    "call": "ctxOf",
+    "item": "{\"meta\":{\"context_length\":4097}}",
+    "out": "4097"
+  },
+  {
+    "call": "ctxOf",
+    "item": "{\"meta\":{},\"n_ctx\":512}",
+    "out": "512"
+  },
+  {
+    "call": "ctxOf",
+    "item": "{\"context_length\":0,\"n_ctx\":1024}",
+    "out": "1024"
+  },
+  {
+    "call": "ctxOf",
+    "item": "{\"context_length\":\"4096\"}",
+    "out": "4096"
+  },
+  {
+    "call": "ctxOf",
+    "item": "{\"context_length\":-1,\"context_window\":100}",
+    "out": "100"
+  },
+  {
+    "call": "ctxOf",
+    "item": "{\"n_ctx_train\":99999}",
+    "out": "0"
+  },
+  {
+    "call": "ctxOf",
+    "item": "{\"meta\":null}",
+    "out": "0"
+  },
+  {
+    "call": "ctxOf",
+    "item": "{\"context_length\":1.9e3}",
+    "out": "1900"
+  },
+  {
+    "call": "ctxOf",
+    "item": "{\"context_length\":true}",
+    "out": "0"
+  },
+  {
+    "call": "ctxOf",
+    "item": "null",
+    "out": "0"
+  },
+  {
+    "call": "modelsJson",
+    "out": "[]"
+  },
+  {
+    "call": "modelsJson",
+    "body": "",
+    "out": "[]"
+  },
+  {
+    "call": "modelsJson",
+    "body": "   ",
+    "out": "[]"
+  },
+  {
+    "call": "modelsJson",
+    "body": "[]",
+    "out": "[]"
+  },
+  {
+    "call": "modelsJson",
+    "body": "{\"data\":[]}",
+    "out": "[]"
+  },
+  {
+    "call": "modelsJson",
+    "body": "{\"data\":[{\"id\":\"qwen3\"}]}",
+    "out": "[{\"id\":\"qwen3\"}]"
+  },
+  {
+    "call": "modelsJson",
+    "body": "{\"data\":[{\"id\":\"qwen3\",\"context_length\":4096}]}",
+    "out": "[{\"ctx\":4096,\"id\":\"qwen3\"}]"
+  },
+  {
+    "call": "modelsJson",
+    "body": "{\"data\":[{\"id\":\"a\"},{\"id\":null},{\"id\":\"null\"},{\"id\":\"\"},{\"context_length\":1}]}",
+    "out": "[{\"id\":\"a\"}]"
+  },
+  {
+    "call": "modelsJson",
+    "body": "{\"data\":[{\"id\":\"a\",\"meta\":{\"n_ctx\":32768}}]}",
+    "out": "[{\"ctx\":32768,\"id\":\"a\"}]"
+  },
+  {
+    "call": "modelsJson",
+    "body": "{\"data\":\"x\"}",
+    "out": "[]"
+  },
+  {
+    "call": "modelsJson",
+    "body": "{\"data\":[1,\"s\",null,{\"id\":\"ok\"}]}",
+    "out": "[{\"id\":\"ok\"}]"
+  },
+  {
+    "call": "modelsJson",
+    "body": "not json",
+    "out": "[]"
+  },
+  {
+    "call": "modelsJson",
+    "body": "{\"data\":[{\"id\":\"a\"}],\"extra\":{\"n\":1}}",
+    "out": "[{\"id\":\"a\"}]"
+  },
+  {
+    "call": "modelsJsonCount",
+    "body": "<201 models>",
+    "out": "200"
+  },
+  {
+    "call": "propsCtx",
+    "out": "0"
+  },
+  {
+    "call": "propsCtx",
+    "body": "",
+    "out": "0"
+  },
+  {
+    "call": "propsCtx",
+    "body": "x",
+    "out": "0"
+  },
+  {
+    "call": "propsCtx",
+    "body": "{}",
+    "out": "0"
+  },
+  {
+    "call": "propsCtx",
+    "body": "{\"default_generation_settings\":{\"n_ctx\":8192}}",
+    "out": "8192"
+  },
+  {
+    "call": "propsCtx",
+    "body": "{\"n_ctx\":4096}",
+    "out": "4096"
+  },
+  {
+    "call": "propsCtx",
+    "body": "{\"default_generation_settings\":{\"n_ctx\":0},\"n_ctx\":2048}",
+    "out": "2048"
+  },
+  {
+    "call": "propsCtx",
+    "body": "{\"default_generation_settings\":null}",
+    "out": "0"
+  },
+  {
+    "call": "propsCtx",
+    "body": "{\"default_generation_settings\":{\"n_ctx\":\"777\"}}",
+    "out": "777"
+  },
+  {
+    "call": "withCtx",
+    "ctx": 0,
+    "out": "[]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": -5,
+    "out": "[]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": 4096,
+    "out": "[]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": 0,
+    "body": "",
+    "out": "[]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": -5,
+    "body": "",
+    "out": "[]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": 4096,
+    "body": "",
+    "out": "[]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": 0,
+    "body": "[]",
+    "out": "[]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": -5,
+    "body": "[]",
+    "out": "[]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": 4096,
+    "body": "[]",
+    "out": "[]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": 0,
+    "body": "not json",
+    "out": "[]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": -5,
+    "body": "not json",
+    "out": "[]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": 4096,
+    "body": "not json",
+    "out": "[]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": 0,
+    "body": "{\"a\":1}",
+    "out": "[]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": -5,
+    "body": "{\"a\":1}",
+    "out": "[]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": 4096,
+    "body": "{\"a\":1}",
+    "out": "[]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": 0,
+    "body": "[{\"id\":\"a\"},{\"id\":\"b\",\"ctx\":100}]",
+    "out": "[{\"id\":\"a\"},{\"ctx\":100,\"id\":\"b\"}]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": -5,
+    "body": "[{\"id\":\"a\"},{\"id\":\"b\",\"ctx\":100}]",
+    "out": "[{\"id\":\"a\"},{\"ctx\":100,\"id\":\"b\"}]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": 4096,
+    "body": "[{\"id\":\"a\"},{\"id\":\"b\",\"ctx\":100}]",
+    "out": "[{\"ctx\":4096,\"id\":\"a\"},{\"ctx\":100,\"id\":\"b\"}]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": 0,
+    "body": "[{\"id\":\"a\",\"ctx\":0},{\"id\":\"b\",\"ctx\":2048}]",
+    "out": "[{\"ctx\":0,\"id\":\"a\"},{\"ctx\":2048,\"id\":\"b\"}]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": -5,
+    "body": "[{\"id\":\"a\",\"ctx\":0},{\"id\":\"b\",\"ctx\":2048}]",
+    "out": "[{\"ctx\":0,\"id\":\"a\"},{\"ctx\":2048,\"id\":\"b\"}]"
+  },
+  {
+    "call": "withCtx",
+    "ctx": 4096,
+    "body": "[{\"id\":\"a\",\"ctx\":0},{\"id\":\"b\",\"ctx\":2048}]",
+    "out": "[{\"ctx\":4096,\"id\":\"a\"},{\"ctx\":2048,\"id\":\"b\"}]"
+  },
+  {
+    "call": "propsUrl",
+    "base": "",
+    "out": ""
+  },
+  {
+    "call": "propsUrl",
+    "base": " ",
+    "out": ""
+  },
+  {
+    "call": "propsUrl",
+    "base": "/",
+    "out": ""
+  },
+  {
+    "call": "propsUrl",
+    "base": "http://x",
+    "out": "http://x/props"
+  },
+  {
+    "call": "propsUrl",
+    "base": "http://x/",
+    "out": "http://x/props"
+  },
+  {
+    "call": "propsUrl",
+    "base": "http://x/v1",
+    "out": "http://x/props"
+  },
+  {
+    "call": "propsUrl",
+    "base": "http://x/v1/",
+    "out": "http://x/props"
+  },
+  {
+    "call": "propsUrl",
+    "base": "http://x/v2",
+    "out": "http://x/v2/props"
+  },
+  {
+    "call": "propsUrl",
+    "base": "http://x/v1beta",
+    "out": "http://x/v1beta/props"
+  },
+  {
+    "call": "propsUrl",
+    "base": "https://a.b/v1",
+    "out": "https://a.b/props"
+  },
+  {
+    "call": "estTokens",
+    "text": "",
+    "out": "0"
+  },
+  {
+    "call": "estTokens",
+    "text": "你好",
+    "out": "2"
+  },
+  {
+    "call": "estTokens",
+    "text": "hello",
+    "out": "2"
+  },
+  {
+    "call": "estTokens",
+    "text": "你好hello",
+    "out": "3"
+  },
+  {
+    "call": "estTokens",
+    "text": "你好，世界！这是一段中文。",
+    "out": "10"
+  },
+  {
+    "call": "estTokens",
+    "text": "{\"a\":1}",
+    "out": "2"
+  },
+  {
+    "call": "estTokens",
+    "text": "一二三四五六七八九十",
+    "out": "7"
+  },
+  {
+    "call": "estTokens",
+    "text": "abcdefghijklmnopqrstuvwxyz",
+    "out": "8"
+  },
+  {
+    "call": "estTokens",
+    "out": "0"
+  },
+  {
+    "call": "estTokensMsgs",
+    "msgs": [
+      {
+        "role": "system",
+        "content": "系统提示"
+      },
+      {
+        "role": "user",
+        "content": "你好"
+      },
+      {
+        "role": "assistant",
+        "content": "你好，有什么可以帮你"
+      },
+      {
+        "role": "user",
+        "content": "今天几号"
+      },
+      {
+        "role": "assistant",
+        "content": "今天 12 月 12 日"
+      },
+      {
+        "role": "user",
+        "content": "记住我叫大伟"
+      },
+      {
+        "role": "assistant",
+        "content": "好的"
+      }
+    ],
+    "out": "56"
+  },
+  {
+    "call": "estTokensMsgs",
+    "msgs": "null",
+    "out": "0"
+  },
+  {
+    "call": "pct",
+    "ctx": 0,
+    "used": 0,
+    "out": "0"
+  },
+  {
+    "call": "needCompact",
+    "ctx": 0,
+    "used": 0,
+    "out": "false"
+  },
+  {
+    "call": "pct",
+    "ctx": 1000,
+    "used": 0,
+    "out": "0"
+  },
+  {
+    "call": "needCompact",
+    "ctx": 1000,
+    "used": 0,
+    "out": "false"
+  },
+  {
+    "call": "pct",
+    "ctx": 1000,
+    "used": 700,
+    "out": "70"
+  },
+  {
+    "call": "needCompact",
+    "ctx": 1000,
+    "used": 700,
+    "out": "true"
+  },
+  {
+    "call": "pct",
+    "ctx": 1000,
+    "used": 695,
+    "out": "70"
+  },
+  {
+    "call": "needCompact",
+    "ctx": 1000,
+    "used": 695,
+    "out": "true"
+  },
+  {
+    "call": "pct",
+    "ctx": 100,
+    "used": 45,
+    "out": "45"
+  },
+  {
+    "call": "needCompact",
+    "ctx": 100,
+    "used": 45,
+    "out": "false"
+  },
+  {
+    "call": "pct",
+    "ctx": 0,
+    "used": 1,
+    "out": "0"
+  },
+  {
+    "call": "needCompact",
+    "ctx": 0,
+    "used": 1,
+    "out": "false"
+  },
+  {
+    "call": "pct",
+    "ctx": 1,
+    "used": 100,
+    "out": "10000"
+  },
+  {
+    "call": "needCompact",
+    "ctx": 1,
+    "used": 100,
+    "out": "true"
+  },
+  {
+    "call": "pct",
+    "ctx": 5000,
+    "used": 3499,
+    "out": "70"
+  },
+  {
+    "call": "needCompact",
+    "ctx": 5000,
+    "used": 3499,
+    "out": "true"
+  },
+  {
+    "call": "compact",
+    "summary": "摘要内容",
+    "msgs": [
+      {
+        "role": "system",
+        "content": "系统提示"
+      },
+      {
+        "role": "user",
+        "content": "你好"
+      },
+      {
+        "role": "assistant",
+        "content": "你好，有什么可以帮你"
+      },
+      {
+        "role": "user",
+        "content": "今天几号"
+      },
+      {
+        "role": "assistant",
+        "content": "今天 12 月 12 日"
+      },
+      {
+        "role": "user",
+        "content": "记住我叫大伟"
+      },
+      {
+        "role": "assistant",
+        "content": "好的"
+      }
+    ],
+    "out": "[{\"role\":\"system\",\"content\":\"[上下文摘要]\\n摘要内容\"},{\"role\":\"user\",\"content\":\"你好\"},{\"role\":\"assistant\",\"content\":\"你好，有什么可以帮你\"},{\"role\":\"user\",\"content\":\"今天几号\"},{\"role\":\"assistant\",\"content\":\"今天 12 月 12 日\"},{\"role\":\"user\",\"content\":\"记住我叫大伟\"},{\"role\":\"assistant\",\"content\":\"好的\"}]"
+  },
+  {
+    "call": "compact",
+    "summary": "",
+    "msgs": [
+      {
+        "role": "system",
+        "content": "系统提示"
+      },
+      {
+        "role": "user",
+        "content": "你好"
+      },
+      {
+        "role": "assistant",
+        "content": "你好，有什么可以帮你"
+      },
+      {
+        "role": "user",
+        "content": "今天几号"
+      },
+      {
+        "role": "assistant",
+        "content": "今天 12 月 12 日"
+      },
+      {
+        "role": "user",
+        "content": "记住我叫大伟"
+      },
+      {
+        "role": "assistant",
+        "content": "好的"
+      }
+    ],
+    "out": "[{\"role\":\"user\",\"content\":\"你好\"},{\"role\":\"assistant\",\"content\":\"你好，有什么可以帮你\"},{\"role\":\"user\",\"content\":\"今天几号\"},{\"role\":\"assistant\",\"content\":\"今天 12 月 12 日\"},{\"role\":\"user\",\"content\":\"记住我叫大伟\"},{\"role\":\"assistant\",\"content\":\"好的\"}]"
+  },
+  {
+    "call": "compact",
+    "summary": "  ",
+    "msgs": [
+      {
+        "role": "system",
+        "content": "系统提示"
+      },
+      {
+        "role": "user",
+        "content": "你好"
+      },
+      {
+        "role": "assistant",
+        "content": "你好，有什么可以帮你"
+      },
+      {
+        "role": "user",
+        "content": "今天几号"
+      },
+      {
+        "role": "assistant",
+        "content": "今天 12 月 12 日"
+      },
+      {
+        "role": "user",
+        "content": "记住我叫大伟"
+      },
+      {
+        "role": "assistant",
+        "content": "好的"
+      }
+    ],
+    "out": "[{\"role\":\"user\",\"content\":\"你好\"},{\"role\":\"assistant\",\"content\":\"你好，有什么可以帮你\"},{\"role\":\"user\",\"content\":\"今天几号\"},{\"role\":\"assistant\",\"content\":\"今天 12 月 12 日\"},{\"role\":\"user\",\"content\":\"记住我叫大伟\"},{\"role\":\"assistant\",\"content\":\"好的\"}]"
+  },
+  {
+    "call": "compact",
+    "summary": "null",
+    "msgs": [
+      {
+        "role": "system",
+        "content": "系统提示"
+      },
+      {
+        "role": "user",
+        "content": "你好"
+      },
+      {
+        "role": "assistant",
+        "content": "你好，有什么可以帮你"
+      },
+      {
+        "role": "user",
+        "content": "今天几号"
+      },
+      {
+        "role": "assistant",
+        "content": "今天 12 月 12 日"
+      },
+      {
+        "role": "user",
+        "content": "记住我叫大伟"
+      },
+      {
+        "role": "assistant",
+        "content": "好的"
+      }
+    ],
+    "out": "[{\"role\":\"user\",\"content\":\"你好\"},{\"role\":\"assistant\",\"content\":\"你好，有什么可以帮你\"},{\"role\":\"user\",\"content\":\"今天几号\"},{\"role\":\"assistant\",\"content\":\"今天 12 月 12 日\"},{\"role\":\"user\",\"content\":\"记住我叫大伟\"},{\"role\":\"assistant\",\"content\":\"好的\"}]"
+  },
+  {
+    "call": "compact",
+    "summary": "s",
+    "msgs": "null",
+    "out": "[]"
+  },
+  {
+    "call": "compact",
+    "summary": " 长会话摘要 ",
+    "msgs": [
+      {
+        "role": "user",
+        "content": "用户第 0 轮：请帮我查一下第 0 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 0 轮：好的，已经记住了编号 0，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 1 轮：请帮我查一下第 1 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 1 轮：好的，已经记住了编号 1，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 2 轮：请帮我查一下第 2 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 2 轮：好的，已经记住了编号 2，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 3 轮：请帮我查一下第 3 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 3 轮：好的，已经记住了编号 3，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 4 轮：请帮我查一下第 4 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 4 轮：好的，已经记住了编号 4，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 5 轮：请帮我查一下第 5 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 5 轮：好的，已经记住了编号 5，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 6 轮：请帮我查一下第 6 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 6 轮：好的，已经记住了编号 6，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 7 轮：请帮我查一下第 7 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 7 轮：好的，已经记住了编号 7，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 8 轮：请帮我查一下第 8 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 8 轮：好的，已经记住了编号 8，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 9 轮：请帮我查一下第 9 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 9 轮：好的，已经记住了编号 9，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 10 轮：请帮我查一下第 10 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 10 轮：好的，已经记住了编号 10，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 11 轮：请帮我查一下第 11 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 11 轮：好的，已经记住了编号 11，接下来还需要什么？"
+      }
+    ],
+    "out": "[{\"role\":\"system\",\"content\":\"[上下文摘要]\\n长会话摘要\"},{\"role\":\"user\",\"content\":\"用户第 8 轮：请帮我查一下第 8 天的数据，并记住这个编号。\"},{\"role\":\"assistant\",\"content\":\"助手第 8 轮：好的，已经记住了编号 8，接下来还需要什么？\"},{\"role\":\"user\",\"content\":\"用户第 9 轮：请帮我查一下第 9 天的数据，并记住这个编号。\"},{\"role\":\"assistant\",\"content\":\"助手第 9 轮：好的，已经记住了编号 9，接下来还需要什么？\"},{\"role\":\"user\",\"content\":\"用户第 10 轮：请帮我查一下第 10 天的数据，并记住这个编号。\"},{\"role\":\"assistant\",\"content\":\"助手第 10 轮：好的，已经记住了编号 10，接下来还需要什么？\"},{\"role\":\"user\",\"content\":\"用户第 11 轮：请帮我查一下第 11 天的数据，并记住这个编号。\"},{\"role\":\"assistant\",\"content\":\"助手第 11 轮：好的，已经记住了编号 11，接下来还需要什么？\"}]"
+  },
+  {
+    "call": "compact3",
+    "summary": "s",
+    "msgs": [
+      {
+        "role": "user",
+        "content": "用户第 0 轮：请帮我查一下第 0 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 0 轮：好的，已经记住了编号 0，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 1 轮：请帮我查一下第 1 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 1 轮：好的，已经记住了编号 1，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 2 轮：请帮我查一下第 2 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 2 轮：好的，已经记住了编号 2，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 3 轮：请帮我查一下第 3 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 3 轮：好的，已经记住了编号 3，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 4 轮：请帮我查一下第 4 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 4 轮：好的，已经记住了编号 4，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 5 轮：请帮我查一下第 5 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 5 轮：好的，已经记住了编号 5，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 6 轮：请帮我查一下第 6 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 6 轮：好的，已经记住了编号 6，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 7 轮：请帮我查一下第 7 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 7 轮：好的，已经记住了编号 7，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 8 轮：请帮我查一下第 8 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 8 轮：好的，已经记住了编号 8，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 9 轮：请帮我查一下第 9 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 9 轮：好的，已经记住了编号 9，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 10 轮：请帮我查一下第 10 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 10 轮：好的，已经记住了编号 10，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 11 轮：请帮我查一下第 11 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 11 轮：好的，已经记住了编号 11，接下来还需要什么？"
+      }
+    ],
+    "maxTokens": 400,
+    "out": "[{\"role\":\"system\",\"content\":\"[上下文摘要]\\ns\"},{\"role\":\"user\",\"content\":\"用户第 8 轮：请帮我查一下第 8 天的数据，并记住这个编号。\"},{\"role\":\"assistant\",\"content\":\"助手第 8 轮：好的，已经记住了编号 8，接下来还需要什么？\"},{\"role\":\"user\",\"content\":\"用户第 9 轮：请帮我查一下第 9 天的数据，并记住这个编号。\"},{\"role\":\"assistant\",\"content\":\"助手第 9 轮：好的，已经记住了编号 9，接下来还需要什么？\"},{\"role\":\"user\",\"content\":\"用户第 10 轮：请帮我查一下第 10 天的数据，并记住这个编号。\"},{\"role\":\"assistant\",\"content\":\"助手第 10 轮：好的，已经记住了编号 10，接下来还需要什么？\"},{\"role\":\"user\",\"content\":\"用户第 11 轮：请帮我查一下第 11 天的数据，并记住这个编号。\"},{\"role\":\"assistant\",\"content\":\"助手第 11 轮：好的，已经记住了编号 11，接下来还需要什么？\"}]"
+  },
+  {
+    "call": "compact3",
+    "summary": "s",
+    "msgs": [
+      {
+        "role": "user",
+        "content": "用户第 0 轮：请帮我查一下第 0 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 0 轮：好的，已经记住了编号 0，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 1 轮：请帮我查一下第 1 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 1 轮：好的，已经记住了编号 1，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 2 轮：请帮我查一下第 2 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 2 轮：好的，已经记住了编号 2，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 3 轮：请帮我查一下第 3 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 3 轮：好的，已经记住了编号 3，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 4 轮：请帮我查一下第 4 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 4 轮：好的，已经记住了编号 4，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 5 轮：请帮我查一下第 5 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 5 轮：好的，已经记住了编号 5，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 6 轮：请帮我查一下第 6 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 6 轮：好的，已经记住了编号 6，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 7 轮：请帮我查一下第 7 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 7 轮：好的，已经记住了编号 7，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 8 轮：请帮我查一下第 8 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 8 轮：好的，已经记住了编号 8，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 9 轮：请帮我查一下第 9 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 9 轮：好的，已经记住了编号 9，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 10 轮：请帮我查一下第 10 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 10 轮：好的，已经记住了编号 10，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 11 轮：请帮我查一下第 11 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 11 轮：好的，已经记住了编号 11，接下来还需要什么？"
+      }
+    ],
+    "maxTokens": 0,
+    "out": "[{\"role\":\"system\",\"content\":\"[上下文摘要]\\ns\"},{\"role\":\"user\",\"content\":\"用户第 8 轮：请帮我查一下第 8 天的数据，并记住这个编号。\"},{\"role\":\"assistant\",\"content\":\"助手第 8 轮：好的，已经记住了编号 8，接下来还需要什么？\"},{\"role\":\"user\",\"content\":\"用户第 9 轮：请帮我查一下第 9 天的数据，并记住这个编号。\"},{\"role\":\"assistant\",\"content\":\"助手第 9 轮：好的，已经记住了编号 9，接下来还需要什么？\"},{\"role\":\"user\",\"content\":\"用户第 10 轮：请帮我查一下第 10 天的数据，并记住这个编号。\"},{\"role\":\"assistant\",\"content\":\"助手第 10 轮：好的，已经记住了编号 10，接下来还需要什么？\"},{\"role\":\"user\",\"content\":\"用户第 11 轮：请帮我查一下第 11 天的数据，并记住这个编号。\"},{\"role\":\"assistant\",\"content\":\"助手第 11 轮：好的，已经记住了编号 11，接下来还需要什么？\"}]"
+  },
+  {
+    "call": "compact3",
+    "summary": "s",
+    "msgs": [
+      {
+        "role": "system",
+        "content": "系统提示"
+      },
+      {
+        "role": "user",
+        "content": "你好"
+      },
+      {
+        "role": "assistant",
+        "content": "你好，有什么可以帮你"
+      },
+      {
+        "role": "user",
+        "content": "今天几号"
+      },
+      {
+        "role": "assistant",
+        "content": "今天 12 月 12 日"
+      },
+      {
+        "role": "user",
+        "content": "记住我叫大伟"
+      },
+      {
+        "role": "assistant",
+        "content": "好的"
+      }
+    ],
+    "maxTokens": 100000,
+    "out": "[{\"role\":\"system\",\"content\":\"[上下文摘要]\\ns\"},{\"role\":\"user\",\"content\":\"你好\"},{\"role\":\"assistant\",\"content\":\"你好，有什么可以帮你\"},{\"role\":\"user\",\"content\":\"今天几号\"},{\"role\":\"assistant\",\"content\":\"今天 12 月 12 日\"},{\"role\":\"user\",\"content\":\"记住我叫大伟\"},{\"role\":\"assistant\",\"content\":\"好的\"}]"
+  },
+  {
+    "call": "summaryBudget",
+    "ctx": 0,
+    "out": "0"
+  },
+  {
+    "call": "summaryBudget",
+    "ctx": -1,
+    "out": "0"
+  },
+  {
+    "call": "summaryBudget",
+    "ctx": 100,
+    "out": "128"
+  },
+  {
+    "call": "summaryBudget",
+    "ctx": 1000,
+    "out": "208"
+  },
+  {
+    "call": "summaryBudget",
+    "ctx": 4096,
+    "out": "3304"
+  },
+  {
+    "call": "summaryBudget",
+    "ctx": 8192,
+    "out": "7400"
+  },
+  {
+    "call": "summaryBudget",
+    "ctx": 32768,
+    "out": "31976"
+  },
+  {
+    "call": "transcript",
+    "msgs": [
+      {
+        "role": "system",
+        "content": "系统提示"
+      },
+      {
+        "role": "user",
+        "content": "你好"
+      },
+      {
+        "role": "assistant",
+        "content": "你好，有什么可以帮你"
+      },
+      {
+        "role": "user",
+        "content": "今天几号"
+      },
+      {
+        "role": "assistant",
+        "content": "今天 12 月 12 日"
+      },
+      {
+        "role": "user",
+        "content": "记住我叫大伟"
+      },
+      {
+        "role": "assistant",
+        "content": "好的"
+      }
+    ],
+    "out": "用户：你好\n助手：你好，有什么可以帮你\n用户：今天几号\n助手：今天 12 月 12 日\n用户：记住我叫大伟\n助手：好的\n"
+  },
+  {
+    "call": "transcript",
+    "msgs": "null",
+    "out": ""
+  },
+  {
+    "call": "transcript",
+    "msgs": [
+      {
+        "role": "user",
+        "content": "用户第 0 轮：请帮我查一下第 0 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 0 轮：好的，已经记住了编号 0，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 1 轮：请帮我查一下第 1 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 1 轮：好的，已经记住了编号 1，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 2 轮：请帮我查一下第 2 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 2 轮：好的，已经记住了编号 2，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 3 轮：请帮我查一下第 3 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 3 轮：好的，已经记住了编号 3，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 4 轮：请帮我查一下第 4 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 4 轮：好的，已经记住了编号 4，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 5 轮：请帮我查一下第 5 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 5 轮：好的，已经记住了编号 5，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 6 轮：请帮我查一下第 6 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 6 轮：好的，已经记住了编号 6，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 7 轮：请帮我查一下第 7 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 7 轮：好的，已经记住了编号 7，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 8 轮：请帮我查一下第 8 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 8 轮：好的，已经记住了编号 8，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 9 轮：请帮我查一下第 9 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 9 轮：好的，已经记住了编号 9，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 10 轮：请帮我查一下第 10 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 10 轮：好的，已经记住了编号 10，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 11 轮：请帮我查一下第 11 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 11 轮：好的，已经记住了编号 11，接下来还需要什么？"
+      }
+    ],
+    "out": "用户：用户第 0 轮：请帮我查一下第 0 天的数据，并记住这个编号。\n助手：助手第 0 轮：好的，已经记住了编号 0，接下来还需要什么？\n用户：用户第 1 轮：请帮我查一下第 1 天的数据，并记住这个编号。\n助手：助手第 1 轮：好的，已经记住了编号 1，接下来还需要什么？\n用户：用户第 2 轮：请帮我查一下第 2 天的数据，并记住这个编号。\n助手：助手第 2 轮：好的，已经记住了编号 2，接下来还需要什么？\n用户：用户第 3 轮：请帮我查一下第 3 天的数据，并记住这个编号。\n助手：助手第 3 轮：好的，已经记住了编号 3，接下来还需要什么？\n用户：用户第 4 轮：请帮我查一下第 4 天的数据，并记住这个编号。\n助手：助手第 4 轮：好的，已经记住了编号 4，接下来还需要什么？\n用户：用户第 5 轮：请帮我查一下第 5 天的数据，并记住这个编号。\n助手：助手第 5 轮：好的，已经记住了编号 5，接下来还需要什么？\n用户：用户第 6 轮：请帮我查一下第 6 天的数据，并记住这个编号。\n助手：助手第 6 轮：好的，已经记住了编号 6，接下来还需要什么？\n用户：用户第 7 轮：请帮我查一下第 7 天的数据，并记住这个编号。\n助手：助手第 7 轮：好的，已经记住了编号 7，接下来还需要什么？\n用户：用户第 8 轮：请帮我查一下第 8 天的数据，并记住这个编号。\n助手：助手第 8 轮：好的，已经记住了编号 8，接下来还需要什么？\n用户：用户第 9 轮：请帮我查一下第 9 天的数据，并记住这个编号。\n助手：助手第 9 轮：好的，已经记住了编号 9，接下来还需要什么？\n用户：用户第 10 轮：请帮我查一下第 10 天的数据，并记住这个编号。\n助手：助手第 10 轮：好的，已经记住了编号 10，接下来还需要什么？\n用户：用户第 11 轮：请帮我查一下第 11 天的数据，并记住这个编号。\n助手：助手第 11 轮：好的，已经记住了编号 11，接下来还需要什么？\n"
+  },
+  {
+    "call": "transcriptMax",
+    "msgs": [
+      {
+        "role": "system",
+        "content": "系统提示"
+      },
+      {
+        "role": "user",
+        "content": "你好"
+      },
+      {
+        "role": "assistant",
+        "content": "你好，有什么可以帮你"
+      },
+      {
+        "role": "user",
+        "content": "今天几号"
+      },
+      {
+        "role": "assistant",
+        "content": "今天 12 月 12 日"
+      },
+      {
+        "role": "user",
+        "content": "记住我叫大伟"
+      },
+      {
+        "role": "assistant",
+        "content": "好的"
+      }
+    ],
+    "maxTokens": 20,
+    "out": "用户：你好\n助手\n\u2026[中间内容略]\u2026\n记住我叫大伟\n助手：好的\n"
+  },
+  {
+    "call": "transcriptMax",
+    "msgs": [
+      {
+        "role": "user",
+        "content": "用户第 0 轮：请帮我查一下第 0 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 0 轮：好的，已经记住了编号 0，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 1 轮：请帮我查一下第 1 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 1 轮：好的，已经记住了编号 1，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 2 轮：请帮我查一下第 2 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 2 轮：好的，已经记住了编号 2，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 3 轮：请帮我查一下第 3 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 3 轮：好的，已经记住了编号 3，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 4 轮：请帮我查一下第 4 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 4 轮：好的，已经记住了编号 4，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 5 轮：请帮我查一下第 5 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 5 轮：好的，已经记住了编号 5，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 6 轮：请帮我查一下第 6 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 6 轮：好的，已经记住了编号 6，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 7 轮：请帮我查一下第 7 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 7 轮：好的，已经记住了编号 7，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 8 轮：请帮我查一下第 8 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 8 轮：好的，已经记住了编号 8，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 9 轮：请帮我查一下第 9 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 9 轮：好的，已经记住了编号 9，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 10 轮：请帮我查一下第 10 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 10 轮：好的，已经记住了编号 10，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 11 轮：请帮我查一下第 11 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 11 轮：好的，已经记住了编号 11，接下来还需要什么？"
+      }
+    ],
+    "maxTokens": 300,
+    "out": "用户：用户第 0 轮：请帮我查一下第 0 天的数据，并记住这个编号。\n助手：助手第 0 轮：好的，已经记住了编号 0，接下来还需要什么？\n用户：用户第 1 轮：请帮我查一下第 1 天的数据，并记住这个编号。\n助手：助手第 1 轮：好的，已经记住了编号 1，接下来还需要什么？\n用户：用户第 2 轮：请帮我查一下第 2 天的数据，并记住这个编号。\n助手：助手第 2 轮：好的，已经记\n\u2026[中间内容略]\u2026\n么？\n用户：用户第 8 轮：请帮我查一下第 8 天的数据，并记住这个编号。\n助手：助手第 8 轮：好的，已经记住了编号 8，接下来还需要什么？\n用户：用户第 9 轮：请帮我查一下第 9 天的数据，并记住这个编号。\n助手：助手第 9 轮：好的，已经记住了编号 9，接下来还需要什么？\n用户：用户第 10 轮：请帮我查一下第 10 天的数据，并记住这个编号。\n助手：助手第 10 轮：好的，已经记住了编号 10，接下来还需要什么？\n用户：用户第 11 轮：请帮我查一下第 11 天的数据，并记住这个编号。\n助手：助手第 11 轮：好的，已经记住了编号 11，接下来还需要什么？\n"
+  },
+  {
+    "call": "transcriptMax",
+    "msgs": [
+      {
+        "role": "user",
+        "content": "用户第 0 轮：请帮我查一下第 0 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 0 轮：好的，已经记住了编号 0，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 1 轮：请帮我查一下第 1 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 1 轮：好的，已经记住了编号 1，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 2 轮：请帮我查一下第 2 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 2 轮：好的，已经记住了编号 2，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 3 轮：请帮我查一下第 3 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 3 轮：好的，已经记住了编号 3，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 4 轮：请帮我查一下第 4 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 4 轮：好的，已经记住了编号 4，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 5 轮：请帮我查一下第 5 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 5 轮：好的，已经记住了编号 5，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 6 轮：请帮我查一下第 6 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 6 轮：好的，已经记住了编号 6，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 7 轮：请帮我查一下第 7 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 7 轮：好的，已经记住了编号 7，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 8 轮：请帮我查一下第 8 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 8 轮：好的，已经记住了编号 8，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 9 轮：请帮我查一下第 9 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 9 轮：好的，已经记住了编号 9，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 10 轮：请帮我查一下第 10 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 10 轮：好的，已经记住了编号 10，接下来还需要什么？"
+      },
+      {
+        "role": "user",
+        "content": "用户第 11 轮：请帮我查一下第 11 天的数据，并记住这个编号。"
+      },
+      {
+        "role": "assistant",
+        "content": "助手第 11 轮：好的，已经记住了编号 11，接下来还需要什么？"
+      }
+    ],
+    "maxTokens": 0,
+    "out": "用户：用户第 0 轮：请帮我查一下第 0 天的数据，并记住这个编号。\n助手：助手第 0 轮：好的，已经记住了编号 0，接下来还需要什么？\n用户：用户第 1 轮：请帮我查一下第 1 天的数据，并记住这个编号。\n助手：助手第 1 轮：好的，已经记住了编号 1，接下来还需要什么？\n用户：用户第 2 轮：请帮我查一下第 2 天的数据，并记住这个编号。\n助手：助手第 2 轮：好的，已经记住了编号 2，接下来还需要什么？\n用户：用户第 3 轮：请帮我查一下第 3 天的数据，并记住这个编号。\n助手：助手第 3 轮：好的，已经记住了编号 3，接下来还需要什么？\n用户：用户第 4 轮：请帮我查一下第 4 天的数据，并记住这个编号。\n助手：助手第 4 轮：好的，已经记住了编号 4，接下来还需要什么？\n用户：用户第 5 轮：请帮我查一下第 5 天的数据，并记住这个编号。\n助手：助手第 5 轮：好的，已经记住了编号 5，接下来还需要什么？\n用户：用户第 6 轮：请帮我查一下第 6 天的数据，并记住这个编号。\n助手：助手第 6 轮：好的，已经记住了编号 6，接下来还需要什么？\n用户：用户第 7 轮：请帮我查一下第 7 天的数据，并记住这个编号。\n助手：助手第 7 轮：好的，已经记住了编号 7，接下来还需要什么？\n用户：用户第 8 轮：请帮我查一下第 8 天的数据，并记住这个编号。\n助手：助手第 8 轮：好的，已经记住了编号 8，接下来还需要什么？\n用户：用户第 9 轮：请帮我查一下第 9 天的数据，并记住这个编号。\n助手：助手第 9 轮：好的，已经记住了编号 9，接下来还需要什么？\n用户：用户第 10 轮：请帮我查一下第 10 天的数据，并记住这个编号。\n助手：助手第 10 轮：好的，已经记住了编号 10，接下来还需要什么？\n用户：用户第 11 轮：请帮我查一下第 11 天的数据，并记住这个编号。\n助手：助手第 11 轮：好的，已经记住了编号 11，接下来还需要什么？\n"
+  },
+  {
+    "call": "summarySystem",
+    "out": "你是上下文压缩器。把用户提供的对话压缩成不超过 400 字的中文摘要。摘要必须依次包含：①用户当前目标（一句话）；②已确认的事实与结论；③尚未完成的待办（含工具执行到哪一步）。只根据原文写，不要编造；不要寒暄，不要输出标题以外的格式。"
+  },
+  {
+    "call": "summaryMessages",
+    "transcript": "原文内容",
+    "out": "[{\"role\":\"system\",\"content\":\"你是上下文压缩器。把用户提供的对话压缩成不超过 400 字的中文摘要。摘要必须依次包含：①用户当前目标（一句话）；②已确认的事实与结论；③尚未完成的待办（含工具执行到哪一步）。只根据原文写，不要编造；不要寒暄，不要输出标题以外的格式。\"},{\"role\":\"user\",\"content\":\"原文内容\"}]"
+  },
+  {
+    "call": "summaryMessages",
+    "transcript": "null",
+    "out": "[{\"role\":\"system\",\"content\":\"你是上下文压缩器。把用户提供的对话压缩成不超过 400 字的中文摘要。摘要必须依次包含：①用户当前目标（一句话）；②已确认的事实与结论；③尚未完成的待办（含工具执行到哪一步）。只根据原文写，不要编造；不要寒暄，不要输出标题以外的格式。\"},{\"role\":\"user\",\"content\":\"\"}]"
+  },
+  {
+    "call": "summaryBody",
+    "note": "",
+    "transcript": "x",
+    "maxTokens": 600,
+    "out": "{\"max_tokens\":600,\"stream\":false,\"temperature\":0.2,\"messages\":[{\"role\":\"system\",\"content\":\"你是上下文压缩器。把用户提供的对话压缩成不超过 400 字的中文摘要。摘要必须依次包含：①用户当前目标（一句话）；②已确认的事实与结论；③尚未完成的待办（含工具执行到哪一步）。只根据原文写，不要编造；不要寒暄，不要输出标题以外的格式。\"},{\"role\":\"user\",\"content\":\"x\"}]}"
+  },
+  {
+    "call": "summaryBody",
+    "note": "",
+    "transcript": "x",
+    "maxTokens": 300,
+    "out": "{\"max_tokens\":300,\"stream\":false,\"temperature\":0.2,\"messages\":[{\"role\":\"system\",\"content\":\"你是上下文压缩器。把用户提供的对话压缩成不超过 400 字的中文摘要。摘要必须依次包含：①用户当前目标（一句话）；②已确认的事实与结论；③尚未完成的待办（含工具执行到哪一步）。只根据原文写，不要编造；不要寒暄，不要输出标题以外的格式。\"},{\"role\":\"user\",\"content\":\"x\"}]}"
+  },
+  {
+    "call": "compactToolHistory",
+    "msgs": [{
+      "role": "user",
+      "content": "帮我做点事"
+    }],
+    "out": "[{\"role\":\"user\",\"content\":\"帮我做点事\"}]"
+  },
+  {
+    "call": "compactToolHistory",
+    "msgs": [
+      {
+        "role": "user",
+        "content": "帮我做点事"
+      },
+      {
+        "role": "assistant",
+        "content": "第 0 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id0",
+        "content": "结果0"
+      },
+      {
+        "role": "assistant",
+        "content": "第 1 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id1",
+        "content": "结果1"
+      },
+      {
+        "role": "assistant",
+        "content": "第 2 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id2",
+        "content": "结果2"
+      }
+    ],
+    "out": "[{\"role\":\"user\",\"content\":\"帮我做点事\"},{\"role\":\"assistant\",\"content\":\"第 0 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id0\",\"content\":\"结果0\"},{\"role\":\"assistant\",\"content\":\"第 1 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id1\",\"content\":\"结果1\"},{\"role\":\"assistant\",\"content\":\"第 2 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id2\",\"content\":\"结果2\"}]"
+  },
+  {
+    "call": "compactToolHistory",
+    "msgs": [
+      {
+        "role": "user",
+        "content": "帮我做点事"
+      },
+      {
+        "role": "assistant",
+        "content": "第 0 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id0",
+        "content": "结果0"
+      },
+      {
+        "role": "assistant",
+        "content": "第 1 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id1",
+        "content": "结果1"
+      },
+      {
+        "role": "assistant",
+        "content": "第 2 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id2",
+        "content": "结果2"
+      },
+      {
+        "role": "assistant",
+        "content": "第 3 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id3",
+        "content": "结果3"
+      },
+      {
+        "role": "assistant",
+        "content": "第 4 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id4",
+        "content": "结果4"
+      },
+      {
+        "role": "assistant",
+        "content": "第 5 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id5",
+        "content": "结果5"
+      }
+    ],
+    "out": "[{\"role\":\"user\",\"content\":\"帮我做点事\"},{\"role\":\"assistant\",\"content\":\"第 0 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id0\",\"content\":\"结果0\"},{\"role\":\"assistant\",\"content\":\"第 1 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id1\",\"content\":\"结果1\"},{\"role\":\"assistant\",\"content\":\"第 2 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id2\",\"content\":\"结果2\"},{\"role\":\"assistant\",\"content\":\"第 3 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id3\",\"content\":\"结果3\"},{\"role\":\"assistant\",\"content\":\"第 4 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id4\",\"content\":\"结果4\"},{\"role\":\"assistant\",\"content\":\"第 5 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id5\",\"content\":\"结果5\"}]"
+  },
+  {
+    "call": "compactToolHistory",
+    "msgs": [
+      {
+        "role": "user",
+        "content": "帮我做点事"
+      },
+      {
+        "role": "assistant",
+        "content": "第 0 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id0",
+        "content": "结果0"
+      },
+      {
+        "role": "assistant",
+        "content": "第 1 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id1",
+        "content": "结果1"
+      },
+      {
+        "role": "assistant",
+        "content": "第 2 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id2",
+        "content": "结果2"
+      },
+      {
+        "role": "assistant",
+        "content": "第 3 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id3",
+        "content": "结果3"
+      },
+      {
+        "role": "assistant",
+        "content": "第 4 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id4",
+        "content": "结果4"
+      },
+      {
+        "role": "assistant",
+        "content": "第 5 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id5",
+        "content": "结果5"
+      },
+      {
+        "role": "assistant",
+        "content": "第 6 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id6",
+        "content": "结果6"
+      }
+    ],
+    "out": "[{\"role\":\"user\",\"content\":\"帮我做点事\"},{\"role\":\"assistant\",\"content\":\"第 0 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id0\",\"content\":\"[早期工具结果已省略，助手调用记录保留]\"},{\"role\":\"assistant\",\"content\":\"第 1 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id1\",\"content\":\"结果1\"},{\"role\":\"assistant\",\"content\":\"第 2 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id2\",\"content\":\"结果2\"},{\"role\":\"assistant\",\"content\":\"第 3 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id3\",\"content\":\"结果3\"},{\"role\":\"assistant\",\"content\":\"第 4 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id4\",\"content\":\"结果4\"},{\"role\":\"assistant\",\"content\":\"第 5 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id5\",\"content\":\"结果5\"},{\"role\":\"assistant\",\"content\":\"第 6 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id6\",\"content\":\"结果6\"}]"
+  },
+  {
+    "call": "compactToolHistory",
+    "msgs": [
+      {
+        "role": "user",
+        "content": "帮我做点事"
+      },
+      {
+        "role": "assistant",
+        "content": "第 0 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id0",
+        "content": "结果0"
+      },
+      {
+        "role": "assistant",
+        "content": "第 1 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id1",
+        "content": "结果1"
+      },
+      {
+        "role": "assistant",
+        "content": "第 2 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id2",
+        "content": "结果2"
+      },
+      {
+        "role": "assistant",
+        "content": "第 3 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id3",
+        "content": "结果3"
+      },
+      {
+        "role": "assistant",
+        "content": "第 4 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id4",
+        "content": "结果4"
+      },
+      {
+        "role": "assistant",
+        "content": "第 5 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id5",
+        "content": "结果5"
+      },
+      {
+        "role": "assistant",
+        "content": "第 6 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id6",
+        "content": "结果6"
+      },
+      {
+        "role": "assistant",
+        "content": "第 7 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id7",
+        "content": "结果7"
+      },
+      {
+        "role": "assistant",
+        "content": "第 8 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id8",
+        "content": "结果8"
+      },
+      {
+        "role": "assistant",
+        "content": "第 9 次调用"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "id9",
+        "content": "结果9"
+      }
+    ],
+    "out": "[{\"role\":\"user\",\"content\":\"帮我做点事\"},{\"role\":\"assistant\",\"content\":\"第 0 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id0\",\"content\":\"[早期工具结果已省略，助手调用记录保留]\"},{\"role\":\"assistant\",\"content\":\"第 1 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id1\",\"content\":\"[早期工具结果已省略，助手调用记录保留]\"},{\"role\":\"assistant\",\"content\":\"第 2 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id2\",\"content\":\"[早期工具结果已省略，助手调用记录保留]\"},{\"role\":\"assistant\",\"content\":\"第 3 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id3\",\"content\":\"[早期工具结果已省略，助手调用记录保留]\"},{\"role\":\"assistant\",\"content\":\"第 4 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id4\",\"content\":\"结果4\"},{\"role\":\"assistant\",\"content\":\"第 5 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id5\",\"content\":\"结果5\"},{\"role\":\"assistant\",\"content\":\"第 6 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id6\",\"content\":\"结果6\"},{\"role\":\"assistant\",\"content\":\"第 7 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id7\",\"content\":\"结果7\"},{\"role\":\"assistant\",\"content\":\"第 8 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id8\",\"content\":\"结果8\"},{\"role\":\"assistant\",\"content\":\"第 9 次调用\"},{\"role\":\"tool\",\"tool_call_id\":\"id9\",\"content\":\"结果9\"}]"
+  },
+  {
+    "call": "compactToolHistory",
+    "msgs": [{
+      "role": "user",
+      "content": "hi"
+    }],
+    "out": "[{\"role\":\"user\",\"content\":\"hi\"}]"
+  },
+  {
+    "call": "slimResult",
+    "raw": "{\"ok\":false,\"error\":\"服务未运行\"}",
+    "tool": "sms_list",
+    "out": "工具不可用: 服务未运行（MCP 服务可能未运行或工具未开通）"
+  },
+  {
+    "call": "slimResult",
+    "raw": "{\"isError\":true,\"content\":[{\"type\":\"text\",\"text\":\"屏幕未点亮\"}]}",
+    "tool": "ui_tap",
+    "out": "工具执行失败: 屏幕未点亮"
+  },
+  {
+    "call": "slimResult",
+    "raw": "{\"isError\":false,\"content\":[{\"type\":\"text\",\"text\":\"第一条\"},{\"type\":\"text\",\"text\":\"第二条\"}]}",
+    "tool": "sms_list",
+    "out": "第一条第二条"
+  },
+  {
+    "call": "slimResult",
+    "raw": "{\"ok\":true,\"isError\":false,\"content\":[{\"type\":\"image\"}]}",
+    "tool": "screenshot",
+    "out": "[图片结果已略]"
+  },
+  {
+    "call": "slimResult",
+    "raw": "{\"ok\":true,\"isError\":false,\"content\":[]}",
+    "tool": "x",
+    "out": "{\"ok\":true}"
+  },
+  {
+    "call": "slimResult",
+    "raw": "{\"isError\":true}",
+    "tool": "x",
+    "out": "工具执行失败: 工具执行失败"
+  },
+  {
+    "call": "slimResult",
+    "raw": "012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789",
+    "tool": "notifications_list",
+    "out": "012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789 \u2026[结果过长已截断]"
+  },
+  {
+    "call": "slimResult",
+    "raw": "012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789",
+    "tool": "ui_dump",
+    "out": "012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789 \u2026[结果过长已截断，请改用 ui_tap 序号或缩小查询范围]"
+  },
+  {
+    "call": "slimResult",
+    "raw": "纯文本结果",
+    "tool": "calc",
+    "out": "纯文本结果"
+  },
+  {
+    "call": "slimResult",
+    "raw": "",
+    "tool": "calc",
+    "out": ""
+  },
+  {
+    "call": "slimResult",
+    "raw": "null",
+    "tool": "calc",
+    "out": "null"
+  },
+  {
+    "call": "slimResult",
+    "raw": "[1,2,3]",
+    "tool": "calc",
+    "out": "[1,2,3]"
+  },
+  {
+    "call": "slimResult",
+    "raw": "  {\"ok\":true}  ",
+    "tool": "calc",
+    "out": "{\"ok\":true}"
+  },
+  {
+    "call": "assembleToolCalls",
+    "frags": [
+      {
+        "function": {
+          "name": "ui_tap",
+          "arguments": "{\"x\":"
+        },
+        "index": 0,
+        "id": "call_a"
+      },
+      {
+        "function": {"arguments": "1}"},
+        "index": 0
+      }
+    ],
+    "out": "[{\"function\":{\"name\":\"ui_tap\",\"arguments\":\"{\\\"x\\\":1}\"},\"id\":\"call_a\",\"type\":\"function\"}]"
+  },
+  {
+    "call": "assembleToolCalls",
+    "frags": [
+      {
+        "function": {
+          "name": "a",
+          "arguments": "{}"
+        },
+        "index": 1,
+        "id": "id1"
+      },
+      {
+        "function": {
+          "name": "b",
+          "arguments": "{\"k\":1}"
+        },
+        "index": 0,
+        "id": "id0"
+      },
+      {
+        "function": {
+          "name": "c",
+          "arguments": ""
+        },
+        "index": 1
+      }
+    ],
+    "out": "[{\"function\":{\"name\":\"b\",\"arguments\":\"{\\\"k\\\":1}\"},\"id\":\"id0\",\"type\":\"function\"},{\"function\":{\"name\":\"ac\",\"arguments\":\"{}\"},\"id\":\"id1\",\"type\":\"function\"}]"
+  },
+  {
+    "call": "assembleToolCalls",
+    "frags": "null",
+    "out": "[]"
+  },
+  {
+    "call": "deltaPiece",
+    "delta": "{\"role\":\"assistant\"}",
+    "out": ""
+  },
+  {
+    "call": "reasoningPiece",
+    "delta": "{\"role\":\"assistant\"}",
+    "out": ""
+  },
+  {
+    "call": "deltaPiece",
+    "delta": "{\"content\":null}",
+    "out": ""
+  },
+  {
+    "call": "reasoningPiece",
+    "delta": "{\"content\":null}",
+    "out": ""
+  },
+  {
+    "call": "deltaPiece",
+    "delta": "{\"content\":\"你好\"}",
+    "out": "你好"
+  },
+  {
+    "call": "reasoningPiece",
+    "delta": "{\"content\":\"你好\"}",
+    "out": ""
+  },
+  {
+    "call": "deltaPiece",
+    "delta": "{\"reasoning_content\":\"think\"}",
+    "out": ""
+  },
+  {
+    "call": "reasoningPiece",
+    "delta": "{\"reasoning_content\":\"think\"}",
+    "out": "think"
+  },
+  {
+    "call": "deltaPiece",
+    "delta": "{\"content\":\"a\",\"reasoning_content\":\"b\"}",
+    "out": "a"
+  },
+  {
+    "call": "reasoningPiece",
+    "delta": "{\"content\":\"a\",\"reasoning_content\":\"b\"}",
+    "out": "b"
+  },
+  {
+    "call": "deltaPiece",
+    "delta": "{\"content\":\"\"}",
+    "out": ""
+  },
+  {
+    "call": "reasoningPiece",
+    "delta": "{\"content\":\"\"}",
+    "out": ""
+  },
+  {
+    "call": "deltaPiece",
+    "delta": "{\"content\":123}",
+    "out": ""
+  },
+  {
+    "call": "reasoningPiece",
+    "delta": "{\"content\":123}",
+    "out": ""
+  },
+  {
+    "call": "deltaPiece",
+    "delta": "{}",
+    "out": ""
+  },
+  {
+    "call": "reasoningPiece",
+    "delta": "{}",
+    "out": ""
+  },
+  {
+    "call": "deltaPiece",
+    "delta": "null",
+    "out": ""
+  },
+  {
+    "call": "reasoningPiece",
+    "delta": "null",
+    "out": ""
+  },
+  {
+    "call": "statsFrom",
+    "elapsed": 1000,
+    "chunk": "{\"usage\":{\"completion_tokens\":42}}",
+    "firstTok": 200,
+    "out": "{\"completion_tokens\":42,\"total_ms\":1000,\"first_token_ms\":200}"
+  },
+  {
+    "call": "statsFrom",
+    "elapsed": 1000,
+    "chunk": "{\"usage\":{\"completion_tokens\":42,\"prompt_tokens\":7}}",
+    "firstTok": 200,
+    "out": "{\"completion_tokens\":42,\"prompt_tokens\":7,\"total_ms\":1000,\"first_token_ms\":200}"
+  },
+  {
+    "call": "statsFrom",
+    "elapsed": 8000,
+    "chunk": "{\"timings\":{\"predicted_n\":97,\"predicted_ms\":500}}",
+    "firstTok": 300,
+    "out": "{\"completion_tokens\":97,\"total_ms\":8000,\"first_token_ms\":300}"
+  },
+  {
+    "call": "statsFrom",
+    "elapsed": 500,
+    "chunk": "{\"choices\":[]}",
+    "firstTok": -1,
+    "out": ""
+  },
+  {
+    "call": "statsFrom",
+    "elapsed": 100,
+    "chunk": "{\"usage\":{}}",
+    "firstTok": -1,
+    "out": ""
+  },
+  {
+    "call": "statsFrom",
+    "elapsed": -5,
+    "chunk": "{\"usage\":{\"completion_tokens\":1}}",
+    "firstTok": -9,
+    "out": "{\"completion_tokens\":1,\"total_ms\":0,\"first_token_ms\":0}"
+  },
+  {
+    "call": "statsFrom",
+    "elapsed": 0,
+    "chunk": "{\"usage\":{\"completion_tokens\":0}}",
+    "firstTok": 0,
+    "out": "{\"completion_tokens\":0,\"total_ms\":0,\"first_token_ms\":0}"
+  },
+  {
+    "call": "statsFrom",
+    "elapsed": 10,
+    "chunk": "{\"timings\":{\"prompt_n\":11}}",
+    "firstTok": -1,
+    "out": ""
+  },
+  {
+    "call": "statsFrom",
+    "elapsed": 50,
+    "chunk": "{\"usage\":{\"completion_tokens\":3},\"timings\":{\"predicted_n\":9,\"prompt_n\":4}}",
+    "firstTok": 20,
+    "out": "{\"completion_tokens\":3,\"prompt_tokens\":4,\"total_ms\":50,\"first_token_ms\":20}"
+  },
+  {
+    "call": "withAborted",
+    "stats": "{\"completion_tokens\":1}",
+    "aborted": "false",
+    "out": "{\"completion_tokens\":1}"
+  },
+  {
+    "call": "withAborted",
+    "stats": "{\"completion_tokens\":1,\"total_ms\":5}",
+    "aborted": "true",
+    "out": "{\"completion_tokens\":1,\"total_ms\":5,\"aborted\":true}"
+  },
+  {
+    "call": "withAborted",
+    "stats": "",
+    "aborted": "true",
+    "out": "{\"aborted\":true}"
+  },
+  {
+    "call": "withAborted",
+    "stats": "null",
+    "aborted": "true",
+    "out": "{\"aborted\":true}"
+  },
+  {
+    "call": "withAborted",
+    "stats": "{}",
+    "aborted": "true",
+    "out": "{\"aborted\":true}"
+  },
+  {
+    "call": "withAborted",
+    "stats": "not json",
+    "aborted": "true",
+    "out": "{\"aborted\":true}"
+  },
+  {
+    "call": "withAborted",
+    "stats": "{\"aborted\":false}",
+    "aborted": "true",
+    "out": "{\"aborted\":true}"
+  },
+  {
+    "call": "extractContent",
+    "resp": "{\"choices\":[{\"message\":{\"content\":\"摘要\"}}]}",
+    "out": "摘要"
+  },
+  {
+    "call": "extractContent",
+    "resp": "{\"choices\":[{\"message\":{\"content\":\"  摘要  \"}}]}",
+    "out": "  摘要  "
+  },
+  {
+    "call": "extractContent",
+    "resp": "{\"choices\":[]}",
+    "out": "null"
+  },
+  {
+    "call": "extractContent",
+    "resp": "{\"choices\":[{}]}",
+    "out": "null"
+  },
+  {
+    "call": "extractContent",
+    "resp": "{\"choices\":[{\"message\":{\"content\":null}}]}",
+    "out": "null"
+  },
+  {
+    "call": "extractContent",
+    "resp": "{\"choices\":[{\"message\":{\"content\":123}}]}",
+    "out": "null"
+  },
+  {
+    "call": "extractContent",
+    "resp": "not json",
+    "out": "null"
+  },
+  {
+    "call": "extractContent",
+    "resp": "",
+    "out": "null"
+  }
+]
