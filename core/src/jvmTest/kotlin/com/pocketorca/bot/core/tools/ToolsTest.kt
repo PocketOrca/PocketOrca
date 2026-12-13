@@ -107,7 +107,8 @@ class ToolsTest {
     @Test
     fun recallChatEmptyIsClear() = runBlocking {
         val out = registry.call("recall_chat", "{\"query\":\"不存在的词\"}")
-        assertEquals("没有找到包含「不存在的词」的历史消息。", out)
+        assertTrue(out.startsWith("没有找到含「不存在的词」的历史消息"), out)
+        assertTrue(out.contains("不要编造"), out)
     }
 
     private companion object {

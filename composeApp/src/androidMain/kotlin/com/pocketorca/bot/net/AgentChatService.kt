@@ -66,9 +66,41 @@ class AgentChatService(
         ),
     )
 
+    /** 真机诊断日志（files/diag.log）：工具调用参数/结果、请求状态。仅追加，超 200KB 截留尾部。 */
+    private val diagFile = java.io.File(appContext.filesDir, "diag.log")
+
+    private fun d(line: String) {
+        try {
+            val s = "${System.currentTimeMillis()} $line\n"
+            diagFile.appendText(s)
+            if (diagFile.length() > 200_000) {
+                diagFile.writeText(diagFile.readText().takeLast(60_000))
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private inner class LoggedTools(private val inner: com.pocketorca.bot.core.agent.ToolPort) :
+        com.pocketorca.bot.core.agent.ToolPort {
+        override suspend fun call(name: String, argsJson: String): String {
+            val out = try {
+                inner.call(name, argsJson)
+            } catch (t: Throwable) {
+                d("tool $name THROW ${t.message}")
+                throw t
+            }
+            d("tool $name args=${argsJson.take(200)} -> ${out.take(240)}")
+            return out
+        }
+    }
+
     private val llm = KtorLlmPort(client) { tag, msg -> log(tag, msg) }
     private val memoPort = MemoPort(memoStore)
-    private val api = AgentApi(llm, registry, memoPort)
+    private val api = AgentApi(llm, LoggedTools(registry), memoPort)
+
+    init {
+        d("init tools=${registry.names()} body=${registry.toolsJson().toString().take(160)}")
+    }
 
     /** 原文层同步：把一条会话消息写进 chat.db（幂等：同 cid/role/content/ts 只落一行）。 */
     fun record(cid: String, role: String, text: String) {
@@ -112,6 +144,7 @@ class AgentChatService(
             .put("messages", msgs)
             .put("tools", parseJson(registry.toolsJson().toString()) as JArr)
         log("agent", "POST $url model=${settings.model} msgs=${history.size} tools=${registry.names().size}")
+        d("POST model=${settings.model} msgs=${history.size} url=$url")
 
         val listener = object : AgentApi.Listener {
             override fun onChunk(text: String) {
@@ -127,6 +160,7 @@ class AgentChatService(
             }
 
             override fun onDone(status: String, statsJson: String) {
+                d("done status=$status stats=${statsJson.take(300)}")
                 if (status != "200") {
                     val msg = errorOf(statsJson) ?: ("HTTP $status")
                     close(IOException(msg))

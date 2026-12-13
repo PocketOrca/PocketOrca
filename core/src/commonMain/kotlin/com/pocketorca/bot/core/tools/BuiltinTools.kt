@@ -162,7 +162,7 @@ object BuiltinTools {
 
     fun recallChatTool(chat: ChatStore?, tz: TimeZone = TimeZone.currentSystemDefault()): ToolSpec = ToolSpec(
         name = "recall_chat",
-        description = "在过去的聊天记录里按关键词搜索，用于回答「之前说过什么」。query 给关键词，不要给整句问题。",
+        description = "在过去的聊天记录里按关键词搜索，用于回答「之前说过什么」。query 必须是具体实词：地点、人名或事情（如「出差」「杭州」「快递」），不要用「去」「哪」「之前」这类虚词，也不要填整句问题。",
         parameters = schema(
             mapOf("query" to ("string" to "搜索关键词，例如 出差 或 车险")),
             listOf("query"),
@@ -177,7 +177,8 @@ object BuiltinTools {
                 val raw = chat.search(query, LIST_LIMIT)
                 val hits = parseHits(raw)
                 if (hits.isEmpty()) {
-                    "没有找到包含「$query」的历史消息。"
+                    // 4B 实测：空结果只说「没找到」会触发编造（曾答「你去过杭州。」）；必须明令不要编造并给重试指引。
+                    "没有找到含「$query」的历史消息。不要编造；换更具体的关键词（地点、人名或事情，如「出差」「杭州」）再查一次，或如实告诉用户没查到。"
                 } else {
                     val sb = StringBuilder("找到 ${hits.size} 条含「$query」的历史消息：\n")
                     for (h in hits) {
