@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketorca.bot.core.ChatService
 import com.pocketorca.bot.core.ChatStore
+import com.pocketorca.bot.core.MemoryAdmin
 import com.pocketorca.bot.core.Conversation
 import com.pocketorca.bot.core.Persistence
 import com.pocketorca.bot.core.Settings
@@ -62,6 +63,8 @@ fun AppRoot(
     onMessage: (String, String, String) -> Unit = { _, _, _ -> },
     /** BC-6：启动时把 prefs 里的旧会话一次性回填 chat.db（实现方负责幂等）。 */
     onBackfill: (List<Conversation>) -> Unit = {},
+    /** 记忆页数据与操作（事实/原文/开关/导出清空）；null = 演示模式。 */
+    memoryAdmin: MemoryAdmin? = null,
 ) {
     val scope = rememberCoroutineScope()
     var settings by remember { mutableStateOf(persistence.loadSettings() ?: Settings()) }
@@ -115,7 +118,7 @@ fun AppRoot(
     PocketOrcaTheme(dark = settings.dark, accentId = settings.accent) {
         Box(Modifier.fillMaxSize()) {
             when (page) {
-                Page.MEMORY -> MemoryScreen(onBack = { page = Page.CHAT })
+                Page.MEMORY -> MemoryScreen(admin = memoryAdmin, onBack = { page = Page.CHAT })
                 Page.CHAT -> ChatRoute(
                     state = state,
                     settings = settings,

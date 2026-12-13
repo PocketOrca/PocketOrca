@@ -109,6 +109,15 @@ class MemoStore(
         }
     }
 
+    /** 记忆页开关写回（inject/write/extract/facts）。prefs 缺失时静默。 */
+    fun setSwitch(key: String, on: Boolean) {
+        try {
+            prefs?.putBool(key, on)
+        } catch (t: Throwable) {
+            lastError = "开关写入失败：" + (t.message ?: t::class.simpleName ?: "Throwable")
+        }
+    }
+
     /* ---------------- 文件读写 ---------------- */
 
     private fun fileName(name: String): String = "$name.md"
@@ -691,6 +700,14 @@ class MemoStore(
         }
         writeStamp = now()
         return added
+    }
+
+    /** 记忆页「清空事实层」用：候选文件一并清空（否则候选还挂着已删事实）。 */
+    fun clearProposals(): Boolean = try {
+        writeAtomic(MemoNames.PROPOSALS, "")
+    } catch (t: Throwable) {
+        lastError = "清空候选失败：" + (t.message ?: t::class.simpleName ?: "Throwable")
+        false
     }
 
     fun listJson(): JObj {

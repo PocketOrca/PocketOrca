@@ -1,6 +1,7 @@
 package com.pocketorca.bot.core.memo
 
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
@@ -142,6 +143,29 @@ object Norm {
     fun msToIso(ms: Long, tz: TimeZone = TimeZone.currentSystemDefault()): String {
         val d = kotlinx.datetime.Instant.fromEpochMilliseconds(ms).toLocalDateTime(tz).date
         return pad(d.year, 4) + "-" + pad(d.monthNumber, 2) + "-" + pad(d.dayOfMonth, 2)
+    }
+
+    /**
+     * 「下周X / 这周X / 本周X / 上周X」→ ISO 日期（X：一…六/日/天，dowIso 1=周一…7=周日）。
+     *
+     * 旧实现只把「下周」当整体替换，`下周三` 会残留成 `2026-12-20三` 且日期按 7 天后算错；
+     * bot 侧修正（偏差已记账）：先按「前缀+星期几」整体替换，按周一起算本周再平移。
+     */
+    fun weekIso(
+        prefix: String,
+        dowIso: Int,
+        nowMs: Long,
+        tz: TimeZone = TimeZone.currentSystemDefault(),
+    ): String {
+        val d = kotlinx.datetime.Instant.fromEpochMilliseconds(nowMs).toLocalDateTime(tz).date
+        val shiftWeeks = when (prefix) {
+            "下周" -> 7
+            "上周" -> -7
+            else -> 0
+        }
+        val mondayOffset = d.dayOfWeek.isoDayNumber - 1
+        val target = LocalDate.fromEpochDays(d.toEpochDays() - mondayOffset + shiftWeeks + (dowIso - 1))
+        return pad(target.year, 4) + "-" + pad(target.monthNumber, 2) + "-" + pad(target.dayOfMonth, 2)
     }
 
     /**

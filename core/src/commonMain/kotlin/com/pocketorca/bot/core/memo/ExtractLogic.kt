@@ -35,6 +35,10 @@ object ExtractLogic {
     const val DEFAULT_CONF = 0.6
 
     /** 相对时间词（长词在前：大后天 必须先于 后天 命中）。与旧 Java 逐字同序。 */
+    private val WEEK_PREFIX = arrayOf("下周", "这周", "本周", "上周")
+
+    private val WEEKDAYS = listOf("一" to 1, "二" to 2, "三" to 3, "四" to 4, "五" to 5, "六" to 6, "日" to 7, "天" to 7)
+
     private val REL = arrayOf(
         "大后天", "下个月", "上个月", "下个月", "上周", "下周", "前天", "后天",
         "昨天", "明天", "今天", "去年", "今年", "明年"
@@ -212,6 +216,15 @@ object ExtractLogic {
     /** 相对时间词绝对化（ISO 日期按 nowMs 所在时区换算）。 */
     fun absolutize(value: String?, nowMs: Long, tz: TimeZone = TimeZone.currentSystemDefault()): String {
         var v = value ?: ""
+        // 「下周X/这周X/本周X/上周X」必须整体替换（旧实现只换「下周」→ 残留「三」且日期错，
+        // bot 侧修正，见 Norm.weekIso 注释与 docs/FIX-1213-MEMORY.md）。
+        for (p in WEEK_PREFIX) {
+            if (v.indexOf(p) < 0) continue
+            for ((ch, dow) in WEEKDAYS) {
+                val w = p + ch
+                if (v.indexOf(w) >= 0) v = v.replace(w, Norm.weekIso(p, dow, nowMs, tz))
+            }
+        }
         for (w in REL) {
             if (v.indexOf(w) < 0) continue
             val iso = Norm.date(w, nowMs, tz)

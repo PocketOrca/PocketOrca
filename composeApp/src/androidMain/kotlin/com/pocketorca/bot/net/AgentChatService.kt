@@ -6,6 +6,10 @@ import com.pocketorca.bot.core.ApiUrl
 import com.pocketorca.bot.core.ChatEvent
 import com.pocketorca.bot.core.ChatMessage
 import com.pocketorca.bot.core.ChatService
+import com.pocketorca.bot.core.MemoryAdmin
+import com.pocketorca.bot.core.MemoryExport
+import com.pocketorca.bot.core.MemoryProposal
+import com.pocketorca.bot.core.MemorySnapshot
 import com.pocketorca.bot.core.Role
 import com.pocketorca.bot.core.Settings
 import com.pocketorca.bot.core.agent.AgentApi
@@ -15,6 +19,7 @@ import com.pocketorca.bot.core.json.JArr
 import com.pocketorca.bot.core.json.JObj
 import com.pocketorca.bot.core.json.parseJson
 import com.pocketorca.bot.core.memo.ChatStore
+import com.pocketorca.bot.core.memo.FactExtractor
 import com.pocketorca.bot.core.memo.MemoPort
 import com.pocketorca.bot.core.memo.MemoStore
 import com.pocketorca.bot.core.memo.RecentChat
@@ -29,9 +34,11 @@ import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import java.io.IOException
 
 /**
@@ -46,7 +53,7 @@ import java.io.IOException
 class AgentChatService(
     context: Context,
     private val log: (String, String) -> Unit = { tag, msg -> AppLog.mark("$tag: $msg") },
-) : ChatService {
+) : ChatService, MemoryAdmin {
 
     private val appContext: Context = context.applicationContext
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -100,8 +107,30 @@ class AgentChatService(
     private val memoPort = MemoPort(memoStore)
     private val api = AgentApi(llm, LoggedTools(registry), memoPort)
 
+    /** 记忆开关 prefs（与 MemoStore/PrefsFlagStore 同一个文件）。 */
+    private val memoPrefs = appContext.getSharedPreferences("pocketorca.memo", Context.MODE_PRIVATE)
+
+    /** 最近一次请求的端点/密钥：抽取跟主对话走同一 BYOK 配置。 */
+    @Volatile
+    private var lastBase: String? = null
+
+    @Volatile
+    private var lastBearer: String? = null
+
+    /** 对话结束后的事实抽取（异步、非阻断；memoExtract 开关控制）。 */
+    private val extractor = FactExtractor(
+        memoStore, client,
+        baseUrl = { lastBase },
+        bearer = { lastBearer },
+    )
+
     init {
         d("init tools=${registry.names()} body=${registry.toolsJson().toString().take(160)}")
+        // 自动抽取默认开（记忆页可关）：4B 只会显式「记住…」，陈述句要靠抽取落事实层。
+        try {
+            if (!memoPrefs.contains("memoExtract")) memoPrefs.edit().putBoolean("memoExtract", true).apply()
+        } catch (_: Throwable) {
+        }
     }
 
     /** 原文层同步：把一条会话消息写进 chat.db（幂等：同 cid/role/content/ts 只落一行）。 */
@@ -169,6 +198,8 @@ class AgentChatService(
             )
         }
         val lastUser = history.lastOrNull { it.role == Role.USER }?.text ?: ""
+        lastBase = settings.baseUrl
+        lastBearer = settings.apiKey
 
         // ⓪a P0-1 时间问题：「今天几号/现在几点」这类纯确定性事实直接由 now 工具答，不进模型。
         //     实测事故（vc24 首测）：模型没调 now、把星期日答成星期一。
@@ -282,8 +313,11 @@ class AgentChatService(
         log("agent", "POST $url model=${settings.model} msgs=${history.size} tools=${registry.names().size}")
         d("POST model=${settings.model} msgs=${history.size} url=$url")
 
+        // 本轮正文累积：对话完成后交给 FactExtractor 抽取事实（陈述句落事实层的唯一通道）
+        val replyAcc = StringBuilder()
         val listener = object : AgentApi.Listener {
             override fun onChunk(text: String) {
+                replyAcc.append(text)
                 trySend(ChatEvent.Delta(text))
             }
 
@@ -305,6 +339,17 @@ class AgentChatService(
                     close(IOException(errorOf(statsJson)!!))
                 } else {
                     close()
+                    // 本轮成功：后台抽取（非阻断；开关 memo.extract 关则不发请求）
+                    val reply = replyAcc.toString()
+                    if (lastUser.length >= 4 && reply.isNotEmpty()) {
+                        io.launch {
+                            try {
+                                d(extractor.run(lastUser, reply).summary())
+                            } catch (t: Throwable) {
+                                d("extract THROW " + (t.message ?: t::class.simpleName))
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -319,6 +364,125 @@ class AgentChatService(
             api.abort(session)
             log("agent", "session=${session.id} closed")
         }
+    }
+
+    /* ---------------- MemoryAdmin（记忆页：只读视图 + 开关 + 导出/清空） ---------------- */
+
+    override suspend fun snapshot(): MemorySnapshot = withContext(Dispatchers.IO) {
+        val lj = runCatching { memoStore.listJson() }.getOrElse { JObj() }
+        val entries = mutableListOf<String>()
+        lj.optJSONArray("entries")?.let { a ->
+            for (i in 0 until a.length()) a.optJSONObject(i)?.let { entries.add(it.optString("text")) }
+        }
+        val proposals = mutableListOf<MemoryProposal>()
+        lj.optJSONArray("proposals")?.let { a ->
+            for (i in 0 until a.length()) a.optJSONObject(i)?.let {
+                proposals.add(MemoryProposal(it.optInt("i", i), it.optString("text")))
+            }
+        }
+        val factLines = mutableListOf<String>()
+        runCatching {
+            val arr = parseJson(memoStore.facts().rowsJson(200)) as JArr
+            for (i in 0 until arr.length()) factLines.add(arr.optString(i))
+        }
+        val recent = mutableListOf<String>()
+        runCatching {
+            // 原文层跨会话：会话 cid 不等于 main，取全库最后 8 条
+            for (t in chatStore.all().takeLast(8)) {
+                val who = if (t.role == "user") "我" else "助手"
+                recent.add(who + "：" + t.content.replace("\n", " ").take(60))
+            }
+        }
+        MemorySnapshot(
+            injectOn = memoStore.injectOn(),
+            writeOn = memoStore.writeOn(),
+            extractOn = memoStore.extractOn(),
+            factsOn = memoStore.factsOn(),
+            facts = factLines,
+            entries = entries,
+            proposals = proposals,
+            chatCount = runCatching { chatStore.count() }.getOrDefault(0L),
+            recent = recent,
+            lastError = memoStore.lastError().ifEmpty { if (lj.has("error")) lj.optString("error") else "" },
+        )
+    }
+
+    override suspend fun setSwitch(key: String, on: Boolean) = withContext(Dispatchers.IO) {
+        val prefKey = when (key) {
+            "inject" -> "memoInject"
+            "facts" -> "memoFacts"
+            "write" -> "memoWrite"
+            "extract" -> "memoExtract"
+            else -> key
+        }
+        memoStore.setSwitch(prefKey, on)
+        d("switch $prefKey=$on")
+        if (prefKey == "memoInject" || prefKey == "memoFacts") memoPort.requestRefresh()
+    }
+
+    override suspend fun acceptProposal(index: Int): String = withContext(Dispatchers.IO) {
+        if (memoStore.acceptProposal(index)) {
+            memoPort.requestRefresh()
+            "已采纳"
+        } else {
+            "采纳失败：" + memoStore.lastError().ifEmpty { "索引无效" }
+        }
+    }
+
+    override suspend fun ignoreProposal(index: Int): String = withContext(Dispatchers.IO) {
+        if (memoStore.ignoreProposal(index)) "已忽略" else "忽略失败：" + memoStore.lastError().ifEmpty { "索引无效" }
+    }
+
+    override suspend fun export(): MemoryExport = withContext(Dispatchers.IO) {
+        val o = JObj()
+        o.put("app", "PocketOrca-bot")
+        o.put("exported_at", System.currentTimeMillis())
+        val facts = JArr()
+        runCatching {
+            val arr = parseJson(memoStore.facts().rowsJson(500)) as JArr
+            for (i in 0 until arr.length()) facts.put(arr.optString(i))
+        }
+        o.put("facts", facts)
+        val entries = JArr()
+        runCatching {
+            val lj = memoStore.listJson()
+            lj.optJSONArray("entries")?.let { a ->
+                for (i in 0 until a.length()) entries.put(a.optJSONObject(i)?.optString("text") ?: "")
+            }
+        }
+        o.put("entries", entries)
+        val chats = JArr()
+        runCatching {
+            for (t in chatStore.all()) {
+                chats.put(JObj().put("cid", t.cid).put("role", t.role).put("ts", t.ts).put("text", t.content))
+            }
+        }
+        o.put("chats", chats)
+        val text = o.toString()
+        var path = ""
+        runCatching {
+            val dir = java.io.File(appContext.filesDir, "export")
+            if (!dir.exists()) dir.mkdirs()
+            val f = java.io.File(dir, "memory-" + System.currentTimeMillis() + ".json")
+            f.writeText(text)
+            path = f.absolutePath
+        }
+        d("export chars=${text.length} path=$path")
+        MemoryExport(text = text, path = path)
+    }
+
+    override suspend fun clearFacts(): String = withContext(Dispatchers.IO) {
+        val n = memoStore.facts().clearAll()
+        memoStore.clearProposals()
+        memoPort.requestRefresh()
+        d("clear-facts n=$n")
+        if (memoStore.facts().lastError().isNotEmpty()) "清空失败：" + memoStore.facts().lastError() else "已清空事实层（$n 条）"
+    }
+
+    override suspend fun clearChats(): String = withContext(Dispatchers.IO) {
+        val n = chatStore.clearAll()
+        d("clear-chats n=$n")
+        "已清空会话原文（$n 条）"
     }
 
     private fun errorOf(statsJson: String): String? = try {

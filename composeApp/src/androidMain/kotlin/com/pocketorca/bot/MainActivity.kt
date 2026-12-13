@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
                 },
                 onMessage = { cid, role, text -> agent.record(cid, role, text) },
                 onBackfill = { convs -> agent.backfillConversations(convs) },
+                memoryAdmin = agent,
             )
         }
     }

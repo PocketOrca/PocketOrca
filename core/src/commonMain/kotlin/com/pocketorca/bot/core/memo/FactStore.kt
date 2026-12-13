@@ -530,6 +530,27 @@ class FactStore(
         return files.writeAtomic(MemoNames.MEMORY, renderMd())
     }
 
+    /**
+     * 清空事实层（记忆页「清空」按钮）：删除 facts 全表并同步 记忆.md 为空。
+     * 返回删除的行数；异常记 lastError 并返回 0。
+     */
+    fun clearAll(): Int {
+        val before = try {
+            db.longOrZero("SELECT COUNT(*) FROM facts").toInt()
+        } catch (t: Throwable) {
+            0
+        }
+        return try {
+            db.exec("DELETE FROM facts")
+            lastError = ""
+            syncMd()
+            before
+        } catch (t: Throwable) {
+            lastError = "清空事实层失败：" + msg(t)
+            0
+        }
+    }
+
     /* ---------------- 迁移（仅 memory.md 条目行） ---------------- */
 
     /** 同 (ent,pred,val) 是否已有待裁决行（迁移幂等用）。 */
