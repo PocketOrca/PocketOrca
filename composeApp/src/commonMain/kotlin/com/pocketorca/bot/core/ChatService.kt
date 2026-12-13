@@ -16,6 +16,12 @@ interface ChatService {
     /** GET {base}/models → 模型 id 列表。失败抛异常，由调用方显式报出。 */
     suspend fun listModels(baseUrl: String, apiKey: String): List<String>
 
+    /**
+     * 解析该模型实际可用的上下文窗口（token）。0 = 未知（调用方不得裁剪）。
+     * 默认实现返回 0；真实实现依次查 llama.cpp /props、/models 条目、已知模型表。
+     */
+    suspend fun modelWindow(baseUrl: String, apiKey: String, model: String): Int = 0
+
     /** 流式对话：逐块产出增量文本与工具活动行。sessionId = 当前会话 id（跨会话注入近期原文时排除自身）。 */
     fun stream(history: List<ChatMessage>, settings: Settings, sessionId: String? = null): Flow<ChatEvent>
 }

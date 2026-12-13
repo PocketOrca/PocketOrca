@@ -2,6 +2,8 @@ package com.pocketorca.bot.net
 
 import com.pocketorca.bot.core.ApiUrl
 import com.pocketorca.bot.core.AppLog
+import com.pocketorca.bot.core.agent.ApiBase
+import com.pocketorca.bot.core.agent.ModelWindow
 import com.pocketorca.bot.core.ChatEvent
 import com.pocketorca.bot.core.ChatMessage
 import com.pocketorca.bot.core.ChatService
@@ -11,6 +13,7 @@ import com.pocketorca.bot.core.Sse
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.preparePost
@@ -49,6 +52,44 @@ class KtorChatService(
         val ids = Sse.modelIds(body)
         if (ids.isEmpty()) throw IOException("响应里没有模型列表：${body.take(200)}")
         return ids
+    }
+
+    /**
+     * 实际窗口解析：/props（llama.cpp 运行中 n_ctx）→ /models 条目 → 已知模型表 → 0（不裁剪）。
+     * 结果按 base|model 进程内缓存：窗口只随服务端启动参数变，不必每轮都探。
+     */
+    override suspend fun modelWindow(baseUrl: String, apiKey: String, model: String): Int {
+        val key = baseUrl.trim() + "|" + model
+        windowCache[key]?.let { return it }
+
+        var props = 0
+        // llama.cpp 的 /props 挂在根路径（非 /v1），仅本地/自建端点会命中
+        val root = baseUrl.trim().trimEnd('/').removeSuffix("/v1")
+        if (root.isNotEmpty()) {
+            try {
+                val r = client.get("$root/props") { timeout { requestTimeoutMillis = 4_000 } }
+                if (r.status.isSuccess()) props = ApiBase.propsCtx(r.bodyAsText())
+            } catch (_: Throwable) {
+            }
+        }
+
+        var perModel = 0
+        try {
+            val url = ApiUrl.models(baseUrl)
+            if (url.isNotEmpty()) {
+                val r = client.get(url) {
+                    timeout { requestTimeoutMillis = 6_000 }
+                    if (apiKey.isNotBlank()) header(HttpHeaders.Authorization, "Bearer $apiKey")
+                }
+                if (r.status.isSuccess()) perModel = ModelWindow.fromModelsBody(r.bodyAsText(), model)
+            }
+        } catch (_: Throwable) {
+        }
+
+        val v = ModelWindow.resolve(model, perModel, props)
+        AppLog.mark("ctx: model=$model props=$props models=$perModel -> ${if (v > 0) v else "自动(不裁剪)"}")
+        if (v > 0) windowCache[key] = v
+        return v
     }
 
     override fun stream(history: List<ChatMessage>, settings: Settings, sessionId: String?): Flow<ChatEvent> = flow {
@@ -99,6 +140,9 @@ class KtorChatService(
     }
 
     companion object {
+        /** base|model → 解析出的窗口（进程内，只缓存确定值）。 */
+        private val windowCache = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
         private val defaultClient: HttpClient by lazy {
             HttpClient(OkHttp) {
                 expectSuccess = false

@@ -178,25 +178,28 @@ fun SettingsPanel(
             LaunchedEffect(settings.contextWindow) {
                 if (ctxText.toIntOrNull() != settings.contextWindow) ctxText = settings.contextWindow.toString()
             }
-            val ctxValid = ctxText.toIntOrNull()?.let { it in 2048..131072 } == true
+            val ctxValid = ctxText.toIntOrNull()?.let { it == 0 || it in 2048..131072 } == true
             OutlinedTextField(
                 value = ctxText,
                 onValueChange = { v ->
-                    ctxText = v.filter { it.isDigit() }.take(6)
+                    ctxText = v.filter { it.isDigit() }.take(7)
                     val n = ctxText.toIntOrNull()
-                    if (n != null && n in 2048..131072) onUpdate(settings.copy(contextWindow = n))
+                    if (n != null && (n == 0 || n in 2048..131072)) onUpdate(settings.copy(contextWindow = n))
                 },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 isError = !ctxValid,
                 supportingText = {
                     Text(
-                        if (ctxValid) "当前生效：${settings.contextWindow}（范围 2048–131072）"
-                        else "范围 2048–131072，数字不够时暂不保存",
+                        when {
+                            !ctxValid -> "填 0 = 自动，或 2048–131072 的具体值"
+                            settings.contextWindow == 0 -> "当前生效：自动（跟随模型窗口；解析不到就不裁剪）"
+                            else -> "当前生效：${settings.contextWindow}（手动，超出会裁剪旧对话）"
+                        },
                         fontSize = 11.sp,
                     )
                 },
-                placeholder = { Text("8192（本地 4B 常用；超出会自动裁剪旧对话）", fontSize = 13.sp) },
+                placeholder = { Text("0 = 自动（推荐）", fontSize = 13.sp) },
                 shape = RoundedCornerShape(10.dp),
             )
 

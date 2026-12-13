@@ -39,4 +39,10 @@ interface MemoryAdmin {
     suspend fun clearFacts(): String
 
     suspend fun clearChats(): String
+
+    /** 当前生效的系统提示词（S0）：system.md 有内容用它，空则内置默认。 */
+    suspend fun systemPrompt(): String
+
+    /** 保存系统提示词；传空串 = 恢复内置默认。返回给人看的结果文案。 */
+    suspend fun saveSystemPrompt(text: String): String
 }

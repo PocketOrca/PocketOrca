@@ -197,6 +197,9 @@ class AgentChatService(
     override suspend fun listModels(baseUrl: String, apiKey: String): List<String> =
         KtorChatService(client).listModels(baseUrl, apiKey)
 
+    override suspend fun modelWindow(baseUrl: String, apiKey: String, model: String): Int =
+        KtorChatService(client).modelWindow(baseUrl, apiKey, model)
+
     override fun stream(history: List<ChatMessage>, settings: Settings, sessionId: String?): Flow<ChatEvent> = callbackFlow {
         val url = ApiUrl.chatCompletions(settings.baseUrl)
         if (url.isEmpty()) {
@@ -211,6 +214,13 @@ class AgentChatService(
             )
         }
         val lastUser = history.lastOrNull { it.role == Role.USER }?.text ?: ""
+        // 上下文窗口：0 = 自动（以模型自己给出的窗口为准）；解析不到具体值就传 0 → 不裁剪。
+        val ctxTokens = if (settings.contextWindow > 0) settings.contextWindow else try {
+            KtorChatService(client).modelWindow(settings.baseUrl, settings.apiKey, settings.model)
+        } catch (t: Throwable) {
+            d("ctx resolve THROW ${t.message ?: t::class.simpleName}")
+            0
+        }
         lastBase = settings.baseUrl
         lastBearer = settings.apiKey
         lastModel = settings.model
@@ -372,7 +382,7 @@ class AgentChatService(
 
         val req = AgentApi.Request(
             url, body.toString(), settings.apiKey, tools = true,
-            calcHit = calcHit, ctxTokens = settings.contextWindow,
+            calcHit = calcHit, ctxTokens = ctxTokens,
         )
         val session = api.start(io, req, listener)
         log("agent", "session=${session.id} started")
@@ -499,6 +509,27 @@ class AgentChatService(
         val n = chatStore.clearAll()
         d("clear-chats n=$n")
         "已清空会话原文（$n 条）"
+    }
+
+    /* ---------------- S0 系统提示词（可编辑） ---------------- */
+
+    override suspend fun systemPrompt(): String = withContext(Dispatchers.IO) {
+        runCatching { memoStore.s0Text() }.getOrDefault("")
+    }
+
+    override suspend fun saveSystemPrompt(text: String): String = withContext(Dispatchers.IO) {
+        val o = try {
+            memoStore.fileSave(com.pocketorca.bot.core.port.MemoNames.SYSTEM, text, null)
+        } catch (t: Throwable) {
+            JObj().put("ok", false).put("error", t.message ?: t::class.simpleName ?: "保存异常")
+        }
+        val ok = o.optBoolean("ok", false)
+        d("s0-save len=${text.length} ok=$ok")
+        if (ok) {
+            if (text.trim().isEmpty()) "已恢复内置默认提示词" else "已保存（${text.length} 字），下一轮对话生效"
+        } else {
+            "保存失败：" + o.optString("error", "未知错误")
+        }
     }
 
     private fun errorOf(statsJson: String): String? = try {

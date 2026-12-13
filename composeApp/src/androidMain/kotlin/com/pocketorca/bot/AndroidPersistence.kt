@@ -17,6 +17,15 @@ class AndroidPersistence(private val appContext: Context) : Persistence {
 
     override fun loadSettings(): Settings? = prefs.getString(KEY_SETTINGS, null)?.let {
         runCatching { json.decodeFromString(Settings.serializer(), it) }.getOrNull()
+    }?.let { s ->
+        // vc37 迁移：旧默认 8192 是「人为上限」，现改为 0=自动（跟随模型窗口）。
+        // 只迁移一次，避免把用户后来手动填的 8192 再改掉。
+        if (!prefs.getBoolean(KEY_CTX_MIGRATED, false)) {
+            prefs.edit().putBoolean(KEY_CTX_MIGRATED, true).apply()
+            if (s.contextWindow == 8192) s.copy(contextWindow = 0) else s
+        } else {
+            s
+        }
     }
 
     override fun saveSettings(s: Settings) {
@@ -42,5 +51,6 @@ class AndroidPersistence(private val appContext: Context) : Persistence {
     private companion object {
         const val KEY_SETTINGS = "settings"
         const val KEY_CONVS = "conversations"
+        const val KEY_CTX_MIGRATED = "ctx.window.auto.migrated"
     }
 }

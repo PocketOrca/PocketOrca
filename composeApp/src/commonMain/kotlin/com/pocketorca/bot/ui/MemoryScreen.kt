@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -14,6 +15,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -102,6 +104,34 @@ fun MemoryScreen(admin: MemoryAdmin?, onBack: () -> Unit) {
                     HorizontalDivider()
                     SwitchRow("自动抽取（每轮多一次模型调用）", snap.extractOn) { toggle("extract", it) }
                 }
+            }
+
+            // ---- 系统提示词（S0）：可编辑，便于按模型档位调整 ----
+            var s0 by remember { mutableStateOf("") }
+            LaunchedEffect(admin) {
+                runCatching { admin.systemPrompt() }.onSuccess { s0 = it }
+            }
+            Section("系统提示词（S0）", "改完点保存，下一轮对话生效")
+            OutlinedTextField(
+                value = s0,
+                onValueChange = { s0 = it },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 360.dp),
+                textStyle = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                ),
+                placeholder = { Text("留空并保存 = 恢复内置默认提示词", fontSize = 12.sp) },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { scope.launch { msg = admin.saveSystemPrompt(s0) } }) { Text("保存") }
+                TextButton(onClick = {
+                    scope.launch {
+                        msg = admin.saveSystemPrompt("")
+                        runCatching { admin.systemPrompt() }.onSuccess { s0 = it }
+                    }
+                }) { Text("恢复默认") }
+                Text("${s0.length} 字", fontSize = 11.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f))
             }
 
             if (snap.lastError.isNotEmpty()) {
