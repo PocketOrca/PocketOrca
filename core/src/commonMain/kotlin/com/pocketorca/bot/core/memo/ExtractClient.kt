@@ -40,18 +40,24 @@ object ExtractClient {
     }
 
     /** 请求体（可单测）。base 形如 http://127.0.0.1:8080/v1 或完整 .../chat/completions。 */
-    fun body(userText: String?, replyText: String?, today: String?): String {
+    fun body(userText: String?, replyText: String?, today: String?, model: String? = null): String {
         return try {
             val root = JObj()
-            root.put("model", "local")
+            // vc246：抽取跟主对话走同一 Provider，模型名必须一致——DeepSeek 只认 deepseek-flash /
+            // deepseek-v4-pro，硬编码 "local" 会 400 invalid_request_error（记忆页红字实证）。
+            val m = (model ?: "").trim().ifEmpty { "local" }
+            root.put("model", m)
             root.put("stream", false)
             root.put("temperature", 0)
             root.put("max_tokens", MAX_TOKENS)
             // vc239：Qwen3.5 全系默认 thinking，400 tok 会被 reasoning 烧光、content 为空
             // （vc239 评测实锤）。请求体层关闭，不动全局启动参数（chat 主链路自己要用 reasoning）。
-            val ctk = JObj()
-            ctk.put("enable_thinking", false)
-            root.put("chat_template_kwargs", ctk)
+            // 只对本地 llama.cpp 有意义；在线厂商可能因未知字段直接 400，别乱带。
+            if (m == "local") {
+                val ctk = JObj()
+                ctk.put("enable_thinking", false)
+                root.put("chat_template_kwargs", ctk)
+            }
             val msgs = JArr()
             val sys = JObj()
             sys.put("role", "system")
@@ -83,6 +89,7 @@ object ExtractClient {
         userText: String?,
         replyText: String?,
         today: String?,
+        model: String? = null,
     ): Result {
         val r = Result()
         val t0 = nowMs()
@@ -92,7 +99,7 @@ object ExtractClient {
                 r.error = "抽取端点为空"
                 return r
             }
-            val payload = body(userText, replyText, today)
+            val payload = body(userText, replyText, today, model)
             if (payload.isEmpty()) {
                 r.error = "抽取请求体构造失败"
                 return r

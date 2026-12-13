@@ -22,19 +22,36 @@ class ToolSpec(
     val handler: suspend (JObj) -> String,
 )
 
-class ToolRegistry(specs: List<ToolSpec>) : ToolPort {
+class ToolRegistry(specs: List<ToolSpec>, disabled: Set<String> = emptySet()) : ToolPort {
 
     private val specs: List<ToolSpec> = specs.toList()
     private val byName: Map<String, ToolSpec> = this.specs.associateBy { it.name }
+
+    /**
+     * 运行时禁用集合（E-5）：设置页关闭「联网搜索」时不让模型看到 web_search。
+     * 只改引用（copy-on-write），读方拿到的要么旧集合要么新集合，避免并发遍历中改集合。
+     */
+    @Volatile
+    private var disabled: Set<String> = disabled.toSet()
 
     fun names(): List<String> = specs.map { it.name }
 
     fun has(name: String): Boolean = byName.containsKey(name)
 
+    /** 是否已注册且未被禁用（技能层 hasWebSearch 用这个，不能用 has）。 */
+    fun isEnabled(name: String): Boolean = byName.containsKey(name) && name !in disabled
+
+    /** 运行时开关：off=true 表示从工具列表隐藏并拒绝调用。 */
+    fun setDisabled(name: String, off: Boolean) {
+        val cur = disabled
+        disabled = if (off) cur + name else cur - name
+    }
+
     /** OpenAI `tools` 字段的内容（数组 JSON）。 */
     fun toolsJson(): JArr {
         val arr = JArr()
         for (s in specs) {
+            if (s.name in disabled) continue
             val fn = JObj()
                 .put("name", s.name)
                 .put("description", s.description)
@@ -45,7 +62,9 @@ class ToolRegistry(specs: List<ToolSpec>) : ToolPort {
     }
 
     override suspend fun call(name: String, argsJson: String): String {
-        val spec = byName[name] ?: return "没有名为「$name」的工具。可用工具：" + names().joinToString("、")
+        val spec = byName[name]
+            ?: return "没有名为「$name」的工具。可用工具：" + specs.filter { it.name !in disabled }.joinToString("、") { it.name }
+        if (name in disabled) return "没有名为「$name」的工具。可用工具：" + specs.filter { it.name !in disabled }.joinToString("、") { it.name }
         val args: JObj = try {
             val v = parseJson(if (argsJson.isBlank()) "{}" else argsJson)
             v as? JObj ?: JObj()

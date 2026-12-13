@@ -52,6 +52,11 @@ data class Settings(
      * 默认 8192：本地 4B 常见窗口，保守值；远端大窗口可自行调大（上限 131072）。
      */
     val contextWindow: Int = 8192,
+    /**
+     * 联网搜索（模块 E）：默认开。关闭后 web_search 不注册给模型，技能层自动剥步骤。
+     * 注意：开启时查询词会发给 bing.com/维基（Play 数据安全需申报）。
+     */
+    val webSearch: Boolean = true,
 ) {
     /** 与 web 端 canSend 同口径：有模型名，或开了 mock。 */
     val canSend: Boolean get() = model.isNotBlank() || useMock

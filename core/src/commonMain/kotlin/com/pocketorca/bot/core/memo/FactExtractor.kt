@@ -19,6 +19,8 @@ class FactExtractor(
     private val client: HttpClient,
     private val baseUrl: () -> String?,
     private val bearer: () -> String? = { null },
+    /** vc246：抽取请求用的模型名，须与主对话一致（在线 Provider 不认 "local"）。 */
+    private val model: () -> String? = { null },
     private val now: () -> Long = { nowMs() },
 ) {
 
@@ -61,7 +63,7 @@ class FactExtractor(
     private suspend fun doRun(userText: String, replyText: String): Stats {
         return try {
         val today = store.today()
-        val res = ExtractClient.run(client, baseUrl(), bearer(), userText, replyText, today)
+        val res = ExtractClient.run(client, baseUrl(), bearer(), userText, replyText, today, model())
         if (!res.ok) {
             store.setLastError("抽取失败：" + res.error)
             return Stats(error = "抽取失败：" + res.error, ms = res.ms)

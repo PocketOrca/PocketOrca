@@ -72,6 +72,13 @@ class AgentChatService(
             files = files,
             facts = memoStore.facts(),
             chat = chatStore,
+        ) + com.pocketorca.bot.core.web.WebSearchTool.spec(
+            search = com.pocketorca.bot.core.web.engines.FallbackSearch(
+                com.pocketorca.bot.core.web.engines.BingEngine(client),
+                com.pocketorca.bot.core.web.engines.WikiEngine(client),
+            ),
+            fetch = com.pocketorca.bot.core.web.KtorPageFetcher(client),
+            diag = { d("web: $it") },
         ),
     )
 
@@ -98,7 +105,8 @@ class AgentChatService(
                 d("tool $name THROW ${t.message}")
                 throw t
             }
-            d("tool $name args=${argsJson.take(200)} -> ${out.take(240)}")
+            val shownArgs = if (name == com.pocketorca.bot.core.web.WebSearchTool.NAME) argsJson.take(60) else argsJson.take(200)
+            d("tool $name args=$shownArgs -> ${out.take(240)}")
             return out
         }
     }
@@ -117,11 +125,16 @@ class AgentChatService(
     @Volatile
     private var lastBearer: String? = null
 
+    /** 最近一次请求的模型名：抽取必须与主对话同模型，否则在线端 400（vc246）。 */
+    @Volatile
+    private var lastModel: String? = null
+
     /** 对话结束后的事实抽取（异步、非阻断；memoExtract 开关控制）。 */
     private val extractor = FactExtractor(
         memoStore, client,
         baseUrl = { lastBase },
         bearer = { lastBearer },
+        model = { lastModel },
     )
 
     init {
@@ -200,6 +213,9 @@ class AgentChatService(
         val lastUser = history.lastOrNull { it.role == Role.USER }?.text ?: ""
         lastBase = settings.baseUrl
         lastBearer = settings.apiKey
+        lastModel = settings.model
+        // E-5：设置页「联网搜索」关闭时，web_search 从 tools 列表隐藏且拒绝调用（即时生效）。
+        registry.setDisabled(com.pocketorca.bot.core.web.WebSearchTool.NAME, !settings.webSearch)
 
         // ⓪a P0-1 时间问题：「今天几号/现在几点」这类纯确定性事实直接由 now 工具答，不进模型。
         //     实测事故（vc24 首测）：模型没调 now、把星期日答成星期一。
@@ -273,7 +289,7 @@ class AgentChatService(
         // ④ 模块 D 技能层：命中内置 SKILL.md 则以独立 role=user 块注入（前缀【系统注入·技能】，
         //    Qwen 禁第二条 system；前缀同时让 MemoLogic.lastUserText 跳过它，不拿技能正文当查询）。
         //    P1-6：可同时注入 2 个技能；注册表没有 web_search 时剥掉联网步骤。
-        val hasWeb = registry.has("web_search")
+        val hasWeb = registry.isEnabled("web_search")
         val skills = com.pocketorca.bot.core.skills.Skills.matchAll(lastUser)
         for (s in skills) {
             msgs.put(JObj().put("role", "user").put("content", com.pocketorca.bot.core.skills.Skills.block(s, hasWeb)))

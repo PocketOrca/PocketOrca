@@ -108,4 +108,16 @@ class SkillsMatchAllTest {
         assertTrue(without.contains("如实告诉用户你查不到"), "无工具时给如实兜底话术")
         assertTrue(without.startsWith(Skills.INJECT_PREFIX))
     }
+
+    /** vc246：联网技能不许只给一句——要点列表要留得住，尾部叮嘱不能压回「一句话」。 */
+    @Test
+    fun webLookupAsksForBulletsNotOneSentence() {
+        val web = Skills.all.first { it.id == "web_lookup" }
+        val b = Skills.block(web, hasWebSearch = true)
+        assertTrue(b.contains("3-5 条"), "新闻/对比类必须要求多条要点: $b")
+        assertTrue(!b.contains("完成后用一句话告诉用户结果"), "联网技能不能再被一句话叮嘱压扁")
+        // 其它技能保持原口径
+        val note = Skills.all.first { it.id == "note_organize" }
+        assertTrue(Skills.block(note).contains("完成后用一句话告诉用户结果"))
+    }
 }

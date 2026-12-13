@@ -310,12 +310,21 @@ private fun MessageRow(
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     if (msg.text.isNotEmpty()) {
-                        Text(
-                            msg.text,
-                            fontSize = fontSp.sp,
-                            lineHeight = (fontSp * 1.5f).sp,
-                            color = textColor,
-                        )
+                        if (msg.streaming) {
+                            Text(
+                                msg.text,
+                                fontSize = fontSp.sp,
+                                lineHeight = (fontSp * 1.5f).sp,
+                                color = textColor,
+                            )
+                        } else {
+                            LinkifiedText(
+                                msg.text,
+                                fontSize = fontSp.sp,
+                                lineHeight = (fontSp * 1.5f).sp,
+                                color = textColor,
+                            )
+                        }
                     } else if (msg.streaming) {
                         ThinkingDots(fontSp)
                     }

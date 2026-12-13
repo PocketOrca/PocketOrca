@@ -311,6 +311,11 @@ fun SettingsPanel(
 
             Spacer(Modifier.height(6.dp))
             SwitchRow(
+                title = "联网搜索（查询词会发给 Bing）",
+                checked = settings.webSearch,
+                onCheckedChange = { onUpdate(settings.copy(webSearch = it)) },
+            )
+            SwitchRow(
                 title = "Mock 模式（断网演示）",
                 checked = settings.useMock,
                 onCheckedChange = { onUpdate(settings.copy(useMock = it)) },
