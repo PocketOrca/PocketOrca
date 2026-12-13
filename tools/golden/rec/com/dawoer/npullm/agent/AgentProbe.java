@@ -215,6 +215,19 @@ public final class AgentProbe {
                 in3("transcript", "x", "maxTokens", 600, "note", ""));
         add("summaryBody", CompactLogic.summaryBody(CompactLogic.summaryMessages("x"), 300).toString(),
                 in3("transcript", "x", "maxTokens", 300, "note", ""));
+
+        // ---------------- BC-4c：ExtractClient 纯函数 ----------------
+        add("extractEndpoint", com.dawoer.npullm.memo.ExtractClient.endpoint(""), in("base", ""));
+        add("extractEndpoint", com.dawoer.npullm.memo.ExtractClient.endpoint(null), in("base", "null"));
+        add("extractEndpoint", com.dawoer.npullm.memo.ExtractClient.endpoint("  http://127.0.0.1:8080/v1  "), in("base", "  http://127.0.0.1:8080/v1  "));
+        add("extractEndpoint", com.dawoer.npullm.memo.ExtractClient.endpoint("http://127.0.0.1:8080/v1/"), in("base", "http://127.0.0.1:8080/v1/"));
+        add("extractEndpoint", com.dawoer.npullm.memo.ExtractClient.endpoint("http://x/v1/chat/completions"), in("base", "http://x/v1/chat/completions"));
+        add("extractBody", com.dawoer.npullm.memo.ExtractClient.body("我住杭州", "好的", "2026-12-13"),
+                in3("userText", "我住杭州", "replyText", "好的", "today", "2026-12-13"));
+        add("extractBody", com.dawoer.npullm.memo.ExtractClient.body("", "", ""),
+                in3("userText", "", "replyText", "", "today", ""));
+        add("extractBody", com.dawoer.npullm.memo.ExtractClient.body("只有用户这句", null, null),
+                in3("userText", "只有用户这句", "replyText", null, "today", null));
     }
 
     private static JSONArray longChat() {

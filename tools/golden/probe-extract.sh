@@ -18,6 +18,8 @@ mkdir -p "$CLS" "$OUT"
 $JDK/javac --release 11 -encoding UTF-8 -nowarn -cp "$JSON" -d "$CLS" \
   "$MEMO/Norm.java" "$MEMO/FactLogic.java" "$MEMO/MemoLogic.java" "$MEMO/InjectLogic.java" \
   "$MEMO/Recall.java" "$MEMO/ExtractLogic.java" \
+  "$MEMO/ExtractClient.java" "$ROOT/app/src/main/java/com/dawoer/npullm/agent/CompactClient.java" \
+  "$ROOT/app/src/main/java/com/dawoer/npullm/agent/CompactLogic.java" "$ROOT/app/src/main/java/com/dawoer/npullm/agent/ApiBase.java" \
   "$HERE/rec/com/dawoer/npullm/memo/ExtractProbe.java"
 
 $JDK/java -Duser.timezone=Asia/Shanghai -Dfile.encoding=UTF-8 -cp "$CLS:$JSON" \

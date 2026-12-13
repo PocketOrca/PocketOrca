@@ -44,6 +44,19 @@ public final class ExtractProbe {
         a.put(c("clipInput").put("user", u2000 + "a").put("reply", "短").put("out", ExtractLogic.clipInput(u2000 + "a", "短")));
         a.put(c("clipInput").put("user", rep('中', 1500)).put("reply", rep('回', 900)).put("out", ExtractLogic.clipInput(rep('中', 1500), rep('回', 900))));
 
+        /* ---------- BC-4c：ExtractClient 纯函数（endpoint/body） ---------- */
+        a.put(c("extractEndpoint").put("base", "").put("out", ExtractClient.endpoint("")));
+        a.put(c("extractEndpoint").put("base", JSONObject.NULL).put("out", ExtractClient.endpoint(null)));
+        a.put(c("extractEndpoint").put("base", "  http://127.0.0.1:8080/v1  ").put("out", ExtractClient.endpoint("  http://127.0.0.1:8080/v1  ")));
+        a.put(c("extractEndpoint").put("base", "http://127.0.0.1:8080/v1/").put("out", ExtractClient.endpoint("http://127.0.0.1:8080/v1/")));
+        a.put(c("extractEndpoint").put("base", "http://x/v1/chat/completions").put("out", ExtractClient.endpoint("http://x/v1/chat/completions")));
+        a.put(c("extractBody").put("user", "我住杭州").put("reply", "好的").put("today", "2026-12-13")
+                .put("out", ExtractClient.body("我住杭州", "好的", "2026-12-13")));
+        a.put(c("extractBody").put("user", "").put("reply", "").put("today", "")
+                .put("out", ExtractClient.body("", "", "")));
+        a.put(c("extractBody").put("user", "只有用户这句").put("reply", JSONObject.NULL).put("today", JSONObject.NULL)
+                .put("out", ExtractClient.body("只有用户这句", null, null)));
+
         /* ---------- buildPrompt ---------- */
         a.put(c("buildPrompt").put("user", "我养了一只叫豆豆的猫").put("reply", "真好，猫多大了").put("today", "12-08")
                 .put("out", ExtractLogic.buildPrompt("我养了一只叫豆豆的猫", "真好，猫多大了", "12-08")));

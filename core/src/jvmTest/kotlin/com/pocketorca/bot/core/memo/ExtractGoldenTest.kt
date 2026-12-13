@@ -83,6 +83,8 @@ class ExtractGoldenTest {
                     )
                     actual = ExtractLogic.toLine(r, str(o, "mmdd"))
                 }
+                "extractEndpoint" -> actual = ExtractClient.endpoint(str(o, "base"))
+                "extractBody" -> actual = ExtractClient.body(str(o, "user"), str(o, "reply"), str(o, "today"))
                 else -> throw AssertionError("未知 call: $call")
             }
             val exp = expected ?: (o.strOrNull("out") ?: "null")
