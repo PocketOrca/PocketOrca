@@ -38,7 +38,7 @@ internal expect fun nowMs(): Long
  */
 class KtorLlmPort(
     private val client: HttpClient,
-    /** 错误体取证日志（旧 android.util.Log）；默认静默，由 app 注入 AppLog。 */
+    /** 错误体取证日志（旧 Android 的 Log）；默认静默，由 app 注入 AppLog。 */
     private val log: (tag: String, msg: String) -> Unit = { _, _ -> },
 ) : LlmPort {
 

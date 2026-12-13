@@ -6,7 +6,7 @@ package com.pocketorca.bot.core.db
  *
  * 参数位从 1 开始（与 JDBC / Android 原生一致），按 args 顺序绑定。
  *
- * BC-3 补齐（对齐 android.database.sqlite.SQLiteDatabase 的三处语义，B 组前置）：
+ * BC-3 补齐（对齐 Android SQLiteDatabase 的三处语义，B 组前置）：
  *  - [exec] 返回受影响行数（旧码 6 处 `update(...)>0` 判成功）；
  *  - [insert] 返回 rowid / -1（旧码 `long id=db.insert(...)` 后 `id>0` 校验；
  *    冲突被 IGNORE 掉时 Android 返回 -1，这里同样返回 -1）；
