@@ -115,6 +115,28 @@ class AgentChatService(
 
     fun memo(): MemoPort = memoPort
 
+    /**
+     * BC-6 旧会话回填：把 prefs 历史一次性导入 chat.db 原文层（recall_chat 才能搜到升级前的对话）。
+     * 幂等双保险：prefs 标记防重入 + ChatStore.append 按 (cid,role,content,ts) 去重。
+     */
+    fun backfillConversations(convs: List<com.pocketorca.bot.core.Conversation>) {
+        try {
+            val prefs = appContext.getSharedPreferences("pocketorca.chatdb", Context.MODE_PRIVATE)
+            if (prefs.getBoolean("backfilled.v1", false)) return
+            val turns = com.pocketorca.bot.core.Backfill.turns(convs)
+            var added = 0
+            for (t in turns) {
+                val id = chatStore.append(t.cid, t.role, t.text, t.ts)
+                if (id > 0) added++
+            }
+            prefs.edit().putBoolean("backfilled.v1", true).apply()
+            d("backfill convs=${convs.size} rows=${turns.size} added=$added")
+        } catch (t: Throwable) {
+            // 回填失败不阻断启动；下次启动重试（append 幂等，不会重复）
+            d("backfill FAILED ${t.message}")
+        }
+    }
+
     /** 新会话时提升记忆段（原文层分段边界）。 */
     fun newSession() {
         try {

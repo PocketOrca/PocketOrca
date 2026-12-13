@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketorca.bot.core.ChatService
 import com.pocketorca.bot.core.ChatStore
+import com.pocketorca.bot.core.Conversation
 import com.pocketorca.bot.core.Persistence
 import com.pocketorca.bot.core.Settings
 import kotlinx.coroutines.launch
@@ -59,6 +60,8 @@ fun AppRoot(
     serviceFor: (Settings) -> ChatService,
     /** 原文层落库回调（cid, role, text）：把会话消息同步进 bot 自有 chat.db，供 recall_chat 检索。 */
     onMessage: (String, String, String) -> Unit = { _, _, _ -> },
+    /** BC-6：启动时把 prefs 里的旧会话一次性回填 chat.db（实现方负责幂等）。 */
+    onBackfill: (List<Conversation>) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var settings by remember { mutableStateOf(persistence.loadSettings() ?: Settings()) }
@@ -74,7 +77,12 @@ fun AppRoot(
     val store = remember {
         ChatStore(scope, serviceFor, { list -> persistence.saveConversations(list) }, onMessage)
     }
-    LaunchedEffect(Unit) { store.load(persistence.loadConversations()) }
+    LaunchedEffect(Unit) {
+        val saved = persistence.loadConversations()
+        store.load(saved)
+        // BC-6：一次性把 prefs 旧会话回填 chat.db（幂等；失败不阻断启动）
+        runCatching { onBackfill(saved) }
+    }
     val state by store.state.collectAsState()
 
     fun updateSettings(next: Settings) {

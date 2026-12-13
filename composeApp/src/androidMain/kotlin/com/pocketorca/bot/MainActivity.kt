@@ -21,6 +21,7 @@ class MainActivity : ComponentActivity() {
                     if (settings.useMock) MockChatService() else agent
                 },
                 onMessage = { cid, role, text -> agent.record(cid, role, text) },
+                onBackfill = { convs -> agent.backfillConversations(convs) },
             )
         }
     }
