@@ -25,6 +25,9 @@ object BuiltinTools {
     /** 一次最多返回的便签/历史条数（防小模型上下文被灌爆）。 */
     const val LIST_LIMIT = 30
 
+    /** 算式里出现日期（2026-12-13 / 2026/12/13 / 2026年12月13日）就拒：日期算术不在 calc 能力内。 */
+    private val DATE_IN_EXPR = Regex("""\d{4}\s*[-/.年]\s*\d{1,2}\s*[-/.月]\s*\d{1,2}\s*日?""")
+
     fun all(
         files: MemoFiles?,
         facts: FactStore?,
@@ -64,6 +67,10 @@ object BuiltinTools {
             val expr = args.optString("expr", "").trim()
             if (expr.isEmpty()) {
                 "需要提供 expr 参数（要计算的算式）。"
+            } else if (DATE_IN_EXPR.containsMatchIn(expr)) {
+                // 实测事故（1213 真机）：模型拿「2026-12-13 + 2」调 calc，被当成 2026-12-13 减 2 → 2003，
+                // 差点把垃圾数字写进回答。日期一律拒，引导用 now。
+                "这是日期，不是算式；calc 只做加减乘除。要看今天是几号/星期几请用 now 工具。"
             } else {
                 try {
                     "= " + Calc.evalText(expr)

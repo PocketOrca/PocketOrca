@@ -73,6 +73,16 @@ class ToolsTest {
     }
 
     @Test
+    fun calcRejectsDates() = runBlocking {
+        // 真机事故：模型拿日期调 calc → 2026-12-13+2 被算成 2003
+        assertTrue(registry.call("calc", "{\"expr\":\"2026-12-13 + 2\"}").contains("这是日期"))
+        assertTrue(registry.call("calc", "{\"expr\":\"2026/12/13+2\"}").contains("这是日期"))
+        assertTrue(registry.call("calc", "{\"expr\":\"2026年12月13日+2\"}").contains("这是日期"))
+        // 普通算式不受影响
+        assertEquals("= 6776", registry.call("calc", "{\"expr\":\"88*77\"}"))
+    }
+
+    @Test
     fun calcErrorsAreHuman() = runBlocking {
         assertEquals("算式有误：结果无效（除零或溢出）", registry.call("calc", "{\"expr\":\"1/0\"}"))
         assertTrue(registry.call("calc", "{\"expr\":\"1+\"}").startsWith("算式有误"))
