@@ -18,6 +18,7 @@ import com.pocketorca.bot.core.memo.ChatStore
 import com.pocketorca.bot.core.memo.MemoPort
 import com.pocketorca.bot.core.memo.MemoStore
 import com.pocketorca.bot.core.memo.RecentChat
+import com.pocketorca.bot.core.memo.WriteIntent
 import com.pocketorca.bot.core.port.AndroidMemoFiles
 import com.pocketorca.bot.core.port.PrefsFlagStore
 import com.pocketorca.bot.core.tools.BuiltinTools
@@ -125,12 +126,18 @@ class AgentChatService(
             if (prefs.getBoolean("backfilled.v1", false)) return
             val turns = com.pocketorca.bot.core.Backfill.turns(convs)
             var added = 0
+            var skipped = 0
             for (t in turns) {
+                // vc21：按 (cid,role,content) 去重（不看 ts）——已在运行时 record 落过的不要再导一遍
+                if (chatStore.existsMsg(t.cid, t.role, t.text)) {
+                    skipped++
+                    continue
+                }
                 val id = chatStore.append(t.cid, t.role, t.text, t.ts)
                 if (id > 0) added++
             }
             prefs.edit().putBoolean("backfilled.v1", true).apply()
-            d("backfill convs=${convs.size} rows=${turns.size} added=$added")
+            d("backfill convs=${convs.size} rows=${turns.size} added=$added skipped=$skipped")
         } catch (t: Throwable) {
             // 回填失败不阻断启动；下次启动重试（append 幂等，不会重复）
             d("backfill FAILED ${t.message}")
@@ -161,9 +168,27 @@ class AgentChatService(
                     .put("content", m.text),
             )
         }
-        // 确定性检索前移：把其他会话最近若干条原文塞进上下文，让「之前说过什么」不依赖模型自觉调工具。
+        val lastUser = history.lastOrNull { it.role == Role.USER }?.text ?: ""
+
+        // ① vc21 写入前移：用户明确说「记住…」时由系统确定性写事实层，不赌模型调不调 remember。
+        //    真机实据：vc20 下模型直接回「已记」而 facts 表零写入。
+        val write = WriteIntent.content(lastUser)
+        if (write != null) {
+            val out = try {
+                registry.call("remember", JObj().put("content", write).toString())
+            } catch (t: Throwable) {
+                "写入失败：" + (t.message ?: t::class.simpleName)
+            }
+            d("write-intent content=$write -> ${out.take(160)}")
+            msgs.put(
+                JObj().put("role", "user")
+                    .put("content", "【系统注入·记忆写入】$out（本条已由系统写入长期记忆，直接告诉用户记住了即可，不要再说「已记」当作自己做过的动作，也不要重复调用 remember。）"),
+            )
+        }
+
+        // ③ vc21 确定性检索前移：把与当前问题相关的其他会话原文塞进上下文（短省略问句不做全量注入）
         val block = try {
-            RecentChat.build(chatStore.all(), sessionId)
+            RecentChat.build(chatStore.all(), sessionId, query = lastUser, nowMs = System.currentTimeMillis())
         } catch (t: Throwable) {
             d("recent THROW ${t.message}")
             null

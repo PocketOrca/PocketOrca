@@ -34,6 +34,9 @@ object MemoLogic {
     const val MARK_OPEN = "<memo v="
     const val MARK_CLOSE = "</memo>"
 
+    /** vc21：App 层注入块的正文前缀（原文块/写入回执），检索时不算「用户的问题」。 */
+    const val INJECT_HEAD = "【系统注入·"
+
     /* ---------------- token 估算 ---------------- */
 
     fun isCjk(c: Char): Boolean =
@@ -306,12 +309,22 @@ object MemoLogic {
 
     /* ---------------- 注入到 messages（旧 system 拼接路径） ---------------- */
 
-    /** 最后一条 user 消息的正文（作为命中查询）。 */
+    /**
+     * 最后一条 user 消息的正文（作为命中查询）。
+     *
+     * vc21：跳过**注入块**再取。BC-5b 起 body 尾部会追加「【系统注入·历史对话】」原文块与
+     * 「【系统注入·记忆写入】」写入回执，二者都是 role=user；不跳过就会把注入块当问题，
+     * 事实层便按错的查询去检索（真机 vc20 实测）。
+     */
     fun lastUserText(messages: JArr?): String {
         if (messages == null) return ""
         for (i in messages.length() - 1 downTo 0) {
             val m = messages.optJSONObject(i) ?: continue
-            if ("user" == m.optString("role")) return m.optString("content")
+            if ("user" != m.optString("role")) continue
+            val c = m.optString("content")
+            val t = c.jtrim()
+            if (t.startsWith(MARK_OPEN) || t.startsWith(INJECT_HEAD)) continue
+            return c
         }
         return ""
     }

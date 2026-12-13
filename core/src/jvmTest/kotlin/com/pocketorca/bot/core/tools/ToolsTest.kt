@@ -45,6 +45,15 @@ class ToolsTest {
     }
 
     @Test
+    fun existsMsgIgnoresTimestamp() {
+        // vc21 回填去重：同 cid/role/content、ts 不同也必须判为已存在（真机曾出现两条 ts 差 67s 的重复行）
+        assertTrue(chat.append("c1", "user", "帮我记住：我的车是黑色途观", 1797132769145L) > 0)
+        assertTrue(chat.existsMsg("c1", "user", "帮我记住：我的车是黑色途观"))
+        assertTrue(!chat.existsMsg("c1", "user", "别的内容"))
+        assertTrue(!chat.existsMsg("c1", "assistant", "帮我记住：我的车是黑色途观"))
+    }
+
+    @Test
     fun unknownToolReturnsHumanText() = runBlocking {
         val out = registry.call("mcp_whatever", "{}")
         assertTrue(out.contains("没有名为"), out)

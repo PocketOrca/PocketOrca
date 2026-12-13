@@ -17,6 +17,50 @@ class RecentChatTest {
     private fun turn(id: Long, cid: String, role: String, content: String, ts: Long) =
         MemoryWindows.Turn(id, cid, role, content, ts)
 
+    /* ---------------- vc21 相关性门控 ---------------- */
+
+    private fun sampleTurns(): List<MemoryWindows.Turn> {
+        val ts = 1797130861000L
+        return listOf(
+            turn(1, "conv_a", "user", "我下周三去杭州出差", ts),
+            turn(2, "conv_a", "assistant", "已记：下周三去杭州出差。", ts + 1000),
+            turn(3, "conv_a", "user", "我的车是黑色途观", ts + 2000),
+        )
+    }
+
+    @Test
+    fun unrelatedShortQuestionDropsBlock() {
+        // 真机 vc20 事故：问「我的车？」却答成杭州出差 —— 无实词的短问句不该注入全量原文
+        assertNull(RecentChat.build(sampleTurns(), "conv_self", tz, query = "我的车？"))
+    }
+
+    @Test
+    fun recallQuestionKeepsAllLines() {
+        val block = assertNotNull(RecentChat.build(sampleTurns(), "conv_self", tz, query = "我之前说过什么"))
+        assertTrue(block.contains("杭州"), block)
+        assertTrue(block.contains("黑色途观"), block)
+    }
+
+    @Test
+    fun contentTermsFilterToRelevantLines() {
+        val block = assertNotNull(RecentChat.build(sampleTurns(), "conv_self", tz, query = "途观那件事"))
+        assertTrue(block.contains("黑色途观"), block)
+        assertTrue(!block.contains("杭州"), block)
+    }
+
+    @Test
+    fun noTermHitDropsBlock() {
+        assertNull(RecentChat.build(sampleTurns(), "conv_self", tz, query = "股票情况"))
+    }
+
+    @Test
+    fun recallQuestionDetector() {
+        assertTrue(RecentChat.isRecallQuestion("我上次说去哪了"))
+        assertTrue(RecentChat.isRecallQuestion("还记得我说过的吗"))
+        assertTrue(!RecentChat.isRecallQuestion("现在几点"))
+        assertTrue(!RecentChat.isRecallQuestion("我的车是什么"))
+    }
+
     @Test
     fun buildsBlockFromOtherSessionsOnly() {
         val ts = 1797130861000L // 2026-12-13 11:01 CST

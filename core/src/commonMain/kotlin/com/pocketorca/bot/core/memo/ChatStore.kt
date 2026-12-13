@@ -49,6 +49,24 @@ class ChatStore(
         }
     }
 
+    /**
+     * vc21：同 (cid,role,content) 是否已存在（**不看 ts**）——回填去重用。
+     *
+     * 由来：旧会话回填用会话里的原始 ts，运行时 [append] 用写入时刻，去重键含 ts 时同一条消息
+     * 会落两行（真机 vc20 实测「帮我记住：我的车是黑色途观」两条 ts 差 67s）。
+     */
+    fun existsMsg(cid: String?, role: String?, content: String?): Boolean {
+        if (content == null || content.jtrim().isEmpty()) return false
+        return try {
+            db.query(
+                "SELECT id FROM msg WHERE cid=? AND role=? AND content=? LIMIT 1",
+                listOf(cid(cid), role ?: "user", content),
+            ) { 1 }.isNotEmpty()
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
     /** 追加一条消息（旧接口，seg 归到最近一段）。 */
     fun append(cid: String?, role: String?, content: String?, ts: Long): Long =
         append(cid, role, content, ts, latestSeg(cid(cid)))
