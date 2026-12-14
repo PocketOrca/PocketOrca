@@ -38,8 +38,8 @@ object WebLimit {
     const val EXCERPT_CHARS = 1_800
     /** vc36：摘要兜底条目仍只截 450 字（摘要本来就没正文）。 */
     const val SNIPPET_CHARS = 450
-    /** vc36：素材块总预算，3×1800 + 标题头 ≈ 5.7K 字，留 300 字余量。 */
-    const val BLOCK_BUDGET = 6_000
+    /** vc36：素材块总预算；W4 扩到 10000（5×1800 + 标题头 ≈ 9.3K，留余量；上下文窗口跟随模型）。 */
+    const val BLOCK_BUDGET = 10_000
     const val MIN_SCORE = 0.25
     const val FETCH_CONCURRENCY = 4
     const val FETCH_TIMEOUT_MS = 8_000
@@ -49,10 +49,10 @@ object WebLimit {
     const val EXPAND_TIMEOUT_MS = 9_000
     const val SEARCH_TIMEOUT_MS = 8_000
     const val MAX_REDIRECTS = 3
-    /** W2 web_research：扇出上限 / 总超时 / 合并保留条数（KEEP 扩容到 5 属 W4，W2 用 4）。 */
+    /** W2 web_research：扇出上限 / 总超时 / 合并保留条数（KEEP 3→5、预算 6000→10000 属 W4，任务书 v3 §4）。 */
     const val RESEARCH_MAX_QUERIES = 3
     const val RESEARCH_TOTAL_MS = 15_000
-    const val RESEARCH_KEEP = 4
+    const val RESEARCH_KEEP = 5
     /** W2 open_url：单页正文上限（与 BLOCK_BUDGET 同量级，超出截断并标注）。 */
     const val OPEN_URL_CHARS = 6_000
 }

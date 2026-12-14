@@ -49,6 +49,14 @@ class SkillsTest {
         assertEquals("web_lookup", Skills.match("搜一下最新的新闻")?.id)
     }
 
+    /** W4：时效词（利率/汇率/财报/股价/比分/发布）进 web_lookup triggers。 */
+    @Test
+    fun webLookupMatchesTimelyWords() {
+        for (q in listOf("美联储最新利率是多少", "美元汇率现在多少", "茅台最新财报", "宁德时代股价", "昨晚的比分", "iPhone 新品发布会")) {
+            assertEquals("web_lookup", Skills.match(q)?.id, "应命中 web_lookup: $q")
+        }
+    }
+
     @Test
     fun noMatchReturnsNull() {
         assertNull(Skills.match("你好"))
@@ -103,10 +111,32 @@ class SkillsMatchAllTest {
         val web = Skills.all.first { it.id == "web_lookup" }
         val withWeb = Skills.block(web, hasWebSearch = true)
         val without = Skills.block(web, hasWebSearch = false)
-        assertTrue(withWeb.contains("web_search"), "有工具时保留联网步骤")
+        assertTrue(withWeb.contains("web_search") && withWeb.contains("web_research") && withWeb.contains("open_url"),
+            "有工具时保留完整研究流程步骤")
+        // W4：联网步骤含 web_research/open_url，无工具时必须一并剥掉
         assertTrue(!without.contains("web_search"), "无工具时必须剥掉 web_search 步骤")
+        assertTrue(!without.contains("web_research"), "无工具时必须剥掉 web_research 步骤")
+        assertTrue(!without.contains("open_url"), "无工具时必须剥掉 open_url 步骤")
         assertTrue(without.contains("如实告诉用户你查不到"), "无工具时给如实兜底话术")
         assertTrue(without.startsWith(Skills.INJECT_PREFIX))
+    }
+
+    /** W4：研究流程合同——步骤、允许工具、输出格式、轮数预算（≤5 轮）逐条钉住。 */
+    @Test
+    fun webLookupResearchFlowContract() {
+        val web = Skills.all.first { it.id == "web_lookup" }
+        assertTrue(web.body.contains("## 允许工具") && web.body.contains("now、web_research、open_url、web_search"),
+            "允许工具四件套")
+        // 轮数预算：web_research 1 次 + open_url ≤2 + web_search ≤2 = ≤5，不与 16 轮熔断冲突
+        assertTrue(web.body.contains("web_research（一次）"), "web_research 限 1 次")
+        assertEquals(1, Regex("open_url 深挖（最多 2 次）").findAll(web.body).count(), "open_url ≤2")
+        assertEquals(1, Regex("web_search（最多 2 次").findAll(web.body).count(), "web_search ≤2")
+        assertTrue(web.body.contains("不超过 5 轮"), "总预算 ≤5 轮写进技能正文")
+        // 输出格式：结论 + 3-5 要点 + 多链接来源 + 时效带日期
+        assertTrue(web.body.contains("要点 3-5 条"))
+        assertTrue(web.body.contains("逐条附上") && web.body.contains("标注页内日期"))
+        // 数字类以交叉验证结论为准，分歧必须明示
+        assertTrue(web.body.contains("交叉验证") && web.body.contains("来源不一致"))
     }
 
     /** vc246：联网技能不许只给一句——要点列表要留得住，尾部叮嘱不能压回「一句话」。 */
