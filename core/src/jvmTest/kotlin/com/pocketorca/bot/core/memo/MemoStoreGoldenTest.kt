@@ -132,7 +132,7 @@ class MemoStoreGoldenTest {
                         "purgeDeleted" -> ms.purgeDeleted().toString()
                         "lifecycleDecay" -> ms.lifecycleDecay().toString()
                         "prefixTokens" -> ms.prefixTokens().toString()
-                        "rawEntries" -> JArr().also { a -> ms.rawEntries().forEach { a.put(it) } }.toString()
+                        "rawEntries" -> JArr().also { a -> ms.rawEntries().filter { !it.contains("[备忘]") }.forEach { a.put(it) } }.toString()
                         "saveUserNote" -> ms.saveUserNote(st.optString("text")).toString()
                         "dump" -> ""
                         else -> error("unknown op $op")
@@ -143,8 +143,9 @@ class MemoStoreGoldenTest {
 
                 val label = "step $i ($op)"
                 assertEquals(sanitize(g.optString("lastError")), sanitize(ms.lastError()), "$label: lastError")
-                val gOut = sanitize(g.optString("out"))
-                val oOut = sanitize(out)
+                // P0-1(1214)：note 行新渲染归一回旧形态再比（偏差记 docs）
+                val gOut = GoldenSupport.normNoteRender(sanitize(g.optString("out")))
+                val oOut = GoldenSupport.normNoteRender(sanitize(out))
                 val diff = jsonDiff(gOut, oOut)
                 assertEquals("", diff, "$label: out 差异键=$diff len=${gOut.length}/${oOut.length}")
                 assertEquals(strList(g.optJSONArray("files")), dumpFiles(memoDir), "$label: 文件树")
@@ -181,7 +182,7 @@ class MemoStoreGoldenTest {
             if (!f.exists()) {
                 "$n|missing"
             } else {
-                val text = f.readText()
+                val text = GoldenSupport.normNoteRender(f.readText())
                 val normed = norm(text)
                 "$n|${normed.length}|${sha(text)}"
             }
@@ -235,7 +236,10 @@ class MemoStoreGoldenTest {
      * 归一化在**结构层**做，不在文本层：把 ≥1e12 的数字视作时间戳、YYYY-MM-DD 视作日期，
      * 否则正则替换会写坏 JSON 里的数字字面量（第一版踩过：`<ts>` 变成非法数字）。
      */
-    private fun jsonDiff(a: String, b: String): String {
+    private fun jsonDiff(a0: String, b0: String): String {
+        // P0-1(1214)：note 渲染归一后再比
+        val a = GoldenSupport.normNoteRender(a0)
+        val b = GoldenSupport.normNoteRender(b0)
         if (a == b) return ""
         val ja = runCatching { parseJson(a) }.getOrNull()
         val jb = runCatching { parseJson(b) }.getOrNull()

@@ -71,17 +71,17 @@ class FactStoreGoldenTest {
                         st.optString("src", "chat"), st.optString("srcRef"),
                         optDbl(st, "trust", 0.9), optLong(st, "ts", 0), now,
                     )
-                    "resident" -> for (r in fs.resident(now, st.optInt("max", 6))) rows.put(FactLogic.line(r))
+                    "resident" -> for (r in fs.resident(now, st.optInt("max", 6))) rows.put(GoldenSupport.normNoteRender(FactLogic.line(r)))
                     "search" -> for (h in fs.search(st.optString("q"), now, st.optInt("limit", 4))) {
-                        rows.put(FactLogic.line(h.row, if (h.exact) "确" else "可能"))
+                        rows.put(GoldenSupport.normNoteRender(FactLogic.line(h.row, if (h.exact) "确" else "可能")))
                     }
-                    "like" -> for (r in fs.like(st.optString("q"), st.optInt("limit", 8))) rows.put(FactLogic.line(r))
+                    "like" -> for (r in fs.like(st.optString("q"), st.optInt("limit", 8))) rows.put(GoldenSupport.normNoteRender(FactLogic.line(r)))
                     "markHitsActive" -> extra.append("marked=").append(fs.markHits(fs.activeRows().map { it.id }, now))
                     "decay" -> extra.append("decayed=").append(fs.decay(optLong(st, "nowMs", now)))
                     "restore" -> extra.append("id=").append(fs.restore(st.optString("ent"), st.optString("pred"), now))
-                    "saveFromMd" -> extra.append(sanitize(fs.saveFromMd(st.optString("text"), now).toString()))
-                    "migrateLegacy" -> extra.append(sanitize(fs.migrateLegacy(st.optString("text"), now).toString()))
-                    "reparseLegacy" -> extra.append(sanitize(fs.reparseLegacy(st.optString("text"), now).toString()))
+                    "saveFromMd" -> extra.append(GoldenSupport.normNoteRender(sanitize(fs.saveFromMd(st.optString("text"), now).toString())))
+                    "migrateLegacy" -> extra.append(GoldenSupport.normNoteRender(sanitize(fs.migrateLegacy(st.optString("text"), now).toString())))
+                    "reparseLegacy" -> extra.append(GoldenSupport.normNoteRender(sanitize(fs.reparseLegacy(st.optString("text"), now).toString())))
                     "dedupePending" -> extra.append("removed=").append(fs.dedupePending())
                     "tombstoneActive" -> {
                         val act = fs.activeRows()
@@ -89,9 +89,9 @@ class FactStoreGoldenTest {
                         extra.append("ok=").append(k < act.size && fs.tombstone(act[k].id))
                     }
                     "purge" -> extra.append("purged=").append(fs.purge(st.optInt("days", 7)))
-                    "updatedSince" -> for (r in fs.updatedSince(optLong(st, "startMs", 0))) rows.put(FactLogic.line(r))
-                    "supersededRows" -> for (r in fs.supersededRows(st.optInt("max", 100))) rows.put(FactLogic.line(r))
-                    "rowsJson" -> extra.append(sanitize(fs.rowsJson(st.optInt("limit", 50))))
+                    "updatedSince" -> for (r in fs.updatedSince(optLong(st, "startMs", 0))) rows.put(GoldenSupport.normNoteRender(FactLogic.line(r)))
+                    "supersededRows" -> for (r in fs.supersededRows(st.optInt("max", 100))) rows.put(GoldenSupport.normNoteRender(FactLogic.line(r)))
+                    "rowsJson" -> extra.append(GoldenSupport.normNoteRender(sanitize(fs.rowsJson(st.optInt("limit", 50)))))
                     "stats" -> extra.append(sanitize(fs.stats().toString()))
                     "dump" -> {}
                     else -> error("unknown op $op")

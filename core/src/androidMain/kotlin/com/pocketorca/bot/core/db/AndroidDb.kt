@@ -113,6 +113,18 @@ class AndroidSqliteDb private constructor(private val db: SQLiteDatabase) : Db {
             db.execSQL("PRAGMA foreign_keys=ON")
             val out = AndroidSqliteDb(db)
             BotDdl.create(out)
+            // P0-1/1b：v1→v2 迁移，迁移前备份（补 BC-3c 记的「SQLiteOpenHelper 生命周期不搬」缺口）
+            if (BotDdl.needsMigrate(out)) {
+                try {
+                    val src = context.getDatabasePath(name)
+                    val dir = java.io.File(context.filesDir, "backup")
+                    dir.mkdirs()
+                    src.copyTo(java.io.File(dir, "bot-v1-${System.currentTimeMillis()}.db"), overwrite = false)
+                } catch (_: Throwable) {
+                }
+            }
+            val n = BotDdl.migrate(out)
+            if (n < 0) android.util.Log.w("BotDdl", "v2 migrate failed; keep v1 index")
             return out
         }
     }

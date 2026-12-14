@@ -59,10 +59,11 @@ class FactLogicTest {
             row("我", "备注", "随手记", kind = "note"),
         )
         assertEquals(
-            "- [事实] 妈妈：生日 = 三月十二 (src:user)\n随手记\n",
+            "- [事实] 妈妈：生日 = 三月十二 (src:user)\n- [备忘] 随手记\n",
             FactLogic.render(rows),
         )
-        assertEquals("随手记", FactLogic.line(rows[1], "确"), "note 行原样输出")
+        // P0-1(1214)：note 行统一渲染 `- [备忘] 原句`（ts/updated=0 时无日期段）
+        assertEquals("- [备忘] 随手记", FactLogic.line(rows[1], "确"))
         assertEquals("", FactLogic.line(null))
     }
 

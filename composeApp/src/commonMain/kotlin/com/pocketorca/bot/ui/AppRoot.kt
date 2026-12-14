@@ -63,6 +63,8 @@ fun AppRoot(
     onMessage: (String, String, String) -> Unit = { _, _, _ -> },
     /** BC-6：启动时把 prefs 里的旧会话一次性回填 chat.db（实现方负责幂等）。 */
     onBackfill: (List<Conversation>) -> Unit = {},
+    /** P0-2(1214)：会话切换/新建回调（cid）—— 清注入冻结 + 提升记忆段。 */
+    onSessionChange: (String) -> Unit = {},
     /** 记忆页数据与操作（事实/原文/开关/导出清空）；null = 演示模式。 */
     memoryAdmin: MemoryAdmin? = null,
 ) {
@@ -78,7 +80,7 @@ fun AppRoot(
     var crashText by remember { mutableStateOf(persistence.lastCrash()) }
 
     val store = remember {
-        ChatStore(scope, serviceFor, { list -> persistence.saveConversations(list) }, onMessage)
+        ChatStore(scope, serviceFor, { list -> persistence.saveConversations(list) }, onMessage, onSessionChange)
     }
     LaunchedEffect(Unit) {
         val saved = persistence.loadConversations()

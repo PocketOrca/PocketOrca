@@ -143,13 +143,18 @@ object BuiltinTools {
                 "记忆功能不可用（数据库未就绪）。"
             } else {
                 val ent = args.optString("ent", "").trim().ifEmpty { "我" }
-                val pred = args.optString("pred", "").trim().ifEmpty { "备忘" }
+                // P0-1(1214)：抽得到谓词走结构化 fact；抽不到走 note 容器（v2 索引按 kind 分流，不再互相吞）
+                val predRaw = args.optString("pred", "").trim()
+                // P0-1(1214)：显式 pred 直接用；没给才探测（探测不到走 note 容器，v2 索引按 kind 分流）
+                val pred = predRaw.ifEmpty { com.pocketorca.bot.core.memo.Norm.predicateIn(content) }
+                val structured = pred.isNotEmpty() && pred != "备忘"
+                val kind = if (structured) "fact" else "note"
                 val id = facts.put(
                     entRaw = ent,
-                    predRaw = pred,
+                    predRaw = if (structured) pred else "",
                     valRaw = content,
                     alias = content,
-                    kind = "fact",
+                    kind = kind,
                     src = "tool",
                     srcRef = "",
                     trust = 0.8,
@@ -158,8 +163,10 @@ object BuiltinTools {
                 )
                 if (id.isEmpty()) {
                     "记住失败：" + facts.lastError().ifEmpty { "写入被拒绝" }
-                } else {
+                } else if (structured) {
                     "已记住：$ent · $pred = $content"
+                } else {
+                    "已记住：$content"
                 }
             }
         },

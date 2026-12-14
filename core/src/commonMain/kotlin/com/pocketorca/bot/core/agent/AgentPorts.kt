@@ -27,6 +27,10 @@ interface ToolPort {
 interface MemoryPort {
     suspend fun inject(messages: JArr?)
     suspend fun injectBody(bodyJson: String): String
+
+    /** P0-2(1214)：按作用域（会话 cid）冻结注入块；接口保旧形状，默认退回全局冻结。 */
+    suspend fun inject(messages: JArr?, scopeKey: String) = inject(messages)
+    suspend fun injectBody(bodyJson: String, scopeKey: String): String = injectBody(bodyJson)
 }
 
 /** 流式增量接收端。 */

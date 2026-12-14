@@ -86,5 +86,12 @@ object GoldenSupport {
         return sb.toString()
     }
 
+    /**
+     * P0-1(1214) 有意偏差的归一：note 行新渲染 `- [备忘] MM-dd 原句`，旧实现是裸原句。
+     * golden 不重录，两侧比前把新格式归一回旧形态（偏差记 docs/BC-3c-CHATSTORE.md）。
+     */
+    fun normNoteRender(s: String): String =
+        s.replace(Regex("- \\[备忘\\] (\\d{2}-\\d{2} )?"), "")
+
     private const val HEX = "0123456789abcdef"
 }

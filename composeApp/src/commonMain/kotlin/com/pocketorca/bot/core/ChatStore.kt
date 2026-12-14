@@ -36,6 +36,8 @@ class ChatStore(
     private val onChange: (List<Conversation>) -> Unit = {},
     /** 消息落库/落盘回调（原文层）：cid, role("user"/"assistant"), text。 */
     private val onMessage: (String, String, String) -> Unit = { _, _, _ -> },
+    /** P0-2(1214)：会话切换/新建回调（cid）—— 清该会话的注入冻结 + 提升记忆段。 */
+    private val onSessionChange: (String) -> Unit = {},
 ) {
     private val _state = MutableStateFlow(ChatState())
     val state: StateFlow<ChatState> = _state.asStateFlow()
@@ -82,12 +84,14 @@ class ChatStore(
         )
         _state.update { it.copy(conversations = listOf(conv) + it.conversations, currentId = conv.id, error = "", stats = "", input = "") }
         persist()
+        onSessionChange(conv.id)
     }
 
     fun switchTo(id: String) {
         if (_state.value.currentId == id) return
         stop()
         _state.update { it.copy(currentId = id, error = "", stats = "") }
+        onSessionChange(id)
     }
 
     fun send(settings: Settings) {
@@ -329,7 +333,8 @@ class ChatStore(
                 toolLines = emptyList(),
             )
         }
-        if (botText.isNotBlank() && !stopped) runCatching { onMessage(convId, "assistant", botText) }
+        // P0-4(1214)：界面可见 = 库里有。停止留下的残句 UI 也是残句，一致即正确
+        if (botText.isNotBlank()) runCatching { onMessage(convId, "assistant", botText) }
         persist()
     }
 

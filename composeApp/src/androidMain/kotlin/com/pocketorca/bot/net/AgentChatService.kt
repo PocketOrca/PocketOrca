@@ -219,11 +219,17 @@ class AgentChatService(
         }
     }
 
-    /** 新会话时提升记忆段（原文层分段边界）。 */
-    fun newSession() {
+    /** 新会话时提升记忆段（原文层分段边界）+ 清该会话的注入冻结（P0-2：按 cid，不是全局清）。 */
+    fun newSession(cid: String? = null) {
         try {
             memoStore.bumpSession()
         } catch (_: Throwable) {
+        }
+        io.launch {
+            try {
+                memoPort.dropFrozen(cid)
+            } catch (_: Throwable) {
+            }
         }
     }
 
@@ -425,6 +431,7 @@ class AgentChatService(
         val req = AgentApi.Request(
             url, body.toString(), settings.apiKey, tools = true,
             calcHit = calcHit, ctxTokens = ctxTokens,
+            scopeKey = sessionId ?: "main",
         )
         val session = api.start(io, req, listener)
         log("agent", "session=${session.id} started")

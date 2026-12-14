@@ -77,12 +77,26 @@ class FactExtractor(
         val rows = ExtractLogic.clean(p.rows, nowMs)
         val facts = store.facts()
         val acts = RouteLogic.route(rows, facts.activeRows())
+        // P0-3(1214)：批内同 (ent,pred) 只允许一条直写——倒序遍历取"后出现的优先"，
+        // 被淘汰的降级进 proposals（不许静默丢）。只在本批生效；跨轮覆盖是设计意图（新值取代旧值）。
+        val seenKey = HashSet<String>()
+        val finalActs = ArrayList<RouteLogic.Action>(acts.size)
+        for (act in acts.reversed()) {
+            val r = act.row ?: continue
+            if (RouteLogic.PROPOSAL == act.act) {
+                finalActs.add(act)
+                continue
+            }
+            val key = Norm.entity(r.ent) + "\u0001" + Norm.predicate(r.pred)
+            if (seenKey.add(key)) finalActs.add(act) else finalActs.add(act.asProposal())
+        }
+        finalActs.reverse() // 恢复原顺序，后续计数与写库顺序不变
         val lines = ArrayList<String>()
         var nIns = 0
         var nTouch = 0
         var nRepl = 0
         var nProp = 0
-        for (act in acts) {
+        for (act in finalActs) {
             val row = act.row
             if (row == null) continue
             if (RouteLogic.PROPOSAL == act.act) {

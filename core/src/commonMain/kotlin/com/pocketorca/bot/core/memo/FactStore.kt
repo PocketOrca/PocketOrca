@@ -33,6 +33,9 @@ class FactStore(
 
     private var lastError: String = ""
 
+    /** P1-3(1214)：任何成功写库后回调（MemoStore 注入自己以刷 writeStamp，防注入缓存不失效）。 */
+    var onWritten: (() -> Unit)? = null
+
     fun lastError(): String = lastError
 
     /* ---------------- 写入 ---------------- */
@@ -55,6 +58,49 @@ class FactStore(
         val ent = Norm.entity(entRaw)
         val pred = Norm.predicate(predRaw)
         val value = Norm.text(valRaw)
+        // P0-1/1b：note 是无结构事实容器，ent/pred 恒空串，查重按 val（撞 uq_facts_note）
+        if ((kind ?: "") == "note") {
+            if (value.isEmpty()) {
+                lastError = "值为空"
+                return ""
+            }
+            val n = if (nowMs > 0) nowMs else now()
+            val old = noteRow(value)
+            if (old != null) {
+                touch(old.id, trust, n)
+                onWritten?.invoke()
+                return old.id
+            }
+            val id = FactLogic.uuidV7(n, n * 31 + 7, value.hashCode().toLong() * 131 + 17)
+            try {
+                db.tx {
+                    val rid = db.insert(
+                        "facts",
+                        listOf(
+                            "id", "ent", "pred", "val", "ts", "alias", "kind", "tags", "src", "src_ref",
+                            "trust", "superseded", "pending", "conflict_of", "created", "updated",
+                        ),
+                        listOf(
+                            id, "", "", value, ts, alias ?: "", "note", "",
+                            if (src == null || src.isEmpty()) "user" else src,
+                            srcRef ?: "",
+                            trust, 0L, 0L, "", n, n,
+                        ),
+                        Conflict.IGNORE,
+                    )
+                    if (rid < 0) lastError = ""
+                }
+            } catch (t: Throwable) {
+                lastError = "写入失败: " + msg(t)
+                return ""
+            }
+            // IGNORE 命中（并发同内容已插入）→ 返回已有行 id，不许报失败
+            val real = noteRow(value) ?: return id
+            touch(real.id, trust, n)
+            syncMd()
+            onWritten?.invoke()
+            return real.id
+        }
         if (ent.isEmpty() || pred.isEmpty() || value.isEmpty()) {
             lastError = "实体/谓词/值为空"
             return ""
@@ -64,6 +110,7 @@ class FactStore(
         val n = if (nowMs > 0) nowMs else now()
         if ("same" == how) {
             touch(old!!.id, trust, n)
+            onWritten?.invoke()
             return old!!.id
         }
         val conflict = "conflict" == how
@@ -99,6 +146,7 @@ class FactStore(
             return ""
         }
         syncMd() // 双写：记忆.md 永远与库一致
+        onWritten?.invoke()
         return id
     }
 
@@ -162,6 +210,19 @@ class FactStore(
         null
     }
 
+    /** P0-1/1b：active note 行，按 updated DESC。 */
+    fun noteRows(max: Int): List<FactLogic.Row> = try {
+        val lim = if (max <= 0) 4 else max
+        query(
+            "SELECT $COLS FROM facts WHERE kind='note' AND superseded=0 AND deleted=0 AND pending=0" +
+                " ORDER BY updated DESC, id DESC LIMIT $lim",
+            emptyList(),
+        )
+    } catch (t: Throwable) {
+        lastError = "备忘行查询失败: " + msg(t)
+        emptyList()
+    }
+
     /** 全部 active（注入候选 + 渲染用），按 created 升序。 */
     fun activeRows(): List<FactLogic.Row> = query(
         "SELECT $COLS FROM facts WHERE superseded=0 AND deleted=0 AND pending=0" +
@@ -181,7 +242,7 @@ class FactStore(
         return try {
             val cands = query(
                 "SELECT $COLS FROM facts WHERE superseded=0 AND deleted=0 AND pending=0" +
-                    " AND trust>=0.6 ORDER BY updated DESC, id DESC LIMIT 100",
+                    " AND trust>=0.6 AND kind<>'note' ORDER BY updated DESC, id DESC LIMIT 100",
                 emptyList(),
             )
             if (cands.isEmpty()) return cands
@@ -432,7 +493,10 @@ class FactStore(
                 for ((i, op) in ops.withIndex()) {
                     when (op.kind) {
                         FactLogic.Op.NOTE -> {
-                            val raw = op.entry?.raw?.jtrim() ?: ""
+                            var raw = op.entry?.raw?.jtrim() ?: ""
+                            if (raw.isEmpty()) continue
+                            // P0-1(1214)：note 行现渲染为 `- [备忘] MM-dd 原句`，回存时剥前缀拿原句（否则前缀会滚雪球）
+                            raw = raw.replace(Regex("^- \\[备忘\\]\\s*(\\d{2}-\\d{2}\\s+)?"), "")
                             if (raw.isEmpty()) continue
                             if (noteExists(raw)) continue
                             db.insert(
@@ -474,6 +538,7 @@ class FactStore(
         // 规范化回写：保存后文件内容 = 库的渲染结果（手的脏格式一次性清掉）
         val canon = renderMd()
         if (files != null) files.writeAtomic(MemoNames.MEMORY, canon)
+        onWritten?.invoke()
         try {
             o.put("ok", true)
             o.put("inserted", inserted)
@@ -495,6 +560,16 @@ class FactStore(
         ) { 1 }.isNotEmpty()
     } catch (t: Throwable) {
         false
+    }
+
+    /** P0-1/1b：按 val 取 active note 行（无则 null）。 */
+    private fun noteRow(value: String): FactLogic.Row? = try {
+        db.query(
+            "SELECT $COLS FROM facts WHERE kind='note' AND deleted=0 AND superseded=0 AND pending=0 AND val=? LIMIT 1",
+            listOf(value),
+        ) { row(it) }.firstOrNull()
+    } catch (t: Throwable) {
+        null
     }
 
     private fun baseVals(id: String, ent: String, pred: String, value: String, kind: String, src: String, n: Long): List<Any?> =

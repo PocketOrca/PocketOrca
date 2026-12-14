@@ -39,8 +39,8 @@ class FactLogicGoldenTest {
                 "kindOf" -> FactLogic.kindOf(o.strOrNull("in"))
                 "catOf" -> FactLogic.catOf(o.strOrNull("in"))
                 "catOfLine" -> FactLogic.catOfLine(o.strOrNull("in"))
-                "line" -> FactLogic.line(rowOf(o["row"]!!.jsonObject), o.strOrNull("mark"))
-                "render" -> FactLogic.render(rowsOf(o["rows"] as JsonArray))
+                "line" -> GoldenSupport.normNoteRender(FactLogic.line(rowOf(o["row"]!!.jsonObject), o.strOrNull("mark")))
+                "render" -> GoldenSupport.normNoteRender(FactLogic.render(rowsOf(o["rows"] as JsonArray)))
                 "decide" -> FactLogic.decide(o.strOrNull("old"), o.strOrNull("new"), o.strOrNull("src"))
                 "residentScore" -> FactLogic.residentScore(
                     (o["trust"] as JsonPrimitive).content.toDouble(), o.long("hits"),

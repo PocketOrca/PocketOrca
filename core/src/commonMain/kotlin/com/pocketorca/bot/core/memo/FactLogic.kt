@@ -98,7 +98,12 @@ object FactLogic {
      */
     fun line(r: Row?, mark: String?): String {
         if (r == null) return ""
-        if ("note" == r.kind) return r.value ?: "null"
+        if ("note" == r.kind) {
+            // P0-1(1214)：备忘行统一渲染 `- [备忘] MM-dd 原句`（ts=0 时用 updated；再无则不带日期）
+            val d = Norm.mmdd(if (r.ts > 0) r.ts else r.updated)
+            val v = r.value ?: ""
+            return if (d.isEmpty()) "- [备忘] $v" else "- [备忘] $d $v"
+        }
         var tag = if (mark.isNullOrEmpty()) catOf(r.kind) else mark
         if ("llm" == r.src && r.trust < 0.7) tag = "测"
         val d = Norm.mmdd(r.ts)

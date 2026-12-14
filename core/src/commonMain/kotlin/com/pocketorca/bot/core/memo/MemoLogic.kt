@@ -202,10 +202,9 @@ object MemoLogic {
     fun build(soul: String?, user: String?, hits: List<String>?, version: Int, todayLine: String?): Block =
         build(soul, user, null, hits, version, todayLine)
 
-    /**
-     * 组装注入块（vc236：含 [常驻]）。稳定区在前，命中行在尾——命中行变化不影响 KV 前缀。
-     * soul 不可截；超预算先砍命中行，再截 user。
-     */
+    /** 组装注入块（vc236：含 [常驻]）。稳定区在前，命中行在尾——命中行变化不影响 KV 前缀。
+     *  soul 不可截；超预算先砍命中行，再截 user。
+     *  P0-1(1214)：notes = 备忘行（kind=note），[备忘] 段位于 [常驻] 之后、命中行之前，与常驻共享 RESIDENT_TOKENS。 */
     fun build(
         soul: String?,
         user: String?,
@@ -213,6 +212,7 @@ object MemoLogic {
         hits: List<String>?,
         version: Int,
         todayLine: String?,
+        notes: List<String>? = null,
     ): Block {
         val s = soul?.jtrim() ?: ""
         val u = user?.jtrim() ?: ""
@@ -278,6 +278,30 @@ object MemoLogic {
             if (resKept > 0) {
                 sb.append("[常驻]\n").append(rs)
                 used += estTokens("[常驻]\n") + ru
+            }
+        }
+        // [备忘] 段（P0-1）：无结构事实容器，位于 [常驻] 之后；与 [常驻] 共享 RESIDENT_TOKENS 预算，最多 4 条
+        if (!notes.isNullOrEmpty()) {
+            val nb = min(RESIDENT_TOKENS, max(0, BUDGET_TOKENS - used - 24))
+            var nu = 0
+            var nKept = 0
+            val ns = StringBuilder()
+            for (line0 in notes) {
+                if (nKept >= 4) break
+                if (line0 == null || line0.jtrim().isEmpty()) continue
+                val line = line0.jtrim()
+                val t = estTokens(line) + 1
+                if (nu + t > nb) {
+                    truncated = true
+                    break
+                }
+                ns.append(line).append('\n')
+                nu += t
+                nKept++
+            }
+            if (nKept > 0) {
+                sb.append("[备忘]\n").append(ns)
+                used += estTokens("[备忘]\n") + nu
             }
         }
         // 命中行：最多 MAX_HITS 条、总 HITS_TOKENS tok（超出就少放，并把该行截断）

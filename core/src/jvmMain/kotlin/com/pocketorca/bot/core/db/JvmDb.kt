@@ -112,5 +112,13 @@ fun createJvmDb(path: String = ":memory:"): Db {
     // 与 Android 侧 open() 对齐：外键约束默认关，显式打开（今日无 FK 表，防分叉）
     db.exec("PRAGMA foreign_keys=ON")
     BotDdl.create(db)
+    // P0-1/1b：文件库 v1→v2 迁移，迁移前备份（内存库无文件可备份，直接迁）
+    if (path != ":memory:" && BotDdl.needsMigrate(db)) {
+        try {
+            java.io.File(path).copyTo(java.io.File("$path.v1.bak"), overwrite = false)
+        } catch (_: Throwable) {
+        }
+    }
+    BotDdl.migrate(db)
     return db
 }

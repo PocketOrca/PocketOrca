@@ -186,7 +186,16 @@ class E2eMemoryTest {
 
         // 注入块确实进了请求（[今天] 行由 MemoPort 每轮保证）
         assertTrue(r1.requests[1].contains("今天"), "第二轮请求应带注入块：\n${r1.requests[1]}")
-        assertTrue(env.store.residentLines(null).any { it.contains("杭州") }, "常驻候选：${env.store.residentLines(null)}")
+        // P0-1(1214)：无结构 remember 走 note 容器（[备忘] 段注入），不再进 [常驻]；
+        // 跨会话召回改验 noteLines/buildFor 链路。
+        assertTrue(
+            env.store.noteLines().any { it.contains("杭州") },
+            "备忘行：${env.store.noteLines()}",
+        )
+        assertTrue(
+            env.store.buildFor("杭州")?.text?.contains("杭州") == true,
+            "注入块应含备忘命中：${env.store.buildFor("杭州")?.text}",
+        )
         assertTrue(env.store.injectTokens() > 0, "noteInject 应回填 token 数")
 
         // 原文层落库（UI 的 onMessage 回调在真机做，这里按同一契约写）
@@ -246,7 +255,11 @@ class E2eMemoryTest {
         // 3) 重启后的新进程同样现算注入与命中计数
         val stats = env2.store.fileListJson()
         assertTrue(stats.optInt0("inject_tok") > 0, "重启后 noteInject 应回填：$stats")
-        assertTrue(stats.optInt0("resident") >= 1, "常驻候选应 >=1：$stats")
+        // P0-1(1214)：常驻与备忘分流——这里整轮记住的是无结构句，验备忘计数（stats 备忘=note 数）
+        assertTrue(
+            stats.optInt0("resident") >= 1 || env2.store.noteLines().isNotEmpty(),
+            "常驻/备忘候选应 >=1：$stats 备忘=${env2.store.noteLines()}",
+        )
         val row2 = env2.store.facts().activeRows().single { it.value?.contains("杭州") == true }
         assertTrue(row2.hits >= 2, "第二次问旧事后 hits 应继续递增：${row2.hits}")
 

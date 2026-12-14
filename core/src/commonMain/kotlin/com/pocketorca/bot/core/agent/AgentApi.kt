@@ -43,6 +43,8 @@ class AgentApi(
         val calcHit: com.pocketorca.bot.core.memo.ActionIntent.CalcHit? = null,
         /** P1-4：上下文窗口 token；<=0 不裁剪。 */
         val ctxTokens: Int = 0,
+        /** P0-2(1214)：记忆注入作用域（会话 cid）；冻结块按 cid 分管。 */
+        val scopeKey: String = "main",
     )
 
     /** 把 LLM 增量转发到 Listener。 */
@@ -65,10 +67,10 @@ class AgentApi(
                 if (req.tools) {
                     AgentLoopRunner(
                         req.url, req.body, req.bearer, session, llm, tools, memory, listener,
-                        preCalc = req.calcHit, ctxTokens = req.ctxTokens,
+                        preCalc = req.calcHit, ctxTokens = req.ctxTokens, scopeKey = req.scopeKey,
                     ).execute()
                 } else {
-                    PlainChatRunner(req.url, req.body, req.bearer, session, llm, memory, listener).run()
+                    PlainChatRunner(req.url, req.body, req.bearer, session, llm, memory, listener, scopeKey = req.scopeKey).run()
                 }
             } catch (t: Throwable) {
                 listener?.onDone("-1", "{\"error\":\"" + jesc(t::class.simpleName + ": " + t.message) + "\"}")
@@ -100,6 +102,8 @@ class AgentLoopRunner(
     private val preCalc: com.pocketorca.bot.core.memo.ActionIntent.CalcHit? = null,
     /** P1-4：上下文窗口（token）；<=0 不裁剪。 */
     private val ctxTokens: Int = 0,
+    /** P0-2(1214)：记忆注入作用域（会话 cid）。 */
+    private val scopeKey: String = "main",
 ) {
 
     private var lastCallSig: String? = null
@@ -137,7 +141,7 @@ class AgentLoopRunner(
                     if (omitted > 0) emitTool("⟡ 上下文已裁剪：省略 $omitted 轮早期对话")
                 }
                 AgentLoop.compactToolHistory(messages)
-                memory?.inject(messages)
+                memory?.inject(messages, scopeKey)
 
                 val body: String = try {
                     val j = parseJson(bodyJson) as? JObj ?: JObj()
@@ -357,6 +361,8 @@ class PlainChatRunner(
     private val llm: LlmPort,
     private val memory: MemoryPort?,
     private val listener: AgentApi.Listener?,
+    /** P0-2(1214)：记忆注入作用域（会话 cid）。 */
+    private val scopeKey: String = "main",
 ) {
 
     suspend fun run() {
@@ -364,7 +370,7 @@ class PlainChatRunner(
         var sendBody = body
         if (memory != null) {
             sendBody = try {
-                memory.injectBody(body)
+                memory.injectBody(body, scopeKey)
             } catch (_: Throwable) {
                 body
             }

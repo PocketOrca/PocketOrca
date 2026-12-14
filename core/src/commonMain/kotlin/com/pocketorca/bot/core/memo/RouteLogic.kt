@@ -30,6 +30,9 @@ object RouteLogic {
     /** 一条路由结果。hit 仅在 TOUCH/REPLACE 时非空。 */
     class Action(act: String?, val row: ExtractLogic.Row?, val hit: FactLogic.Row?) {
         val act: String = act ?: PROPOSAL
+
+        /** P0-3(1214)：批内仲裁降级——同 (ent,pred) 后到者胜，败者降为提案，不静默丢。 */
+        fun asProposal(): Action = Action(PROPOSAL, row, hit)
     }
 
     /** 判定用值归一：Norm.text（全半角/尾标点）+ 大小写折叠（仅判定，不改存储值）。 */

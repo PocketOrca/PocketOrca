@@ -68,6 +68,8 @@ class MemoStore(
         var f = factsInst
         if (f == null) {
             f = FactStore(db, this, now)
+            // P1-3(1214)：事实层任何成功写入 → 刷 writeStamp，下轮注入块立即重算
+            f!!.onWritten = { writeStamp = now() }
             factsInst = f
         }
         return f!!
@@ -230,12 +232,29 @@ class MemoStore(
         val setting = read(MemoNames.SETTING).jtrim()
         val hits = hitLinesFor(query)
         val resident = residentLines(hits)
+        val notes = noteLines()
         val ver = versionFor(setting)
-        val b = MemoLogic.build(setting, null, resident, hits, ver, InjectLogic.todayLine(now()))
+        val b = MemoLogic.build(setting, null, resident, hits, ver, InjectLogic.todayLine(now()), notes)
         if (b != null && b.skipped) {
             lastError = "设定.md 超过 " + MemoLogic.BUDGET_TOKENS + " tok 预算，本次未注入（请精简 设定.md）"
         }
         return b
+    }
+
+    /** P0-1(1214)：备忘行（kind=note），按 updated DESC 取前 4 条；facts 关时为空。 */
+    fun noteLines(): List<String> {
+        val out = ArrayList<String>()
+        if (!injectOn() || files == null || !factsOn()) return out
+        try {
+            val rows = facts().noteRows(4)
+            for (r in rows) {
+                val line = FactLogic.line(r)
+                if (line.jtrim().isNotEmpty()) out.add(line)
+            }
+        } catch (t: Throwable) {
+            lastError = "备忘行读取失败：" + msg(t)
+        }
+        return out
     }
 
     /**
