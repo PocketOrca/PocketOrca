@@ -209,6 +209,8 @@ object WebResearchTool {
                 }.joinToString("\n\n"),
             )
             if (failures > 0) append("\n\n[$failures 个来源拒绝访问或无法读取]")
+            // W3 ⑤：数字交叉验证——分歧数字+各自来源都写进块，禁模型擅自取一
+            append(NumberCross.annotate(kept.map { it.title to it.excerpt }))
             if (filtered > 0) append("\n[$filtered 个来源被安全过滤剔除]")
             if (truncated) append("\n[内容超长已截断]")
         }

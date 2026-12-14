@@ -23,7 +23,11 @@ class KtorPageFetcher(private val http: HttpClient) : PageFetchPort {
         if (!UrlGuard.isAllowed(url)) return FetchedPage(url, null)
         val raw = get(url)
         if (raw.status !in 200..299 || raw.html == null) return FetchedPage(url, null, raw.status)
-        val text = WebPageExtractor.extract(raw.html).takeIf { it.isNotBlank() }
+        val text = (
+            // W3：klead 优先（Defuddle 血统，样板剔除更干净），抽不出回落旧 WebPageExtractor
+            KleadExtractor.extractText(raw.html, url)
+                ?: WebPageExtractor.extract(raw.html)
+            ).takeIf { it.isNotBlank() }
         return FetchedPage(url, text, raw.status)
     }
 
