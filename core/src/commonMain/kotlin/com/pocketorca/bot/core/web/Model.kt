@@ -49,6 +49,12 @@ object WebLimit {
     const val EXPAND_TIMEOUT_MS = 9_000
     const val SEARCH_TIMEOUT_MS = 8_000
     const val MAX_REDIRECTS = 3
+    /** W2 web_research：扇出上限 / 总超时 / 合并保留条数（KEEP 扩容到 5 属 W4，W2 用 4）。 */
+    const val RESEARCH_MAX_QUERIES = 3
+    const val RESEARCH_TOTAL_MS = 15_000
+    const val RESEARCH_KEEP = 4
+    /** W2 open_url：单页正文上限（与 BLOCK_BUDGET 同量级，超出截断并标注）。 */
+    const val OPEN_URL_CHARS = 6_000
 }
 
 class WebLookupError(val code: String, message: String) : IllegalArgumentException(message)

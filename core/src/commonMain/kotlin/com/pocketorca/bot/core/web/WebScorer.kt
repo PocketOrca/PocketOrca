@@ -15,6 +15,10 @@ object WebScorer {
     private val CJK = Regex("[\\u4e00-\\u9fff]")
     private val DATE = Regex("(20\\d{2})[-年./](\\d{1,2})(?:[-月./](\\d{1,2}))?")
 
+    /** W2：自家域垃圾惩罚清单（惩罚值 JUNK_SELF_HOST）。 */
+    private val SELF_HOSTS = listOf("ikan.baidu.com", "baijiahao.baidu.com")
+    const val JUNK_SELF_HOST = 0.30
+
     /** 权威域名（后缀匹配）。命中 1.0，否则 0.4。 */
     private val AUTHORITY = listOf(
         "wikipedia.org", "gov.cn", "github.com", "gitlab.com", "jetbrains.com",
@@ -71,6 +75,9 @@ object WebScorer {
         if (Regex("/raw/|\\.md(\\?|$)").containsMatchIn(hit.url)) junk += 0.35
         if (hit.title.startsWith("[//]:") || hit.title.startsWith("#") || hit.title.startsWith("*")) junk += 0.30
         if (hit.title.length < 6) junk += 0.10
+        // W2（任务书 §1）：百度自家域（ikan 问答/baijiahao 自产内容）降权，不丢弃——
+        // 1214 实测 13/22 条为 ikan.baidu.com，全丢会让百度层结果池枯竭。
+        if (SELF_HOSTS.any { host == it || host.endsWith(".$it") }) junk += JUNK_SELF_HOST
 
         val raw = 0.40 * relevance + 0.20 * authority + 0.15 * completeness + 0.25 * freshness - junk
         val s = (raw.coerceIn(0.0, 1.0) * 1000).toInt() / 1000.0

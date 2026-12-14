@@ -46,6 +46,22 @@ class WebLookupTool(
             }
         } ?: throw WebLookupError(WebErrors.TIMEOUT, "搜索超时，换个说法再试")
 
+        return runHits(query, hits)
+    }
+
+    /** W2（web_research 用）：只做检索段（含超时与错误分类），不抓取。 */
+    suspend fun searchFor(query: String): List<SearchHit> =
+        withTimeoutOrNull(WebLimit.SEARCH_TIMEOUT_MS.toLong()) {
+            runCatching { search.search(query, WebLimit.SEARCH_LIMIT) }.getOrElse {
+                throw WebLookupError(WebErrors.SEARCH_UNAVAILABLE, "搜索服务不可用，请稍后再试")
+            }
+        } ?: throw WebLookupError(WebErrors.TIMEOUT, "搜索超时，换个说法再试")
+
+    /**
+     * W2（web_research 复用）：给定已检索的 hits，跑抓取→打分→拼装段。
+     * query 必须已归一；hits 未做安全过滤（本方法内做）。
+     */
+    suspend fun runHits(query: String, hits: List<SearchHit>): WebLookupResult {
         val safeHits = hits.filterNot { WebSafety.isBlocked(it.url) }
         val filtered = hits.size - safeHits.size
         if (safeHits.isEmpty()) throw WebLookupError(WebErrors.SEARCH_EMPTY, "没有搜到相关内容")

@@ -54,6 +54,34 @@ object HtmlText {
         return charArrayOf(hi.toChar(), lo.toChar()).concatToString()
     }
 
+    /** 百分号解码（urlEncode 的逆；commonMain 无 java.net，%XX 逐字节解 UTF-8）。 */
+    fun urlDecode(s: String): String {
+        if (!s.contains('%')) return s
+        val bytes = ArrayList<Byte>(s.length)
+        var i = 0
+        fun hex(c: Char): Int = when (c) {
+            in '0'..'9' -> c - '0'
+            in 'a'..'f' -> c - 'a' + 10
+            in 'A'..'F' -> c - 'A' + 10
+            else -> -1
+        }
+        while (i < s.length) {
+            val c = s[i]
+            if (c == '%' && i + 2 < s.length) {
+                val h = hex(s[i + 1])
+                val l = hex(s[i + 2])
+                if (h >= 0 && l >= 0) {
+                    bytes.add(((h shl 4) or l).toByte())
+                    i += 3
+                    continue
+                }
+            }
+            for (b in c.toString().encodeToByteArray()) bytes.add(b)
+            i++
+        }
+        return bytes.toByteArray().decodeToString()
+    }
+
     /** 百分号编码（RFC 3986 unreserved 之外的 UTF-8 字节）。commonMain 无 java.net。 */
     fun urlEncode(s: String): String {
         val sb = StringBuilder(s.length * 3)

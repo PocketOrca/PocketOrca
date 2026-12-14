@@ -67,16 +67,49 @@ class AgentChatService(
     )
     private val chatStore = ChatStore(db)
 
+    /** L4 自定义搜索端点：stream() 里随 settings 刷新（单一来源，AgentChatService 不另存 prefs）。 */
+    @Volatile
+    private var webEndpoint: com.pocketorca.bot.core.web.engines.EndpointConfig? = null
+
+    /**
+     * W2 四层注册表：Bing → 百度移动 UA → DDG → 自定义端点（配置了才参与）。
+     * 旧 FallbackSearch(Bing→Wiki) 下线（Wiki 动态探测挂账，W2 按任务书四层）。
+     */
+    private val webSearchPort = com.pocketorca.bot.core.web.engines.SearchRegistry(
+        listOf(
+            com.pocketorca.bot.core.web.engines.SearchRegistry.Layer(
+                "bing",
+                com.pocketorca.bot.core.web.engines.BingEngine(client),
+            ),
+            com.pocketorca.bot.core.web.engines.SearchRegistry.Layer(
+                "baidu",
+                com.pocketorca.bot.core.web.engines.BaiduEngine(client),
+            ),
+            com.pocketorca.bot.core.web.engines.SearchRegistry.Layer(
+                "ddg",
+                com.pocketorca.bot.core.web.engines.DdgEngine(client),
+            ),
+            com.pocketorca.bot.core.web.engines.SearchRegistry.Layer(
+                "custom",
+                com.pocketorca.bot.core.web.engines.GenericEndpointEngine(client) { webEndpoint },
+            ),
+        ),
+    )
+
     private val registry = ToolRegistry(
         BuiltinTools.all(
             files = files,
             facts = memoStore.facts(),
             chat = chatStore,
         ) + com.pocketorca.bot.core.web.WebSearchTool.spec(
-            search = com.pocketorca.bot.core.web.engines.FallbackSearch(
-                com.pocketorca.bot.core.web.engines.BingEngine(client),
-                com.pocketorca.bot.core.web.engines.WikiEngine(client),
-            ),
+            search = webSearchPort,
+            fetch = com.pocketorca.bot.core.web.KtorPageFetcher(client),
+            diag = { d("web: $it") },
+        ) + com.pocketorca.bot.core.web.WebResearchTool.spec(
+            search = webSearchPort,
+            fetch = com.pocketorca.bot.core.web.KtorPageFetcher(client),
+            diag = { d("web: $it") },
+        ) + com.pocketorca.bot.core.web.OpenUrlTool.spec(
             fetch = com.pocketorca.bot.core.web.KtorPageFetcher(client),
             diag = { d("web: $it") },
         ),
@@ -224,8 +257,17 @@ class AgentChatService(
         lastBase = settings.baseUrl
         lastBearer = settings.apiKey
         lastModel = settings.model
-        // E-5：设置页「联网搜索」关闭时，web_search 从 tools 列表隐藏且拒绝调用（即时生效）。
+        // E-5：设置页「联网搜索」关闭时，web_search 不注册给模型，技能层自动剥步骤（即时生效）。
+        // W2：web_research / open_url 与 web_search 同开关同生命周期。
         registry.setDisabled(com.pocketorca.bot.core.web.WebSearchTool.NAME, !settings.webSearch)
+        registry.setDisabled(com.pocketorca.bot.core.web.WebResearchTool.NAME, !settings.webSearch)
+        registry.setDisabled(com.pocketorca.bot.core.web.OpenUrlTool.NAME, !settings.webSearch)
+        // W2 L4：自定义搜索端点随 settings 刷新（空 = 不参与 failover）
+        val ep = settings.searchEndpoint.trim()
+        webEndpoint = if (ep.isEmpty()) null else com.pocketorca.bot.core.web.engines.EndpointConfig(
+            ep,
+            settings.searchEndpointKey.trim().ifEmpty { null },
+        )
 
         // ⓪a P0-1 时间问题：「今天几号/现在几点」这类纯确定性事实直接由 now 工具答，不进模型。
         //     实测事故（vc24 首测）：模型没调 now、把星期日答成星期一。

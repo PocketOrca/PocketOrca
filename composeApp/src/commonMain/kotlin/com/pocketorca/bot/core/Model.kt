@@ -58,6 +58,12 @@ data class Settings(
      * 注意：开启时查询词会发给 bing.com/维基（Play 数据安全需申报）。
      */
     val webSearch: Boolean = true,
+    /**
+     * W2 L4 自定义搜索端点（SearXNG/Bocha 等任意兼容端点）：空 = 不参与 failover。
+     * 出机由用户自行配置并自担，App 不申报（任务书 §1 用户拍板 1214）。
+     */
+    val searchEndpoint: String = "",
+    val searchEndpointKey: String = "",
 ) {
     /** 与 web 端 canSend 同口径：有模型名，或开了 mock。 */
     val canSend: Boolean get() = model.isNotBlank() || useMock
