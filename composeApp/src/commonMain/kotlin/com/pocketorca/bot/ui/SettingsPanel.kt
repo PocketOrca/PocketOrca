@@ -50,6 +50,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketorca.bot.core.Settings
+import com.pocketorca.bot.core.web.WebLookupError
+import com.pocketorca.bot.core.web.engines.GenericEndpointEngine
 import kotlin.math.roundToInt
 
 /**
@@ -319,6 +321,13 @@ fun SettingsPanel(
                 onCheckedChange = { onUpdate(settings.copy(webSearch = it)) },
             )
             Label("自定义搜索端点（可空，高级）")
+            val epValue = settings.searchEndpoint.trim()
+            val epError = if (epValue.isEmpty()) null else try {
+                GenericEndpointEngine.validate(epValue)
+                null
+            } catch (e: WebLookupError) {
+                e.message
+            }
             OutlinedTextField(
                 value = settings.searchEndpoint,
                 onValueChange = { onUpdate(settings.copy(searchEndpoint = it)) },
@@ -326,6 +335,12 @@ fun SettingsPanel(
                 singleLine = true,
                 placeholder = { Text("https://api.bochaai.com/v1/web-search", fontSize = 13.sp) },
                 shape = RoundedCornerShape(10.dp),
+                isError = epError != null,
+                supportingText = {
+                    if (epError != null) {
+                        Text(epError, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                    }
+                },
             )
             Label("端点 Key（可空）")
             OutlinedTextField(
