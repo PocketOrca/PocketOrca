@@ -30,6 +30,8 @@ interface PageFetchPort {
 class WebLookupTool(
     private val search: WebSearchPort,
     private val fetcher: PageFetchPort,
+    /** W1：打分新鲜度衰减需要当前时间，注入便于测试钉档位。 */
+    private val now: () -> Long = { kotlinx.datetime.Clock.System.now().toEpochMilliseconds() },
 ) {
 
     suspend fun run(rawQuery: String): WebLookupResult {
@@ -97,7 +99,7 @@ class WebLookupTool(
         }
 
         val scored = allPages
-            .map { (hit, body) -> WebScorer.Scored(hit, body, WebScorer.score(query, hit, body).first) }
+            .map { (hit, body) -> WebScorer.Scored(hit, body, WebScorer.score(query, hit, body, now()).first) }
             .filter { it.score >= WebLimit.MIN_SCORE }
             .sortedByDescending { it.score }
 

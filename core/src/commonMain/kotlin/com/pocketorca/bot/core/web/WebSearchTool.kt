@@ -2,6 +2,9 @@ package com.pocketorca.bot.core.web
 
 import com.pocketorca.bot.core.tools.ToolSpec
 import com.pocketorca.bot.core.tools.schema
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 /**
  * `web_search` 工具规格（模块 E）：归一 → 搜索 → 抓页打分 → 带引用素材块。
@@ -19,8 +22,9 @@ object WebSearchTool {
         search: WebSearchPort,
         fetch: PageFetchPort,
         diag: (String) -> Unit = {},
+        now: () -> Long = { kotlinx.datetime.Clock.System.now().toEpochMilliseconds() },
     ): ToolSpec {
-        val tool = WebLookupTool(search, fetch)
+        val tool = WebLookupTool(search, fetch, now)
         return ToolSpec(
             name = NAME,
             description = "联网搜索。只用于需要实时或外部信息的问题（新闻、价格、天气、百科、评测）。" +
@@ -34,7 +38,7 @@ object WebSearchTool {
             ),
         ) { args ->
             val raw = args.optString("query", "")
-            val q = normalize(raw)
+            val q = addYearIfTimeSensitive(normalize(raw), now())
             diag("web_search raw=${raw.take(60)} norm=${q.take(60)}")
             if (q.isEmpty()) {
                 invalidMessage()
@@ -49,6 +53,28 @@ object WebSearchTool {
             }
         }
     }
+
+    /**
+     * W1 时效型判定（任务书 §3① 规则表，const+测试钉住）：命中即视为时效查询。
+     * 不可判的返回 false，走实体型现状行为。
+     */
+    fun isTimeSensitive(query: String): Boolean = TIME_WORDS.any { it in query }
+
+    /** 时效型且归一后无年份 → 补当前年份（Clock 注入）；已有年份或非时效型原样返回。仍截 200。 */
+    fun addYearIfTimeSensitive(query: String, nowMs: Long): String {
+        if (query.isEmpty() || !isTimeSensitive(query)) return query
+        if (YEAR_IN_QUERY.containsMatchIn(query)) return query
+        val year = Instant.fromEpochMilliseconds(nowMs)
+            .toLocalDateTime(TimeZone.currentSystemDefault()).year
+        return query.plus(" $year").take(WebLimit.MAX_QUERY_CHARS).trim()
+    }
+
+    private val YEAR_IN_QUERY = Regex("20\\d{2}")
+
+    /** W1 时效词表（任务书 §3①；扩充须重测并更新 SPEC）。 */
+    private val TIME_WORDS = listOf(
+        "最新", "新闻", "利率", "价格", "今天", "现在", "天气",
+    )
 
     /** 提问词黑名单（长词在前，避免「怎么」先吃掉「怎么样」）。 */
     private val QUESTION_WORDS = listOf(

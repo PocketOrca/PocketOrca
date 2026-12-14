@@ -1,13 +1,19 @@
 package com.pocketorca.bot.core.web
 
-// 打分：0.50*相关性 + 0.20*权威 + 0.15*完整度 + 0.15*新鲜度 - 垃圾惩罚
-// 权重与阈值来自 1213 真实查询实测（见 SPEC §4），改一处必须重测并更新 SPEC。
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.toLocalDateTime
+
+// 打分：0.40*相关性 + 0.20*权威 + 0.15*完整度 + 0.25*新鲜度 - 垃圾惩罚
+// 权重与新鲜度衰减表来自 1214 WEB-RESEARCH 任务书 W1（relevance 0.50→0.40、freshness 0.15→0.25，
+// 根因=旧实现 year>=2025 一刀切致 2025 旧文与昨日新闻打平）。改一处必须重测并更新 SPEC。
 
 object WebScorer {
 
     private val LATIN = Regex("[a-z0-9][a-z0-9+\\-.#]*")
     private val CJK = Regex("[\\u4e00-\\u9fff]")
-    private val DATE = Regex("(20\\d{2})[-年./](\\d{1,2})")
+    private val DATE = Regex("(20\\d{2})[-年./](\\d{1,2})(?:[-月./](\\d{1,2}))?")
 
     /** 权威域名（后缀匹配）。命中 1.0，否则 0.4。 */
     private val AUTHORITY = listOf(
@@ -29,7 +35,7 @@ object WebScorer {
 
     data class Scored(val hit: SearchHit, val text: String?, val score: Double)
 
-    fun score(query: String, hit: SearchHit, text: String?): Pair<Double, Detail> {
+    fun score(query: String, hit: SearchHit, text: String?, nowMs: Long): Pair<Double, Detail> {
         val (latin, grams) = terms(query)
         val title = hit.title.lowercase()
         // E-3：抓不到正文时以搜索摘要参与相关性，否则「摘要兜底」在标题不匹配的长句查询上
@@ -59,25 +65,63 @@ object WebScorer {
             else -> 0.2
         }
 
-        var freshness = 0.5
-        DATE.find(hit.snippet + " " + (text?.take(800) ?: ""))?.let {
-            val year = it.groupValues[1].toIntOrNull() ?: 0
-            freshness = when {
-                year >= 2025 -> 1.0
-                year == 2024 -> 0.8
-                year > 0 -> 0.4
-                else -> 0.5
-            }
-        }
+        val freshness = freshness(hit, text, nowMs)
 
         var junk = 0.0
         if (Regex("/raw/|\\.md(\\?|$)").containsMatchIn(hit.url)) junk += 0.35
         if (hit.title.startsWith("[//]:") || hit.title.startsWith("#") || hit.title.startsWith("*")) junk += 0.30
         if (hit.title.length < 6) junk += 0.10
 
-        val raw = 0.50 * relevance + 0.20 * authority + 0.15 * completeness + 0.15 * freshness - junk
+        val raw = 0.40 * relevance + 0.20 * authority + 0.15 * completeness + 0.25 * freshness - junk
         val s = (raw.coerceIn(0.0, 1.0) * 1000).toInt() / 1000.0
         return s to Detail(relevance, authority, completeness, freshness, junk, n)
+    }
+
+    /**
+     * 新鲜度（W1 重建）：页内最新日期（snippet+正文前 800 字全扫，取最大）距今衰减——
+     * <7d=1.0 / <30d=0.9 / <180d=0.6 / <1y=0.4 / ≥1y=0.2 / 无日期=0.5；
+     * 页面无日期时按 URL 年月兜底。页内日期只在月份粒度可信，按该月 1 号计龄（上限偏差一个月，档位粒度可忽略）。
+     */
+    fun freshness(hit: SearchHit, text: String?, nowMs: Long): Double {
+        val nowDate = Instant.fromEpochMilliseconds(nowMs)
+            .toLocalDateTime(TimeZone.currentSystemDefault()).date
+        val nowDays = nowDate.toEpochDays()
+
+        var latestDays = Long.MIN_VALUE
+        val hay = hit.snippet + " " + (text?.take(800) ?: "")
+        for (m in DATE.findAll(hay)) {
+            val d = dateToDays(m) ?: continue
+            if (d > latestDays) latestDays = d
+        }
+        if (latestDays == Long.MIN_VALUE) {
+            for (m in DATE.findAll(hit.url)) {
+                val d = dateToDays(m) ?: continue
+                if (d > latestDays) latestDays = d
+            }
+            if (latestDays == Long.MIN_VALUE) return 0.5
+        }
+        val days = nowDays - latestDays
+        return when {
+            days < 7 -> 1.0
+            days < 30 -> 0.9
+            days < 180 -> 0.6
+            days < 365 -> 0.4
+            else -> 0.2
+        }
+    }
+
+    /** 匹配 → epoch day。有日用日；无日落该月 1 号（月份粒度，档位偏差可忽略）。日非法回月首。 */
+    private fun dateToDays(m: MatchResult): Long? {
+        val y = m.groupValues[1].toIntOrNull() ?: return null
+        val mo = m.groupValues[2].toIntOrNull() ?: return null
+        if (mo !in 1..12) return null
+        val da = m.groupValues[3].toIntOrNull()?.takeIf { it in 1..31 } ?: 1
+        return try {
+            kotlinx.datetime.LocalDate(y, mo, da)
+                .atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds() / 86_400_000L
+        } catch (e: IllegalArgumentException) {
+            null
+        }
     }
 
     /** 查询词 → (拉丁词, 中文 2-gram)。2-gram 是中文分词的最省事等价物，实测够用。 */

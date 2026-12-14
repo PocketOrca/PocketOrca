@@ -191,7 +191,7 @@ class WebLookupToolTest {
             url = "https://github.com/a/b/raw/main/docs/faq.md",
             snippet = "",
         )
-        val (s, _) = WebScorer.score(q, junk, "x".repeat(2000))
+        val (s, _) = WebScorer.score(q, junk, "x".repeat(2000), 0L)
         assertTrue(s < WebLimit.MIN_SCORE, "score=$s")
     }
 

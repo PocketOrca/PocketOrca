@@ -1,6 +1,7 @@
 package com.pocketorca.bot.core.web.engines
 
 import com.pocketorca.bot.core.web.HtmlText
+import com.pocketorca.bot.core.web.WebSearchTool
 import com.pocketorca.bot.core.web.WebErrors
 import com.pocketorca.bot.core.web.WebLookupError
 import kotlin.test.Test
@@ -44,6 +45,12 @@ class BingEngineTest {
         assertTrue(url.startsWith("https://cn.bing.com/search?q="))
         assertTrue(url.contains("%E9%87%8D%E5%BA%86"))
         assertTrue(url.contains("setlang=zh-CN"))
+        // W1：非时效型不带 qft；时效型带 interval"7"（1214 实测时效主参数）
+        assertTrue(!url.contains("qft"))
+        val ts = BingEngine.buildUrl("美联储 最新 利率", timeSensitive = true)
+        assertTrue(ts.endsWith(BingEngine.QFT_RECENT), ts)
+        val auto = BingEngine.buildUrl("美联储 最新 利率", WebSearchTool.isTimeSensitive("美联储 最新 利率"))
+        assertTrue(auto.endsWith(BingEngine.QFT_RECENT), auto)
     }
 
     @Test

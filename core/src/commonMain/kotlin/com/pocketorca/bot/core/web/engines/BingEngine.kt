@@ -1,6 +1,7 @@
 package com.pocketorca.bot.core.web.engines
 
 import com.pocketorca.bot.core.web.HtmlText
+import com.pocketorca.bot.core.web.WebSearchTool
 import com.pocketorca.bot.core.web.SearchHit
 import com.pocketorca.bot.core.web.WebLimit
 import com.pocketorca.bot.core.web.WebLookupError
@@ -21,7 +22,7 @@ class BingEngine(private val http: HttpClient) : WebSearchPort {
 
     override suspend fun search(query: String, limit: Int): List<SearchHit> {
         val html = try {
-            http.get(buildUrl(query)) {
+            http.get(buildUrl(query, WebSearchTool.isTimeSensitive(query))) {
                 header("User-Agent", DESKTOP_UA)
                 header("Accept-Language", "zh-CN,zh;q=0.9")
                 header("Accept", "text/html,application/xhtml+xml")
@@ -41,9 +42,14 @@ class BingEngine(private val http: HttpClient) : WebSearchPort {
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
-        fun buildUrl(query: String): String =
+        // W1 时效型主参数（1214 实测：qft=interval"7" 结果自带真实近期日期，正好喂新鲜度打分）。
+        // news 垂直已判死（302→JS 渲染页零卡片），勿再走。
+        const val QFT_RECENT = "&qft=interval%3d%227%22"
+
+        fun buildUrl(query: String, timeSensitive: Boolean = false): String =
             "https://cn.bing.com/search?q=" + HtmlText.urlEncode(query) +
-                "&setlang=zh-CN&mkt=zh-CN&adlt=strict"
+                "&setlang=zh-CN&mkt=zh-CN&adlt=strict" +
+                (if (timeSensitive) QFT_RECENT else "")
 
         private val LI_TAG = Regex("(?i)<li\\b[^>]*>")
         private val LI_ANY = Regex("(?i)</?li\\b[^>]*>")
