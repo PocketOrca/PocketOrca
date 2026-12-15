@@ -63,16 +63,25 @@ class ToolRegistry(specs: List<ToolSpec>, disabled: Set<String> = emptySet()) : 
 
     override suspend fun call(name: String, argsJson: String): String {
         val spec = byName[name]
-            ?: return "没有名为「$name」的工具。可用工具：" + specs.filter { it.name !in disabled }.joinToString("、") { it.name }
-        if (name in disabled) return "没有名为「$name」的工具。可用工具：" + specs.filter { it.name !in disabled }.joinToString("、") { it.name }
-        val args: JObj = try {
-            val v = parseJson(if (argsJson.isBlank()) "{}" else argsJson)
-            v as? JObj ?: JObj()
-        } catch (_: Throwable) {
+            ?: return "工具不可用: 没有名为「$name」的工具。可用工具：" + specs.filter { it.name !in disabled }.joinToString("、") { it.name }
+        if (name in disabled) return "工具不可用: 没有名为「$name」的工具。可用工具：" + specs.filter { it.name !in disabled }.joinToString("、") { it.name }
+        // D1-T1：参数不是合法 JSON 对象时不再静默回落空参调用（那会把缺参错误计成「成功」）；
+        // 空白串视为无参 {}，维持旧行为。
+        val args: JObj = if (argsJson.isBlank()) {
             JObj()
+        } else {
+            try {
+                parseJson(argsJson) as? JObj
+                    ?: return "工具执行失败: 参数不是合法 JSON 对象：" + argsJson.take(40)
+            } catch (_: Throwable) {
+                return "工具执行失败: 参数不是合法 JSON 对象：" + argsJson.take(40)
+            }
         }
         return try {
             spec.handler(args)
+        } catch (e: ToolFailure) {
+            // D1-T1：缺必填参数等确定性失败，走「工具执行失败」前缀（isToolFailure 可判）
+            "工具执行失败: " + (e.message ?: "参数缺失")
         } catch (t: Throwable) {
             "工具「$name」执行出错：" + (t.message ?: t::class.simpleName ?: "未知错误")
         }

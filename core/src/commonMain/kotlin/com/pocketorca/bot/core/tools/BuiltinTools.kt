@@ -66,7 +66,7 @@ object BuiltinTools {
         handler = { args ->
             val expr = args.optString("expr", "").trim()
             if (expr.isEmpty()) {
-                "需要提供 expr 参数（要计算的算式）。"
+                throw ToolFailure("需要提供 expr 参数（要计算的算式）。")
             } else if (DATE_IN_EXPR.containsMatchIn(expr)) {
                 // 实测事故（1213 真机）：模型拿「2026-12-13 + 2」调 calc，被当成 2026-12-13 减 2 → 2003，
                 // 差点把垃圾数字写进回答。日期一律拒，引导用 now。
@@ -107,7 +107,7 @@ object BuiltinTools {
             } else {
                 val text = args.optString("text", "").trim()
                 if (text.isEmpty()) {
-                    "要记什么？请提供 text 参数。"
+                    throw ToolFailure("要记什么？请提供 text 参数。")
                 } else {
                     val line = "[" + instantText(now(), tz).take(16) + "] " + text
                     val old = readLines(files)
@@ -138,7 +138,7 @@ object BuiltinTools {
         handler = { args ->
             val content = args.optString("content", "").trim()
             if (content.isEmpty()) {
-                "要记住什么？请提供 content 参数。"
+                throw ToolFailure("要记住什么？请提供 content 参数。")
             } else if (facts == null) {
                 "记忆功能不可用（数据库未就绪）。"
             } else {
@@ -184,7 +184,7 @@ object BuiltinTools {
         handler = { args ->
             val query = args.optString("query", "").trim()
             if (query.isEmpty()) {
-                "请提供要搜索的关键词 query。"
+                throw ToolFailure("请提供要搜索的关键词 query。")
             } else if (chat == null) {
                 "聊天记录搜索不可用（数据库未就绪）。"
             } else {

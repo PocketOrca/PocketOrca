@@ -1,5 +1,6 @@
 package com.pocketorca.bot.core.tools
 
+import com.pocketorca.bot.core.agent.AgentLoop
 import com.pocketorca.bot.core.db.createJvmDb
 import com.pocketorca.bot.core.memo.ChatStore
 import com.pocketorca.bot.core.memo.FactStore
@@ -86,7 +87,51 @@ class ToolsTest {
     fun calcErrorsAreHuman() = runBlocking {
         assertEquals("算式有误：结果无效（除零或溢出）", registry.call("calc", "{\"expr\":\"1/0\"}"))
         assertTrue(registry.call("calc", "{\"expr\":\"1+\"}").startsWith("算式有误"))
-        assertEquals("需要提供 expr 参数（要计算的算式）。", registry.call("calc", "{}"))
+        // D1-T1：缺参走 ToolFailure → 「工具执行失败」前缀（失败判定可识别）
+        val out = registry.call("calc", "{}")
+        assertTrue(out.startsWith("工具执行失败:"), out)
+        assertTrue(out.contains("需要提供 expr 参数"), out)
+    }
+
+    // ---------- D1-T1：工具失败语义结构化 ----------
+
+    @Test
+    fun unknownToolIsToolFailure() = runBlocking {
+        val out = registry.call("no_such_tool", "{}")
+        assertTrue(AgentLoop.isToolFailure(out), out)
+        assertTrue(out.contains("没有名为"), out)
+    }
+
+    @Test
+    fun disabledToolIsToolFailure() = runBlocking {
+        val r = ToolRegistry(BuiltinTools.all(files, facts, chat, { NOW }, tz), disabled = setOf("web_search", "now"))
+        val out = r.call("now", "{}")
+        assertTrue(AgentLoop.isToolFailure(out), out)
+    }
+
+    @Test
+    fun badJsonArgsIsToolFailureAndHandlerNotCalled() = runBlocking {
+        var called = 0
+        val spy = ToolSpec("spy", "spy", schema(mapOf("x" to ("string" to "x")), listOf("x"))) {
+            called++
+            "ok"
+        }
+        val r = ToolRegistry(listOf(spy))
+        val out = r.call("spy", "{bad json")
+        assertTrue(AgentLoop.isToolFailure(out), out)
+        assertTrue(out.contains("参数不是合法 JSON 对象"), out)
+        assertEquals(0, called)
+        // 解析成功但不是对象同样失败
+        val out2 = r.call("spy", "[1,2]")
+        assertTrue(AgentLoop.isToolFailure(out2), out2)
+        assertEquals(0, called)
+    }
+
+    @Test
+    fun successPathNeverCarriesFailurePrefix() = runBlocking {
+        val out = registry.call("calc", "{\"expr\":\"1+1\"}")
+        assertTrue(!AgentLoop.isToolFailure(out), out)
+        assertEquals("= 2", out)
     }
 
     @Test
