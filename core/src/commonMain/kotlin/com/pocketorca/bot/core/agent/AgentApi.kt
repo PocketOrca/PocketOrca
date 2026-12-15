@@ -244,7 +244,8 @@ class AgentLoopRunner(
                         done(200, stats(tok, t0, lastPrompt, toolCalls, roundsUsed))
                         return
                     }
-                    emitTool("⟡ " + name + "(" + clip(args.toString(), 80) + ")")
+                    // vc51：JsonText.quote 复刻 org.json 会把 / 转义成 \/，显示层还原（工具实际收到的是解析后的干净 URL）
+                    emitTool("⟡ " + name + "(" + clip(args.toString().replace("\\/", "/"), 80) + ")")
                     toolCalls++
 
                     // D1-T2：StuckDetector 卡死判定（替换旧「同参连拦 2 次」熔断；覆盖交替 A/B 绕过）
