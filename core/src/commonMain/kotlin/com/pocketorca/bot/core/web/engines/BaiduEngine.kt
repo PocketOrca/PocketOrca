@@ -36,6 +36,10 @@ class BaiduEngine(private val http: HttpClient) : WebSearchPort {
         }
         val page = if (html.length > WebLimit.MAX_HTML_CHARS) html.take(WebLimit.MAX_HTML_CHARS) else html
         val hits = parse(page, limit)
+        if (hits.isNotEmpty() && hits.count { FEEDBACK_JUNK.containsMatchIn(it.title) || FEEDBACK_JUNK.containsMatchIn(it.url) } * 2 > hits.size) {
+            // 多数条目是反馈位垃圾 → 当空结果走 failover（vc50）
+            classifyEmpty(page)
+        }
         if (hits.isEmpty()) classifyEmpty(page)
         return hits
     }
@@ -56,6 +60,10 @@ class BaiduEngine(private val http: HttpClient) : WebSearchPort {
         private val DESC = Regex("\"(?:desc|abstract)\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
 
         private val CAPTCHA = Regex("百度安全验证|wappass.baidu.com|验证码")
+
+        /** vc49 实测：中英混合/纯英文查询百度移动版返回「您遇到了什么问题」反馈页垃圾（mu 条目
+         *  全是 baijiahao/recommend_list 反馈位），必须判失败走 failover，不能吞下。 */
+        private val FEEDBACK_JUNK = Regex("您遇到了什么问题|内容反馈")
 
         /** 纯解析：mu 链接 + 同索引的 title/desc 配对（百度结果为 JSON 数组，三字段按条目对齐）。 */
         fun parse(html: String, limit: Int = WebLimit.SEARCH_LIMIT): List<SearchHit> {
