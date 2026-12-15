@@ -89,8 +89,11 @@ object WebResearchTool {
         fetch: PageFetchPort,
         diag: (String) -> Unit = {},
         now: () -> Long = { kotlinx.datetime.Clock.System.now().toEpochMilliseconds() },
+        /** vc54：TIME 意图子查询专用竞速链（RaceSearch baidu×sogou）；null=不用竞速（存量装配零改动）。 */
+        timeSearch: com.pocketorca.bot.core.web.engines.RaceSearch? = null,
     ): ToolSpec {
         val lookup = WebLookupTool(search, fetch, now)
+        val timeLookup = timeSearch?.let { WebLookupTool(it, fetch, now) }
         return ToolSpec(
             name = NAME,
             description = "深度联网调研（新闻、利率、价格、对比评测等需要多来源的问题）。" +
@@ -113,7 +116,7 @@ object WebResearchTool {
                 "请提供调研主题（实体 + 属性），例如「美联储 最新 利率」。"
             } else {
                 try {
-                    runPipeline(lookup, q, queries, diag)
+                    runPipeline(lookup, q, queries, diag, timeLookup, intent)
                 } catch (e: WebLookupError) {
                     diag("research error code=${e.code}")
                     WebSearchTool.userMessage(e.code)
@@ -134,7 +137,13 @@ object WebResearchTool {
         query: String,
         queries: List<String>,
         diag: (String) -> Unit,
+        /** vc54：TIME 子查询用竞速链；null 或非 TIME 意图走主链（存量行为不变）。 */
+        timeLookup: WebLookupTool? = null,
+        intent: Intent = Intent.ENTITY,
     ): String {
+        // vc54：TIME 意图且装配了竞速链 → 每个时效子查询走 RaceSearch（baidu×sogou 并行）
+        val useTimeRace = intent == Intent.TIME && timeLookup != null
+        if (useTimeRace) diag("research race=on intent=TIME")
         val merged = LinkedHashMap<String, Source>()
         var failures = 0
         var filtered = 0
@@ -143,7 +152,7 @@ object WebResearchTool {
         val done = withTimeoutOrNull(WebLimit.RESEARCH_TOTAL_MS.toLong()) {
             for (u in queries) {
                 val hits = try {
-                    lookup.searchFor(u)
+                    if (useTimeRace) timeLookup!!.searchFor(u) else lookup.searchFor(u)
                 } catch (e: WebLookupError) {
                     diag("research query=\"$u\" search-failed code=${e.code}")
                     continue

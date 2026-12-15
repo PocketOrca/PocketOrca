@@ -65,23 +65,22 @@ class BaiduEngine(private val http: HttpClient) : WebSearchPort {
          *  全是 baijiahao/recommend_list 反馈位），必须判失败走 failover，不能吞下。 */
         private val FEEDBACK_JUNK = Regex("您遇到了什么问题|内容反馈")
 
-        /** 纯解析：mu 链接 + 同索引的 title/desc 配对（百度结果为 JSON 数组，三字段按条目对齐）。 */
+        /** 纯解析：mu 链接 + 同索引的 title/desc 配对（百度结果为 JSON 数组，三字段按条目对齐）。
+         *  vc54：尾部清洗统一走 HitClean（归一/去参/双去重/模式垃圾），见该类文档迁移注记。 */
         fun parse(html: String, limit: Int = WebLimit.SEARCH_LIMIT): List<SearchHit> {
             val titles = TITLE.findAll(html).map { unescape(it.groupValues[1]) }.toList()
             val descs = DESC.findAll(html).map { unescape(it.groupValues[1]) }.toList()
-            val out = ArrayList<SearchHit>()
-            val seen = HashSet<String>()
+            val raw = ArrayList<SearchHit>()
             for ((i, m) in MU.findAll(html).withIndex()) {
-                if (out.size >= limit) break
+                if (raw.size >= limit * 2) break
                 val url = unescape(m.groupValues[1])
                 if (!url.startsWith("http", ignoreCase = true)) continue
                 if (url.length > WebLimit.MAX_URL_CHARS) continue
-                if (!seen.add(url)) continue
                 val title = titles.getOrNull(i)?.trim().orEmpty()
                 if (title.length < 4) continue
-                out.add(SearchHit(title, url, descs.getOrNull(i).orEmpty()))
+                raw.add(SearchHit(title, url, descs.getOrNull(i).orEmpty()))
             }
-            return out
+            return HitClean.clean(raw, limit)
         }
 
         /** JSON 转义还原（只处理引擎实测遇到的形态：\/ 与 \"，其余留给实体解码）。 */

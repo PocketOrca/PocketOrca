@@ -62,19 +62,19 @@ class BingEngine(private val http: HttpClient) : WebSearchPort {
         private val CAPTCHA = Regex("(?i)captcha|验证码|滑动验证|verify you are human|unusual traffic")
         private val NO_RESULT = Regex("(?i)没有与此相关的结果|no results|找不到与此相关的结果")
 
-        /** 纯解析：容错扫描 `<li class="b_algo">`（精确 class token，排除 b_algoReadMore）。 */
+        /** 纯解析：容错扫描 `<li class="b_algo">`（精确 class token，排除 b_algoReadMore）。
+         *  vc54：尾部清洗统一走 HitClean（URL 去参 + 标题 8-gram 去重 + 模式垃圾）。 */
         fun parse(html: String, limit: Int = WebLimit.SEARCH_LIMIT): List<SearchHit> {
-            val out = ArrayList<SearchHit>()
-            val seen = HashSet<String>()
+            val raw = ArrayList<SearchHit>()
             for (block in blocks(html)) {
-                if (out.size >= limit) break
+                if (raw.size >= limit * 2) break
                 if ("b_ad" in block.tokens || "b_adProvider" in block.tokens) continue
                 val title = titleOf(block.text) ?: continue
                 if (title.length < 4) continue
                 val url = urlOf(block.text) ?: continue
-                if (seen.add(url)) out.add(SearchHit(title, url, snippetOf(block.text)))
+                raw.add(SearchHit(title, url, snippetOf(block.text)))
             }
-            return out
+            return HitClean.clean(raw, limit)
         }
 
         /** 块数 0 时按页面特征给可解释错误，绝不静默返回空。 */

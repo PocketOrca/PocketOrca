@@ -131,6 +131,12 @@ class AgentChatService(
             search = webSearchPort,
             fetch = com.pocketorca.bot.core.web.KtorPageFetcher(client),
             diag = { d("web: $it") },
+            // vc54：TIME 意图子查询走 baidu×sogou 并行竞速（先过相关性校验者赢，另一路取消）
+            timeSearch = com.pocketorca.bot.core.web.engines.RaceSearch(
+                com.pocketorca.bot.core.web.engines.BaiduEngine(client),
+                com.pocketorca.bot.core.web.engines.SogouEngine(client),
+                diag = { d("web: $it") },
+            ),
         ) + com.pocketorca.bot.core.web.OpenUrlTool.spec(
             fetch = com.pocketorca.bot.core.web.KtorPageFetcher(client),
             diag = { d("web: $it") },
