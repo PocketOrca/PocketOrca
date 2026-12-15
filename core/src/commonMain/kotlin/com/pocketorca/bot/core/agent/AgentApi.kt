@@ -155,13 +155,14 @@ class AgentLoopRunner(
                     done(200, stats(tok, t0, lastPrompt, toolCalls, roundsUsed))
                     return
                 }
-                // P1-4：组请求前按窗口裁剪，先裁旧轮再瘦工具历史
+                // P1-4 + D1-T4：先瘦工具历史，再注入记忆，最后按窗口裁剪——
+                // 注入块必须参与预算计算（旧顺序 inject 在 trim 之后，注入块不计入预算）
+                AgentLoop.compactToolHistory(messages)
+                memory?.inject(messages, scopeKey)
                 if (ctxTokens > 0) {
                     val omitted = ContextBudget.trim(messages, ctxTokens)
                     if (omitted > 0) emitTool("⟡ 上下文已裁剪：省略 $omitted 轮早期对话")
                 }
-                AgentLoop.compactToolHistory(messages)
-                memory?.inject(messages, scopeKey)
 
                 val body: String = try {
                     val j = parseJson(bodyJson) as? JObj ?: JObj()
