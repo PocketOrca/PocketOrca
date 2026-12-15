@@ -67,6 +67,16 @@ class AgentChatService(
     )
     private val chatStore = ChatStore(db)
 
+    /** M2：产物层（内容寻址原文 + artifact 表）。cid 取当前会话（newSession/stream 更新）。 */
+    @Volatile
+    private var currentCid: String = "main"
+    private val artifactStore = com.pocketorca.bot.core.memo.ArtifactStore(
+        db,
+        com.pocketorca.bot.core.port.AndroidArtifactFiles(appContext),
+        memoStore.facts(),
+        cid = { currentCid },
+    )
+
     /** L4 自定义搜索端点：stream() 里随 settings 刷新（单一来源，AgentChatService 不另存 prefs）。 */
     @Volatile
     private var webEndpoint: com.pocketorca.bot.core.web.engines.EndpointConfig? = null
@@ -101,6 +111,7 @@ class AgentChatService(
             files = files,
             facts = memoStore.facts(),
             chat = chatStore,
+            artifacts = artifactStore,
         ) + com.pocketorca.bot.core.web.WebSearchTool.spec(
             search = webSearchPort,
             fetch = com.pocketorca.bot.core.web.KtorPageFetcher(client),
@@ -221,6 +232,7 @@ class AgentChatService(
 
     /** 新会话时提升记忆段（原文层分段边界）+ 清该会话的注入冻结（P0-2：按 cid，不是全局清）。 */
     fun newSession(cid: String? = null) {
+        if (!cid.isNullOrEmpty()) currentCid = cid
         try {
             memoStore.bumpSession()
         } catch (_: Throwable) {
@@ -240,6 +252,7 @@ class AgentChatService(
         KtorChatService(client).modelWindow(baseUrl, apiKey, model)
 
     override fun stream(history: List<ChatMessage>, settings: Settings, sessionId: String?): Flow<ChatEvent> = callbackFlow {
+        if (!sessionId.isNullOrEmpty()) currentCid = sessionId
         val url = ApiUrl.chatCompletions(settings.baseUrl)
         if (url.isEmpty()) {
             close(IOException("未配置 base_url"))
@@ -337,7 +350,9 @@ class AgentChatService(
 
         // ③ vc21 确定性检索前移：把与当前问题相关的其他会话原文塞进上下文（短省略问句不做全量注入）
         val block = try {
-            RecentChat.build(chatStore.all(), sessionId, query = lastUser, nowMs = System.currentTimeMillis())
+            // M3：问历史类问句先走 wantRaw 原文窗口（命中 top1 ±3 条 ≤250 tok）；不命中再回旧碎片块
+            RecentChat.buildRawWindow(chatStore, lastUser, sessionId, nowMs = System.currentTimeMillis())
+                ?: RecentChat.build(chatStore.all(), sessionId, query = lastUser, nowMs = System.currentTimeMillis())
         } catch (t: Throwable) {
             d("recent THROW ${t.message}")
             null
