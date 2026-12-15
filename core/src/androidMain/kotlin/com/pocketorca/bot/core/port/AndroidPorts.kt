@@ -56,6 +56,46 @@ class AndroidMemoFiles(context: Context, dirName: String = MemoNames.DIR) : Memo
     }
 }
 
+/** Android 侧产物原文文件层（M2）：`files/artifacts/`，文件名=内容 hash。 */
+class AndroidArtifactFiles(context: Context, dirName: String = "artifacts") : ArtifactFiles {
+
+    private val dir: File = File(context.filesDir, dirName).apply { if (!exists()) mkdirs() }
+
+    private fun f(name: String) = File(dir, name)
+
+    override fun exists(name: String): Boolean = f(name).exists()
+
+    override fun write(name: String, text: String): Boolean = try {
+        val file = f(name)
+        file.parentFile?.let { if (!it.exists()) it.mkdirs() }
+        FileOutputStream(file).use { out ->
+            out.write(text.encodeToByteArray())
+            out.flush()
+            out.fd.sync()
+        }
+        true
+    } catch (t: Throwable) {
+        false
+    }
+
+    override fun read(name: String): ReadOut {
+        val file = f(name)
+        if (!file.exists()) return ReadOut(ReadStatus.MISSING)
+        return try {
+            ReadOut(ReadStatus.OK, file.readBytes())
+        } catch (t: Throwable) {
+            ReadOut(ReadStatus.ERROR)
+        }
+    }
+
+    override fun delete(name: String): Boolean = try {
+        val file = f(name)
+        !file.exists() || file.delete()
+    } catch (t: Throwable) {
+        false
+    }
+}
+
 /** Android 侧开关：SharedPreferences。 */
 class PrefsFlagStore(private val prefs: SharedPreferences) : FlagStore {
     override fun getBool(key: String, def: Boolean): Boolean = try {

@@ -28,6 +28,17 @@ interface MemoFiles {
     fun rename(from: String, to: String): Boolean
 }
 
+/**
+ * 产物原文文件层（M2）：内容寻址文件（文件名=内容 hash），与 MemoFiles 同语义的读结果区分
+ * （缺失 vs 读异常）。由平台层注入，commonMain 只持接口。
+ */
+interface ArtifactFiles {
+    fun exists(name: String): Boolean
+    fun write(name: String, text: String): Boolean
+    fun read(name: String): ReadOut
+    fun delete(name: String): Boolean
+}
+
 /** 偏好开关（旧 SharedPreferences 的布尔读；默认值语义由调用方给）。 */
 interface FlagStore {
     fun getBool(key: String, def: Boolean): Boolean

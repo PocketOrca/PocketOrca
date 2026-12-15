@@ -17,7 +17,7 @@ class DbSmokeTest {
     fun ddlCreatesAllTablesAndIsIdempotent() {
         val d = db()
         val names = d.query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name") { it.str(0) }
-        assertEquals(listOf("facts", "msg", "seg"), names)
+        assertEquals(listOf("artifact", "facts", "msg", "seg"), names) // M2：产物索引表加入
         BotDdl.create(d) // 再跑一次不炸
         d.close()
     }

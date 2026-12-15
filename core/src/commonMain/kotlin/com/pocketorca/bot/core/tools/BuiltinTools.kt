@@ -34,12 +34,16 @@ object BuiltinTools {
         chat: ChatStore?,
         now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
         tz: TimeZone = TimeZone.currentSystemDefault(),
-    ): List<ToolSpec> = listOf(
+        artifacts: com.pocketorca.bot.core.memo.ArtifactStore? = null,
+    ): List<ToolSpec> = listOfNotNull(
         nowTool(now, tz),
         calcTool(),
         noteTool(files, now, tz),
         rememberTool(facts, now),
         recallChatTool(chat, tz),
+        artifacts?.let { saveArtifactTool(it) },
+        artifacts?.let { listArtifactsTool(it) },
+        artifacts?.let { readArtifactTool(it) },
     )
 
     /* ------------------------------ now ------------------------------ */
@@ -297,6 +301,96 @@ object BuiltinTools {
         }
         return sb.toString().trimEnd()
     }
+
+    /* ------------------------- 产物层三工具（M2） ------------------------- */
+
+    fun saveArtifactTool(artifacts: com.pocketorca.bot.core.memo.ArtifactStore): ToolSpec = ToolSpec(
+        name = "save_artifact",
+        description = "把写好的长文/清单/文档存成产物（跨会话可回读）。标题、类型（article 文章 / list 清单 / doc 文档 / translation 译文）、正文。",
+        parameters = schema(
+            mapOf(
+                "title" to ("string" to "产物标题，简短"),
+                "kind" to ("string" to "类型：article / list / doc / translation，可省略"),
+                "content" to ("string" to "完整正文"),
+            ),
+            listOf("title", "content"),
+        ),
+        handler = { args ->
+            val title = args.optString("title", "").trim()
+            val content = args.optString("content", "")
+            if (title.isEmpty()) throw ToolFailure("请提供 title 参数（产物标题）。")
+            if (content.isEmpty()) throw ToolFailure("请提供 content 参数（产物正文）。")
+            val item = artifacts.save(title, args.optString("kind", ""), content)
+            if (item == null) {
+                throw ToolFailure("保存失败：" + artifacts.lastError().ifEmpty { "未知原因" })
+            } else {
+                "已保存：" + item.title + "（artifact:" + item.id + " #" + item.hash.take(8) + "）"
+            }
+        },
+    )
+
+    fun listArtifactsTool(artifacts: com.pocketorca.bot.core.memo.ArtifactStore): ToolSpec = ToolSpec(
+        name = "list_artifacts",
+        description = "列出已保存的产物（id + 标题 + 时间，最近的在前）。可选 query 按标题关键词过滤。",
+        parameters = schema(
+            mapOf("query" to ("string" to "标题关键词，可省略")),
+            emptyList(),
+        ),
+        handler = { args ->
+            val items = artifacts.list(args.optString("query", ""), LIST_LIMIT)
+            if (items.isEmpty()) {
+                "还没有匹配的产物。"
+            } else {
+                val sb = StringBuilder()
+                for (i in items) {
+                    sb.append("- ").append(i.id).append(". ").append(i.title)
+                        .append("（").append(i.kind).append("）\n")
+                }
+                sb.toString().trimEnd()
+            }
+        },
+    )
+
+    fun readArtifactTool(artifacts: com.pocketorca.bot.core.memo.ArtifactStore): ToolSpec = ToolSpec(
+        name = "read_artifact",
+        description = "读取已保存产物的原文。id 来自 save_artifact/list_artifacts；长文会截断，可用 offset（字符偏移）续读。",
+        parameters = schema(
+            mapOf(
+                "id" to ("integer" to "产物 id"),
+                "offset" to ("integer" to "可选：从第几个字符开始读，默认 0"),
+            ),
+            listOf("id"),
+        ),
+        handler = { args ->
+            val id = args.optString("id", "").trim().toLongOrNull()
+                ?: args.opt("id")?.let { (it as? Number)?.toLong() }
+                ?: throw ToolFailure("请提供 id 参数（产物编号）。")
+            val offset = (args.opt("offset") as? Number)?.toInt()
+                ?: args.optString("offset", "").trim().toIntOrNull() ?: 0
+            val item = artifacts.byId(id) ?: throw ToolFailure("没有 id=$id 的产物。")
+            val out = artifacts.readFull(item)
+            when (out.status) {
+                ReadStatus.MISSING -> throw ToolFailure("产物 " + id + " 的原文文件缺失。")
+                ReadStatus.ERROR -> throw ToolFailure("产物 " + id + " 的原文读取失败。")
+                ReadStatus.OK -> {
+                    val text = out.text
+                    val from = if (offset < 0) 0 else offset
+                    if (from >= text.length) {
+                        "已到末尾（全文 " + text.length + " 字）。"
+                    } else {
+                        val end = minOf(text.length, from + com.pocketorca.bot.core.memo.ArtifactStore.MAX_READ_CHARS)
+                        val body = text.substring(from, end)
+                        if (end < text.length) {
+                            body + "\n（已截断：全文 " + text.length + " 字，当前 offset=" + from +
+                                "；继续读请调用 read_artifact(id=" + id + ", offset=" + end + ")）"
+                        } else {
+                            body
+                        }
+                    }
+                }
+            }
+        },
+    )
 
     private class Hit(val role: String, val content: String, val ts: Long)
 

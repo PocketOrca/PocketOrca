@@ -92,6 +92,18 @@ object BotDdl {
             " AND kind<>'note' AND kind<>'episode'",
         "CREATE UNIQUE INDEX IF NOT EXISTS uq_facts_episode" +
             " ON facts(ts,val) WHERE superseded=0 AND deleted=0 AND pending=0 AND kind='episode'",
+        // M2：产物层索引表（原文在文件层，文件名=内容 sha256）
+        "CREATE TABLE IF NOT EXISTS artifact(" +
+            "id INTEGER PRIMARY KEY AUTOINCREMENT," +
+            "hash TEXT NOT NULL," +
+            "kind TEXT NOT NULL," +
+            "title TEXT NOT NULL," +
+            "path TEXT NOT NULL," +
+            "cid TEXT NOT NULL DEFAULT ''," +
+            "msg_id INTEGER NOT NULL DEFAULT 0," +
+            "ts INTEGER NOT NULL," +
+            "sensitivity TEXT NOT NULL DEFAULT 'local-only')",
+        "CREATE INDEX IF NOT EXISTS idx_artifact_ts ON artifact(ts)",
         "PRAGMA user_version=3",
     )
 

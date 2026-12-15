@@ -72,12 +72,14 @@ class MemoryV3Test {
 
     @Test
     fun v3StatementsPinned() {
-        assertEquals(6, BotDdl.V3.size)
+        assertEquals(8, BotDdl.V3.size)
         assertTrue(BotDdl.V3[0].contains("ADD COLUMN until"))
         assertTrue(BotDdl.V3[1].contains("ADD COLUMN sensitivity") && BotDdl.V3[1].contains("local-only"))
         assertTrue(BotDdl.V3[3].contains("kind<>'note' AND kind<>'episode'"))
         assertTrue(BotDdl.V3[4].contains("ON facts(ts,val)") && BotDdl.V3[4].contains("kind='episode'"))
-        assertEquals("PRAGMA user_version=3", BotDdl.V3[5])
+        assertTrue(BotDdl.V3[5].contains("CREATE TABLE IF NOT EXISTS artifact("))
+        assertTrue(BotDdl.V3[6].contains("idx_artifact_ts") && BotDdl.V3[6].contains("artifact(ts)"))
+        assertEquals("PRAGMA user_version=3", BotDdl.V3[7])
     }
 
     /* ---------------- episode 追加语义 ---------------- */
@@ -222,7 +224,7 @@ class MemoryV3Test {
             while (cur != null && File(cur, "core/src/commonMain").listFiles() == null) cur = cur.parentFile
             cur ?: error("找不到 core/src/commonMain（cwd=${d}）")
         }
-        val re = Regex("""facts(\(\))?\.put\(""")
+        val re = Regex("""facts\??(\(\))?\??\.put\(""")
         val hits = HashMap<String, Int>()
         File(root, "core/src/commonMain").walkTopDown().filter { it.isFile && it.name.endsWith(".kt") }.forEach { f ->
             var n = 0
@@ -234,6 +236,7 @@ class MemoryV3Test {
                 "core/src/commonMain/kotlin/com/pocketorca/bot/core/tools/BuiltinTools.kt" to 1,
                 "core/src/commonMain/kotlin/com/pocketorca/bot/core/memo/FactExtractor.kt" to 1,
                 "core/src/commonMain/kotlin/com/pocketorca/bot/core/memo/MemoStore.kt" to 2,
+                "core/src/commonMain/kotlin/com/pocketorca/bot/core/memo/ArtifactStore.kt" to 1,
             ),
             hits,
             "FactStore.put 的新调用方必须走白名单评审（模型不得直写记忆；确定性通道=WriteIntent→remember 工具）",
