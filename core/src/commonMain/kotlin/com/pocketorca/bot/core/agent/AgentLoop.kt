@@ -9,7 +9,7 @@ import com.pocketorca.bot.core.json.parseJson
  *
  * 形态：请求(stream:true, tools) → 拼装 delta.tool_calls → finish_reason=tool_calls
  * 时逐个 ToolPort.call → 追加 assistant(tool_calls) + tool(tool_call_id, content) → 下一轮。
- * 护栏：MAX_ROUNDS=16；同工具同参连续 2 次熔断；停止在轮间与逐个工具间都检查。
+ * 护栏：MAX_ROUNDS=16；StuckDetector 卡死检测（D1-T2，同参重复第 4 次停 / 失败 3 次停 / 交替判停）；停止在轮间与逐个工具间都检查。
  */
 object AgentLoop {
 

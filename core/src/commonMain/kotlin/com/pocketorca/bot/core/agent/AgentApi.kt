@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
  *
  * 形态：请求(stream:true, tools) → 拼装 delta.tool_calls → finish_reason=tool_calls 时
  * 逐个 [ToolPort.call] → 追加 assistant(tool_calls) + tool(tool_call_id, content) → 下一轮；
- * 无 tool_calls 则结束。护栏：MAX_ROUNDS=16 / 同工具同参连续 2 次熔断 / 停止在轮间与逐个工具间检查。
+ * 无 tool_calls 则结束。护栏：MAX_ROUNDS=16 / StuckDetector 卡死检测（D1-T2）/ 停止在轮间与逐个工具间检查。
  *
  * 偏差（记 docs/BC-4-NOTE.md）：
  *  - 旧实现 new Thread(job).start()；新实现由调用方给 scope（Android 侧 Dispatchers.IO），
@@ -104,13 +104,11 @@ class AgentLoopRunner(
     private val ctxTokens: Int = 0,
     /** P0-2(1214)：记忆注入作用域（会话 cid）。 */
     private val scopeKey: String = "main",
+    /** D1-T2：卡死检测器（阈值可注入测试）。 */
+    private val stuckDetector: StuckDetector = StuckDetector(),
 ) {
 
-    private var lastCallSig: String? = null
-    private var sameCallStreak = 0
-
-    /** P0-2：同一 (tool,args) 签名被熔断的次数（收敛依据，交替刷同参也能停）。 */
-    private val strikeMap = HashMap<String, Int>()
+    /** D1-T2：卡死检测（替换旧 lastCallSig/sameCallStreak/strikeMap「连续同参」熔断）。 */
 
     /** 最近一轮模型正文（熔断/上限提前收工时用于动作断言）。 */
     private var lastAnswer = ""
@@ -203,21 +201,22 @@ class AgentLoopRunner(
 
                     emitTool("⟡ " + name + "(" + clip(args.toString(), 80) + ")")
 
-                    // 熔断：同工具同参连续 2 次；P0-2 收敛——同一签名被拦两次即停，不再发下一轮
-                    if (sameCall(name, args)) {
-                        val sig = name + "?" + args
-                        val strikes = (strikeMap[sig] ?: 0) + 1
-                        strikeMap[sig] = strikes
-                        val msg = "工具调用重复熔断：同一工具同一参数连续第二次，停止执行。请直接用已有信息回答，或换一种做法。"
-                        if (strikes >= 2) {
-                            emitTool("⟡ " + name + " — 同一调用已连续被拦 $strikes 次，停止工具循环。")
+                    // D1-T2：StuckDetector 卡死判定（替换旧「同参连拦 2 次」熔断；覆盖交替 A/B 绕过）
+                    when (val v = stuckDetector.beforeCall(name, argsRaw)) {
+                        is StuckDetector.Verdict.Stuck -> {
+                            emitTool("⟡ 检测到重复循环：" + v.reason + "，停止工具循环。")
                             auditFinal(lastAnswer, userText)
                             done(200, stats(tok, t0, lastPrompt))
                             return
                         }
-                        messages.put(toolMsg(tc.optString("id", ""), msg))
-                        emitTool("⟡ " + name + " — 熔断（同参已拦截 $strikes 次）")
-                        continue
+                        is StuckDetector.Verdict.RepeatBlocked -> {
+                            // 回放上次 observation 并标注；回放仍须 record 计数（8T 复核补钉）
+                            emitTool("⟡ " + name + " — 重复调用，复用上次结果")
+                            messages.put(toolMsg(tc.optString("id", ""), v.replayText + "（重复调用，复用上次结果）"))
+                            stuckDetector.record(name, argsRaw, v.replayText)
+                            continue
+                        }
+                        StuckDetector.Verdict.Ok -> {}
                     }
 
                     var slim: String
@@ -236,6 +235,13 @@ class AgentLoopRunner(
                     }
                     if (!AgentLoop.isToolFailure(slim)) successTools.add(name)
                     messages.put(toolMsg(tc.optString("id", ""), slim))
+                    // D1-T2：真执行后照常计数 + 交替判定（record 返回 Stuck 立即停）
+                    stuckDetector.record(name, argsRaw, slim)?.let { v ->
+                        emitTool("⟡ 检测到重复循环：" + v.reason + "，停止工具循环。")
+                        auditFinal(lastAnswer, userText)
+                        done(200, stats(tok, t0, lastPrompt))
+                        return
+                    }
                 }
             }
             emitTool("⟡ 已到工具轮数上限（" + maxRounds + " 轮），停止调用工具。")
@@ -308,15 +314,6 @@ class AgentLoopRunner(
         while (nid in usedCallIds) nid = nid + "_"
         usedCallIds.add(nid)
         return nid
-    }
-
-    private fun sameCall(name: String, args: JObj): Boolean {
-        val sig = name + "?" + args.toString()
-        if (sig == lastCallSig) sameCallStreak++ else {
-            lastCallSig = sig
-            sameCallStreak = 0
-        }
-        return sameCallStreak >= 1
     }
 
     private fun toolMsg(id: String?, content: String): JObj {

@@ -166,13 +166,49 @@ class AgentDisciplineTest {
     // ------------------------------------------------------ P0-2 熔断收敛
 
     @Test
-    fun repeatedSameCallConvergesWithinThreeRequests() {
-        // 模型一直用同工具同参刷：第 2 次被拦 +1，第 3 次被拦即停（不再发第 4 个请求）
-        val responses = List(5) { toolCall("{\"n\":1}") }
+    fun repeatedSameCallConvergesWithinFourRequests() {
+        // D1-T2：同参同结果——第 2 次真执行（探测进展），第 3 次起回放，第 4 次判 Stuck 停（≤4 个请求）
+        val responses = List(6) { toolCall("{\"n\":1}") }
         val h = Harness(responses, tool = { _, _ -> "ok" })
         h.run()
-        assertTrue(h.requests.size <= 3, "同参刷屏必须收敛，实际请求数=${h.requests.size}")
-        assertTrue(h.toolLines.any { it.contains("连续被拦 2 次") || it.contains("已连续被拦") }, "要点明熔断收敛: ${h.toolLines}")
+        assertTrue(h.requests.size <= 4, "同参刷屏必须收敛，实际请求数=${h.requests.size}")
+        assertTrue(h.toolLines.any { it.contains("复用上次结果") }, "回放路径要标注: ${h.toolLines}")
+        assertTrue(h.toolLines.any { it.contains("重复循环") }, "要点明卡死收敛: ${h.toolLines}")
+        assertEquals("200", h.doneStatus)
+    }
+
+    @Test
+    fun alternatingABCallsAreStopped() {
+        // D1-T2：A,B,A,B 交替（旧熔断完全拦不住）→ 4 个事件内判 Stuck，≤6 轮收敛
+        val responses = List(8) { i -> toolCall("{\"n\":${(i % 2) + 1}}") }
+        val h = Harness(responses, tool = { _, _ -> "ok" })
+        h.run()
+        assertTrue(h.requests.size <= 6, "交替刷屏必须收敛，实际请求数=${h.requests.size}")
+        assertTrue(h.toolLines.any { it.contains("重复循环") }, "要点明交替卡死: ${h.toolLines}")
+        assertEquals("200", h.doneStatus)
+    }
+
+    @Test
+    fun sameCallWithProgressingObservationIsNotBlocked() {
+        // D1-T2：同工具同参但 observation 每次不同（有进展）→ 不熔断，正常走到轮数上限
+        val responses = List(4) { toolCall("{\"n\":1}") }
+        val calls = AtomicInteger(0)
+        val h = Harness(responses, tool = { _, _ -> "结果-" + calls.incrementAndGet() }, maxRounds = 3)
+        h.run()
+        assertTrue(h.toolLines.none { it.contains("重复循环") }, "有进展不许熔断: ${h.toolLines}")
+        assertTrue(h.toolLines.any { it.contains("已到工具轮数上限") }, "由轮数上限收敛: ${h.toolLines}")
+    }
+
+    @Test
+    fun repeatedFailingCallStopsWithRetryHint() {
+        // D1-T2：失败重复走 errorRepeatLimit=3，停且提示不重复刷
+        val responses = List(6) { calcCall("{\"expr\":\"1+1\"}") }
+        val h = Harness(responses, tool = { _, _ -> "工具「calc」执行出错：磁盘已满" })
+        h.run()
+        assertTrue(h.requests.size <= 4, "失败重复必须收敛，实际请求数=${h.requests.size}")
+        assertTrue(h.toolLines.any { it.contains("重复循环") }, "要点明失败卡死: ${h.toolLines}")
+        assertTrue(h.requests[1].contains("已自动重试 1 次仍失败"), "重试提示要如实反馈给模型")
+        assertEquals("200", h.doneStatus)
     }
 
     // ------------------------------------------------------ P0-1 谎报改写
