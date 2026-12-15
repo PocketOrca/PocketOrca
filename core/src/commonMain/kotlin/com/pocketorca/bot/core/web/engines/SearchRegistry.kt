@@ -14,38 +14,59 @@ import com.pocketorca.bot.core.web.WebSearchPort
  * BLOCKED / UNAVAILABLE / TIMEOUT / 空结果）→ 下一层；全败抛最后一个错误
  * （无任何错误记录时 SEARCH_UNAVAILABLE）。
  */
-class SearchRegistry(private val layers: List<Layer>) : WebSearchPort {
+class SearchRegistry(
+    private val layers: List<Layer>,
+    /** 可注入时钟（熔断冷却判定用）；默认单调时钟，存量用法零改动。 */
+    private val nowMs: () -> Long = DEFAULT_NOW,
+) : WebSearchPort {
 
     /** 一层注册；engine 为 null = 未配置，直接跳过（如 L4 自定义端点没填）。 */
     data class Layer(val name: String, val engine: WebSearchPort?)
+
+    /** 熔断器：连续 [FAIL_THRESHOLD] 次质量失败（空/无关/异常统一计数）→ 冷却期内跳过。 */
+    private val health = EngineHealth()
 
     override suspend fun search(query: String, limit: Int): List<SearchHit> {
         var last: WebLookupError? = null
         for (l in layers) {
             val engine = l.engine ?: continue
+            if (health.skip(l.name, nowMs())) continue
             try {
                 val hits = engine.search(query, limit)
                 if (hits.isEmpty()) {
                     last = WebLookupError(WebErrors.SEARCH_EMPTY, "「${l.name}」无结果")
+                    health.fail(l.name, nowMs())
                     continue
                 }
                 // vc51：相关性硬校验——Bing/百度都会返回垃圾而不报错（1215 实测：字典页/
                 // 反馈页/白酒广告），「有结果」不等于「相关」；垃圾不允许当选，走下一层。
                 if (!relevant(query, hits)) {
                     last = WebLookupError(WebErrors.SEARCH_EMPTY, "「${l.name}」结果与查询无关")
+                    health.fail(l.name, nowMs())
                     continue
                 }
+                health.success(l.name)
                 return hits
             } catch (e: WebLookupError) {
                 last = e
+                health.fail(l.name, nowMs())
             } catch (t: Throwable) {
                 last = WebLookupError(WebErrors.SEARCH_UNAVAILABLE, "「${l.name}」不可用：" + (t.message ?: t::class.simpleName))
+                health.fail(l.name, nowMs())
             }
         }
         throw last ?: WebLookupError(WebErrors.SEARCH_UNAVAILABLE, "所有搜索源都不可用")
     }
 
     companion object {
+
+        /** 默认时钟：进程启动起的单调毫秒（commonMain 无 System.currentTimeMillis）。 */
+        private val DEFAULT_CLOCK = kotlin.time.TimeSource.Monotonic.markNow()
+        private val DEFAULT_NOW = { DEFAULT_CLOCK.elapsedNow().inWholeMilliseconds }
+
+        /** 熔断参数（vc53）：连续失败阈值 / 冷却时长。 */
+        const val FAIL_THRESHOLD = 2
+        const val COOLDOWN_MS = 600_000L
 
         /**
          * 相关性硬校验（纯函数，vc51）：查询里存在 ≥3 字的中文片段或 ≥2 字母的英文词，
@@ -71,3 +92,32 @@ class SearchRegistry(private val layers: List<Layer>) : WebSearchPort {
         }
     }
 }
+
+/**
+ * 引擎健康度熔断（vc53）：每层独立计连续质量失败次数（空结果 / 相关性不过 /
+ * 抛错三类统一计数——「返回 200 但全是垃圾」与 HTTP 异常同等对待，vc50 的教训）。
+ * 连续 [SearchRegistry.FAIL_THRESHOLD] 次失败 → 冷却 [SearchRegistry.COOLDOWN_MS]
+ * 内跳过该层；冷却过期放行一次探测；任何一次成功即清零。纯类可离线单测。
+ */
+class EngineHealth {
+    private val consecutive = HashMap<String, Int>()
+    private val lastFailAt = HashMap<String, Long>()
+
+    /** 是否应在本次调用跳过该层（冷却期内且失败计数未清）。 */
+    fun skip(name: String, nowMs: Long): Boolean {
+        val c = consecutive[name] ?: return false
+        if (c < SearchRegistry.FAIL_THRESHOLD) return false
+        return nowMs - (lastFailAt[name] ?: 0L) < SearchRegistry.COOLDOWN_MS
+    }
+
+    fun success(name: String) {
+        consecutive.remove(name)
+        lastFailAt.remove(name)
+    }
+
+    fun fail(name: String, nowMs: Long) {
+        consecutive[name] = (consecutive[name] ?: 0) + 1
+        lastFailAt[name] = nowMs
+    }
+}
+

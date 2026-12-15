@@ -94,6 +94,14 @@ class AgentChatService(
                 "baidu",
                 com.pocketorca.bot.core.web.engines.BaiduEngine(client),
             ),
+            // vc53(1215)：新增搜狗移动层——m.sogou.com 免 key 直连实测可用（1213 判死的是
+            // 桌面端 302 反爬墙，移动端数据岛 JSON 干净可解析且自带发布日期）；中英品牌名
+            // 不一致（海康↔Hikvision）实测能接上，补 vc51 硬校验已知误杀盲区；与百度是
+            // 不同上游索引（腾讯系），failover 才有真冗余。
+            com.pocketorca.bot.core.web.engines.SearchRegistry.Layer(
+                "sogou",
+                com.pocketorca.bot.core.web.engines.SogouEngine(client),
+            ),
             com.pocketorca.bot.core.web.engines.SearchRegistry.Layer(
                 "bing",
                 com.pocketorca.bot.core.web.engines.BingEngine(client),
