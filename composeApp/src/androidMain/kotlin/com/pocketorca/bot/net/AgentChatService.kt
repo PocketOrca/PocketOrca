@@ -87,13 +87,16 @@ class AgentChatService(
      */
     private val webSearchPort = com.pocketorca.bot.core.web.engines.SearchRegistry(
         listOf(
-            com.pocketorca.bot.core.web.engines.SearchRegistry.Layer(
-                "bing",
-                com.pocketorca.bot.core.web.engines.BingEngine(client),
-            ),
+            // vc48(1215)：Bing 降为第二层——1215 实测 cn.bing.com 中文分词崩坏，
+            // 「本泽马 现状」等实体+属性查询返回单字「本」字典页（引号无效），且返回
+            // 垃圾结果不抛错、failover 永不触发；Baidu 移动 UA 同查询实测命中相关新闻。
             com.pocketorca.bot.core.web.engines.SearchRegistry.Layer(
                 "baidu",
                 com.pocketorca.bot.core.web.engines.BaiduEngine(client),
+            ),
+            com.pocketorca.bot.core.web.engines.SearchRegistry.Layer(
+                "bing",
+                com.pocketorca.bot.core.web.engines.BingEngine(client),
             ),
             com.pocketorca.bot.core.web.engines.SearchRegistry.Layer(
                 "ddg",
