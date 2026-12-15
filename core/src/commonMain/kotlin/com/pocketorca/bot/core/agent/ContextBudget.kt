@@ -46,6 +46,26 @@ object ContextBudget {
     fun placeholder(omittedTurns: Int): String =
         PREFIX + "早期对话已省略 " + omittedTurns + " 轮（超出上下文窗口），请基于最近的对话继续。"
 
+    /* ---------------- M3：工具回执的预算检查（原文回读走这里） ---------------- */
+
+    /** 工具原文回执单次预算（tok）。超了尾部截断并说明。 */
+    const val TOOL_TEXT_TOKENS = 900
+
+    fun estTokens(s: String?): Int = com.pocketorca.bot.core.memo.MemoLogic.estTokens(s)
+
+    /** 按 tok 预算截断（保留前缀）；返回 (文本, 是否截断)。 */
+    fun clipToTokens(text: String, budget: Int): Pair<String, Boolean> {
+        if (budget <= 0) return "" to text.isNotEmpty()
+        if (estTokens(text) <= budget) return text to false
+        var lo = 0
+        var hi = text.length
+        while (lo < hi) {
+            val mid = (lo + hi + 1) / 2
+            if (estTokens(text.substring(0, mid)) <= budget) lo = mid else hi = mid - 1
+        }
+        return text.substring(0, lo) to true
+    }
+
     /** D1-T4：输出预留随窗口缩放。 */
     fun reserveFor(windowTokens: Int): Int =
         minOf(maxOf(RESERVE_MIN, windowTokens / 5), RESERVE_MAX)

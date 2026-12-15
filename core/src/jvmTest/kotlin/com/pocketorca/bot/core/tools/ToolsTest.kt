@@ -36,9 +36,9 @@ class ToolsTest {
 
     @Test
     fun registryExposesFiveToolsInOrder() = runBlocking {
-        assertEquals(listOf("now", "calc", "note", "remember", "recall_chat"), registry.names())
+        assertEquals(listOf("now", "calc", "note", "remember", "recall_chat", "read_chat"), registry.names())
         val tools = registry.toolsJson()
-        assertEquals(5, tools.length())
+        assertEquals(6, tools.length())
         val first = tools.optJSONObject(0)!!
         assertEquals("function", first.optString("type"))
         assertEquals("now", first.optJSONObject("function")!!.optString("name"))

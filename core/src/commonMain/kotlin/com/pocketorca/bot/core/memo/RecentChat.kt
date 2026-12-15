@@ -76,6 +76,82 @@ object RecentChat {
         return sb.toString()
     }
 
+    /* ---------------- M3：wantRaw 原文窗口（问历史类问句时用） ---------------- */
+
+    /** 原文窗口总预算（tok，含首尾说明）。 */
+    const val WINDOW_TOKENS = 250
+
+    /** 窗口半径（前后各几条）。 */
+    const val WINDOW_AROUND = 3
+
+    /**
+     * 吸收 wantRaw 语义：问历史类问句时，从 recall 命中取 top1（最新）那组，
+     * 组一个 ≤250 tok 的原文窗口块（替代 8×80 碎片块）。
+     * 非问历史问句 / 拆不出实词 / 无命中 → null（调用方回落 [build]）。
+     */
+    fun buildRawWindow(
+        chat: ChatStore,
+        query: String?,
+        excludeCid: String?,
+        tz: TimeZone = TimeZone.currentSystemDefault(),
+        nowMs: Long = 0L,
+    ): String? {
+        val q = Norm.text(query ?: "").jtrim()
+        if (q.isEmpty() || !isRecallQuestion(q)) return null
+        val terms = Recall.parse(q, if (nowMs > 0) nowMs else Clock.System.now().toEpochMilliseconds()).terms
+        if (terms.isEmpty()) return null
+        val cands = LinkedHashMap<Long, ChatStore.MsgHit>()
+        for (t in terms) {
+            for (h in chat.searchHits(t, 20)) cands[h.id] = h
+        }
+        if (cands.isEmpty()) return null
+        // 优先其他会话（本块定位是「跨会话记忆」），没有才用同会话
+        val hit = cands.values.filter { it.cid != excludeCid }.maxByOrNull { it.ts }
+            ?: cands.values.maxByOrNull { it.ts } ?: return null
+        val turns = chat.neighborhood(hit.cid, hit.id, WINDOW_AROUND, WINDOW_AROUND)
+        if (turns.isEmpty()) return null
+        val head = HEAD + "以下是与当前问题相关的历史对话原文窗口（会话 chat/" + hit.cid + "，命中消息 #" + hit.id + "）：\n"
+        val tail = "\n回答「之前说过什么」只能依据上面原文；原文没写就如实说没查到，不要联想编造。" +
+            "需要更多上下文时调用 read_chat{cid, msg_id}，或 recall_chat。"
+        val clipNote = "（窗口已按 " + WINDOW_TOKENS + " tok 预算截断）\n"
+        val budget = WINDOW_TOKENS - MemoLogic.estTokens(head) - MemoLogic.estTokens(tail) - MemoLogic.estTokens(clipNote)
+        if (budget <= 0) return null
+        val sb = StringBuilder()
+        var used = 0
+        var kept = 0
+        var clippedAny = false
+        for (t in turns) {
+            if ((t.role != "user" && t.role != "assistant") || t.content.isBlank()) continue
+            val who = if (t.role == "user") "用户" else "助手"
+            val line = "- [" + shortTime(t.ts, tz) + "] " + who + "：" + t.content + "\n"
+            val cost = MemoLogic.estTokens(line)
+            if (used + cost <= budget) {
+                sb.append(line)
+                used += cost
+                kept++
+            } else {
+                val room = budget - used
+                if (room > 8) {
+                    var lo = 0
+                    var hi = line.length
+                    while (lo < hi) {
+                        val mid = (lo + hi + 1) / 2
+                        if (MemoLogic.estTokens(line.substring(0, mid)) <= room) lo = mid else hi = mid - 1
+                    }
+                    if (lo > 12) {
+                        sb.append(line.substring(0, lo)).append("…\n")
+                        kept++
+                    }
+                }
+                clippedAny = true
+                break
+            }
+        }
+        if (kept == 0) return null
+        val body = head + sb.toString() + (if (clippedAny) clipNote else "") + tail
+        return if (MemoLogic.estTokens(body) <= WINDOW_TOKENS) body else null
+    }
+
     /** 相关性门控：问历史→全量最近；否则按实词过滤，无命中返回空。 */
     private fun pickByQuery(
         base: List<MemoryWindows.Turn>,

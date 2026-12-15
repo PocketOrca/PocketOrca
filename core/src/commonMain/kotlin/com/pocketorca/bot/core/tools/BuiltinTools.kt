@@ -41,6 +41,7 @@ object BuiltinTools {
         noteTool(files, now, tz),
         rememberTool(facts, now),
         recallChatTool(chat, tz),
+        readChatTool(chat, artifacts, tz),
         artifacts?.let { saveArtifactTool(it) },
         artifacts?.let { listArtifactsTool(it) },
         artifacts?.let { readArtifactTool(it) },
@@ -225,16 +226,15 @@ object BuiltinTools {
                     // 全虚词：直接给最近对话兜底，别让模型空手编造。
                     "关键词「$query」太笼统，查不到具体内容。最近的对话是：\n" + recentLines(chat, tz, 5)
                 } else {
-                    val scored = LinkedHashMap<String, Pair<Hit, Int>>()
+                    val scored = LinkedHashMap<Long, Pair<ChatStore.MsgHit, Int>>()
                     for (k in keys) {
-                        for (h in parseHits(chat.search(k, LIST_LIMIT))) {
-                            val id = h.ts.toString() + "|" + h.role + "|" + h.content
-                            val old = scored[id]
-                            scored[id] = if (old == null) (h to 1) else (old.first to old.second + 1)
+                        for (h in chat.searchHits(k, LIST_LIMIT)) {
+                            val old = scored[h.id]
+                            scored[h.id] = if (old == null) (h to 1) else (old.first to old.second + 1)
                         }
                     }
                     val hits = scored.values
-                        .sortedWith(compareByDescending<Pair<Hit, Int>> { it.second }.thenByDescending { it.first.ts })
+                        .sortedWith(compareByDescending<Pair<ChatStore.MsgHit, Int>> { it.second }.thenByDescending { it.first.ts })
                         .map { it.first }
                         .let { dedupeByContent(it) }
                         .take(LIST_LIMIT)
@@ -246,8 +246,11 @@ object BuiltinTools {
                         for (h in hits) {
                             val who = if (h.role == "user") "用户" else "助手"
                             val text = if (h.content.length > 160) h.content.take(160) + "…" else h.content
-                            sb.append("- [").append(shortTime(h.ts, tz)).append("] ").append(who).append("：").append(text).append('\n')
+                            // M3：每条命中附指针 chat/<cid>#<msgId>（可被 read_chat 解析回原文）
+                            sb.append("- [").append(shortTime(h.ts, tz)).append("] chat/").append(h.cid).append('#')
+                                .append(h.id).append(' ').append(who).append("：").append(text).append('\n')
                         }
+                        sb.append("（文本截断至 160 字；要完整原文调用 read_chat{cid, msg_id}）\n")
                         sb.toString().trimEnd()
                     }
                 }
@@ -375,30 +378,34 @@ object BuiltinTools {
                 ReadStatus.OK -> {
                     val text = out.text
                     val from = if (offset < 0) 0 else offset
-                    if (from >= text.length) {
+                    val body = if (from >= text.length) {
                         "已到末尾（全文 " + text.length + " 字）。"
                     } else {
                         val end = minOf(text.length, from + com.pocketorca.bot.core.memo.ArtifactStore.MAX_READ_CHARS)
-                        val body = text.substring(from, end)
+                        val part = text.substring(from, end)
                         if (end < text.length) {
-                            body + "\n（已截断：全文 " + text.length + " 字，当前 offset=" + from +
+                            part + "\n（已截断：全文 " + text.length + " 字，当前 offset=" + from +
                                 "；继续读请调用 read_artifact(id=" + id + ", offset=" + end + ")）"
                         } else {
-                            body
+                            part
                         }
                     }
+                    // M3：原文里若引用别的产物（artifact:<id>）→ 附「可 read_artifact」提示
+                    val sb = StringBuilder(body)
+                    for (ref in artifactRefs(text, excludeId = id)) {
+                        sb.append('\n').append(artifactHintLine(ref, artifacts))
+                    }
+                    sb.toString()
                 }
             }
         },
     )
 
-    private class Hit(val role: String, val content: String, val ts: Long)
-
     /** P2-4：同一句话在 5 分钟窗内重复出现（回填/重发造成）只留一条；不动库，只在检索侧去重。 */
     private const val DEDUPE_WINDOW_MS = 5 * 60 * 1000L
 
-    private fun dedupeByContent(hits: List<Hit>): List<Hit> {
-        val out = ArrayList<Hit>(hits.size)
+    private fun dedupeByContent(hits: List<ChatStore.MsgHit>): List<ChatStore.MsgHit> {
+        val out = ArrayList<ChatStore.MsgHit>(hits.size)
         for (h in hits) {
             val dup = out.any { it.content == h.content && kotlin.math.abs(it.ts - h.ts) <= DEDUPE_WINDOW_MS }
             if (!dup) out.add(h)
@@ -406,17 +413,93 @@ object BuiltinTools {
         return out
     }
 
-    private fun parseHits(json: String): List<Hit> {
-        val arr = try {
-            parseJson(json) as? com.pocketorca.bot.core.json.JArr
-        } catch (_: Throwable) {
-            null
-        } ?: return emptyList()
-        val out = ArrayList<Hit>(arr.length())
-        for (i in 0 until arr.length()) {
-            val o: JObj = arr.optJSONObject(i) ?: continue
-            out.add(Hit(o.optString("role", ""), o.optString("content", ""), o.opt("ts") as? Long ?: 0L))
+    /* ------------------------- M3：read_chat（邻域原文） ------------------------- */
+
+    private val ARTIFACT_PTR = Regex("artifact:(\\d+)")
+
+    /** 文本里出现的 artifact:<id> 指针 → 去重后的 id 列表（排除 excludeId）。 */
+    internal fun artifactRefs(text: String?, excludeId: Long = -1L): List<Long> {
+        val out = ArrayList<Long>()
+        if (text == null) return out
+        for (m in ARTIFACT_PTR.findAll(text)) {
+            val id = m.groupValues[1].toLongOrNull() ?: continue
+            if (id != excludeId && id !in out) out.add(id)
         }
         return out
     }
+
+    /** 产物联动提示行：该轮/该产物含 artifact 指针 → 附「可 read_artifact」。 */
+    internal fun artifactHintLine(id: Long, artifacts: com.pocketorca.bot.core.memo.ArtifactStore?): String {
+        val title = try {
+            artifacts?.byId(id)?.title ?: ""
+        } catch (_: Throwable) {
+            ""
+        }
+        return if (title.isEmpty()) {
+            "（另有产物 artifact:" + id + "，可 read_artifact(id=" + id + ")）"
+        } else {
+            "（该轮有产物「" + title + "」（artifact:" + id + "），可 read_artifact(id=" + id + ")）"
+        }
+    }
+
+    fun readChatTool(
+        chat: ChatStore?,
+        artifacts: com.pocketorca.bot.core.memo.ArtifactStore?,
+        tz: TimeZone = TimeZone.currentSystemDefault(),
+    ): ToolSpec = ToolSpec(
+        name = "read_chat",
+        description = "读取某条历史消息附近的完整原文。cid/msg_id 来自 recall_chat 的指针 chat/<cid>#<msg_id>；around 是前后各取几条（默认 4，最多 12）。",
+        parameters = schema(
+            mapOf(
+                "cid" to ("string" to "会话 id（指针 # 前那段），留空=main"),
+                "msg_id" to ("integer" to "消息 id（指针 # 后数字）"),
+                "around" to ("integer" to "前后各取几条，默认 4，最多 12"),
+            ),
+            listOf("msg_id"),
+        ),
+        handler = { args ->
+            val id = (args.opt("msg_id") as? Number)?.toLong()
+                ?: args.optString("msg_id", "").trim().toLongOrNull()
+                ?: throw ToolFailure("请提供 msg_id 参数（recall_chat 指针里 # 后面的数字）。")
+            val cid = args.optString("cid", "").trim()
+            val around = ((args.opt("around") as? Number)?.toInt()
+                ?: args.optString("around", "").trim().toIntOrNull() ?: 4).coerceIn(0, 12)
+            if (chat == null) {
+                "聊天记录不可用（数据库未就绪）。"
+            } else {
+                val anchor = chat.hitById(id)
+                if (anchor == null) {
+                    throw ToolFailure("没有 id=$id 的历史消息。")
+                } else if (cid.isNotEmpty() && cid != anchor.cid) {
+                    throw ToolFailure("消息 $id 在会话 chat/${anchor.cid} 里，不在 chat/$cid。")
+                } else {
+                    val turns = chat.neighborhood(anchor.cid, id, around, around)
+                    val sb = StringBuilder()
+                    for (t in turns) {
+                        val who = if (t.role == "user") "用户" else "助手"
+                        sb.append(if (t.id == id) "▶ " else "- ").append("[")
+                            .append(shortTime(t.ts, tz)).append("] chat/").append(anchor.cid).append('#')
+                            .append(t.id).append(' ').append(who).append("：").append(t.content).append('\n')
+                    }
+                    val (body, clipped) = com.pocketorca.bot.core.agent.ContextBudget.clipToTokens(
+                        sb.toString().trimEnd(),
+                        com.pocketorca.bot.core.agent.ContextBudget.TOOL_TEXT_TOKENS,
+                    )
+                    val out = StringBuilder(body)
+                    if (clipped) {
+                        out.append("\n（已截断：超出上下文预算 ")
+                            .append(com.pocketorca.bot.core.agent.ContextBudget.TOOL_TEXT_TOKENS)
+                            .append(" tok；可减小 around 或改用更近的 msg_id）")
+                    }
+                    // 原文与产物联动：窗口内出现 artifact:<id> → 附提示
+                    for (t in turns) {
+                        for (aid in artifactRefs(t.content)) {
+                            out.append('\n').append(artifactHintLine(aid, artifacts))
+                        }
+                    }
+                    out.toString()
+                }
+            }
+        },
+    )
 }

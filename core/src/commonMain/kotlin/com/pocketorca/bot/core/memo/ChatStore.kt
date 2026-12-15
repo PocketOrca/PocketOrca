@@ -216,6 +216,97 @@ class ChatStore(
         return out.toString()
     }
 
+    /* ---------------- M3：指针检索与邻域原文（新 API，不动旧 JSON 形态） ---------------- */
+
+    /** 检索命中（带 id/cid，供 chat/<cid>#<id> 指针与 read_chat 回读）。 */
+    class MsgHit {
+        var id: Long = 0L
+        var cid: String = ""
+        var role: String = ""
+        var content: String = ""
+        var ts: Long = 0L
+    }
+
+    /** LIKE 检索（同 [search] 语义，最新在前），返回带 cid 的命中列表。 */
+    fun searchHits(q: String?, limit: Int): List<MsgHit> {
+        val kw = q?.jtrim() ?: ""
+        if (kw.isEmpty()) return emptyList()
+        val lim = if (limit <= 0) 50 else minOf(limit, 200)
+        val esc = kw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        return try {
+            db.query(
+                "SELECT id,cid,role,content,ts FROM msg WHERE content LIKE ? ESCAPE '\\' " +
+                    "ORDER BY id DESC LIMIT $lim",
+                listOf("%" + esc + "%"),
+            ) { cur ->
+                MsgHit().apply {
+                    id = cur.long(0)
+                    cid = cur.str(1)
+                    role = cur.str(2)
+                    content = cur.str(3)
+                    ts = cur.long(4)
+                }
+            }
+        } catch (t: Throwable) {
+            emptyList()
+        }
+    }
+
+    /** 按 id 取一条消息（不在该会话则 null）。 */
+    fun hitById(id: Long, cid: String? = null): MsgHit? = try {
+        val c = cid?.trim().orEmpty()
+        if (c.isEmpty()) {
+            db.query("SELECT id,cid,role,content,ts FROM msg WHERE id=? LIMIT 1", listOf(id)) { cur ->
+                MsgHit().apply {
+                    this.id = cur.long(0)
+                    this.cid = cur.str(1)
+                    role = cur.str(2)
+                    content = cur.str(3)
+                    ts = cur.long(4)
+                }
+            }.firstOrNull()
+        } else {
+            db.query(
+                "SELECT id,cid,role,content,ts FROM msg WHERE id=? AND cid=? LIMIT 1",
+                listOf(id, c),
+            ) { cur ->
+                MsgHit().apply {
+                    this.id = cur.long(0)
+                    this.cid = cur.str(1)
+                    role = cur.str(2)
+                    content = cur.str(3)
+                    ts = cur.long(4)
+                }
+            }.firstOrNull()
+        }
+    } catch (t: Throwable) {
+        null
+    }
+
+    /**
+     * 按 id 邻域（升序）：anchor 之前 before 条 + anchor + 之后 after 条。
+     * 用「同 cid 内 id 顺序」取邻域（不假设 id 连续——跨会话 id 交错）。
+     */
+    fun neighborhood(cid: String?, anchorId: Long, before: Int, after: Int): List<MemoryWindows.Turn> {
+        val c = cid(cid)
+        val out = ArrayList<MemoryWindows.Turn>()
+        try {
+            val head = db.query(
+                "SELECT id,cid,role,content,ts FROM msg WHERE cid=? AND id<=? ORDER BY id DESC LIMIT ?",
+                listOf(c, anchorId.toString(), (maxOf(0, before) + 1).toString()),
+            ) { cur -> MemoryWindows.Turn(cur.long(0), cur.str(1), cur.str(2), cur.str(3), cur.long(4)) }
+            for (i in head.indices.reversed()) out.add(head[i])
+            if (after > 0) {
+                val tail = db.query(
+                    "SELECT id,cid,role,content,ts FROM msg WHERE cid=? AND id>? ORDER BY id ASC LIMIT ?",
+                    listOf(c, anchorId.toString(), after.toString()),
+                ) { cur -> MemoryWindows.Turn(cur.long(0), cur.str(1), cur.str(2), cur.str(3), cur.long(4)) }
+                out.addAll(tail)
+            }
+        } catch (t: Throwable) {
+        }
+        return out
+    }
     /** org.json JSONObject：列缺失时兜底 0（旧库列默认 0）。 */
     private fun row(cur: com.pocketorca.bot.core.db.Row): JObj = JObj()
         .put("id", cur.long(0))
