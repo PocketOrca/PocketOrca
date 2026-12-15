@@ -164,6 +164,9 @@ class AgentLoopRunner(
                 // 注入块必须参与预算计算（旧顺序 inject 在 trim 之后，注入块不计入预算）
                 AgentLoop.compactToolHistory(messages)
                 memory?.inject(messages, scopeKey)
+                // M5：注入类（memo 块/历史窗口/产物回读/技能）合计 ≤950 tok，超了按优先级裁
+                val freed = ContextBudget.fitInjections(messages)
+                if (freed > 0) emitTool("⟡ 注入合计超 " + ContextBudget.INJECT_BUDGET + " tok，已按优先级裁剪（释放 " + freed + " tok）")
                 if (ctxTokens > 0) {
                     val omitted = ContextBudget.trim(messages, ctxTokens)
                     if (omitted > 0) emitTool("⟡ 上下文已裁剪：省略 $omitted 轮早期对话")

@@ -102,6 +102,9 @@ class MemoStore(
         }
     }
 
+    /** M5：便签过期过滤开关（默认 on；测试可翻转校验注入恢复）。 */
+    fun expireFilterOn(): Boolean = flag("memoExpireFilter")
+
     private fun flag(key: String): Boolean {
         val p = prefs ?: return true
         return try {
@@ -250,8 +253,8 @@ class MemoStore(
             val rows = facts().noteRows(4)
             val nowMs = now()
             for (r in rows) {
-                // M1(1215)：过期便签（until>0 且已过）默认不注入
-                if (r.until > 0 && nowMs > r.until) continue
+                // M1(1215)：过期便签（until>0 且已过）默认不注入；M5：开关 memo.expireFilter 可翻转
+                if (expireFilterOn() && r.until > 0 && nowMs > r.until) continue
                 val line = FactLogic.line(r)
                 if (line.jtrim().isNotEmpty()) out.add(line)
             }

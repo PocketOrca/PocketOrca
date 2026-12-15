@@ -46,8 +46,8 @@ android {
         applicationId = "com.pocketorca.bot"
         minSdk = 29
         targetSdk = 36
-        versionCode = 44
-        versionName = "0.1.0"
+        versionCode = 45
+        versionName = "0.1.1"
     }
 
     buildTypes {

@@ -51,6 +51,148 @@ object ContextBudget {
     /** 工具原文回执单次预算（tok）。超了尾部截断并说明。 */
     const val TOOL_TEXT_TOKENS = 900
 
+    /* ---------------- M5：注入预算统一（memo/历史窗口/产物回读/技能 合计 ≤950 tok） ---------------- */
+
+    /** 注入类消息合计预算（tok）。超了按保留优先级裁：事实 > 便签 > 历史窗口 > 产物回读 > 技能。 */
+    const val INJECT_BUDGET = 950
+
+    private const val SKILL_CUT_NOTE = "\n（技能正文已按注入预算截断）"
+    private const val HISTORY_CUT_NOTE = "\n（历史窗口已按注入预算截断，可用 read_chat 取原文）"
+    private const val READBACK_CUT_NOTE = "\n（回读内容已按注入预算截断）"
+
+    /** 注入类消息：memo 块 / 历史窗口块 / 技能块 / role=tool 回读结果。 */
+    private fun isInjectionMessage(role: String, content: String): Boolean =
+        role == "tool" ||
+            com.pocketorca.bot.core.memo.InjectLogic.isBlockText(content) ||
+            content.startsWith(com.pocketorca.bot.core.memo.RecentChat.HEAD) ||
+            content.startsWith(com.pocketorca.bot.core.skills.Skills.INJECT_PREFIX)
+
+    fun injectTokens(messages: JArr?): Int {
+        if (messages == null) return 0
+        var t = 0
+        for (i in 0 until messages.length()) {
+            val m = messages.optJSONObject(i) ?: continue
+            val role = m.optString("role", "")
+            val c = m.optString("content", "")
+            if (isInjectionMessage(role, c)) t += estTokens(c)
+        }
+        return t
+    }
+
+    /**
+     * 把注入类消息合计裁到 [budget] tok 以内，返回释放的 tok 数（0＝未超、未动）。
+     * 裁减顺序（最低保留优先级先裁）：
+     *  1. 技能块：只裁正文尾巴（保留前缀与步骤骨架）；
+     *  2. 历史窗口块：尾部截断，裁到 24 tok 以下整块删除；
+     *  3. 产物回读（role=tool）：尾部截断，裁到 16 tok 以下整块删除；
+     *  4. memo 块 [备忘] 段（便签）：整段去掉；
+     *  5. memo 块其余（事实/经历/设定）：兜底尾部截断（保留块头与 </memo>）。
+     */
+    fun fitInjections(messages: JArr?, budget: Int = INJECT_BUDGET): Int {
+        if (messages == null) return 0
+        val before = injectTokens(messages)
+        if (before <= budget) return 0
+        var over = before - budget
+
+        // 1 技能：只裁正文尾巴
+        for (i in 0 until messages.length()) {
+            if (over <= 0) break
+            val m = messages.optJSONObject(i) ?: continue
+            val c = m.optString("content", "")
+            if (!c.startsWith(com.pocketorca.bot.core.skills.Skills.INJECT_PREFIX)) continue
+            val t = estTokens(c)
+            val minKeep = estTokens(com.pocketorca.bot.core.skills.Skills.INJECT_PREFIX) + 40
+            val target = maxOf(minKeep, t - over - estTokens(SKILL_CUT_NOTE))
+            if (target >= t) continue
+            val cut = clipToTokens(c, target).first.trimEnd() + SKILL_CUT_NOTE
+            m.put("content", cut)
+            over = injectTokens(messages) - budget
+        }
+
+        // 2 历史窗口：尾部截断，太短就整块删
+        for (i in 0 until messages.length()) {
+            if (over <= 0) break
+            val m = messages.optJSONObject(i) ?: continue
+            val c = m.optString("content", "")
+            if (!c.startsWith(com.pocketorca.bot.core.memo.RecentChat.HEAD)) continue
+            val t = estTokens(c)
+            val target = t - over - estTokens(HISTORY_CUT_NOTE)
+            if (target < 24) {
+                m.put("content", "【系统注入·历史对话】（已按注入预算省略）")
+            } else {
+                m.put("content", clipToTokens(c, target).first.trimEnd() + HISTORY_CUT_NOTE)
+            }
+            over = injectTokens(messages) - budget
+        }
+
+        // 3 产物回读（role=tool）：尾部截断，太短就整块删
+        for (i in 0 until messages.length()) {
+            if (over <= 0) break
+            val m = messages.optJSONObject(i) ?: continue
+            if (m.optString("role", "") != "tool") continue
+            val c = m.optString("content", "")
+            val t = estTokens(c)
+            if (t <= 8) continue
+            val target = t - over - estTokens(READBACK_CUT_NOTE)
+            if (target < 16) {
+                m.put("content", "（回读内容已按注入预算省略）")
+            } else {
+                m.put("content", clipToTokens(c, target).first.trimEnd() + READBACK_CUT_NOTE)
+            }
+            over = injectTokens(messages) - budget
+        }
+
+        // 4 memo 块 [备忘] 段（便签）整段去掉
+        for (i in 0 until messages.length()) {
+            if (over <= 0) break
+            val m = messages.optJSONObject(i) ?: continue
+            val c = m.optString("content", "")
+            if (!com.pocketorca.bot.core.memo.InjectLogic.isBlockText(c)) continue
+            val stripped = stripSection(c, "[备忘]")
+            if (stripped != c) {
+                m.put("content", stripped)
+                over = injectTokens(messages) - budget
+            }
+        }
+
+        // 5 事实兜底：memo 块尾部截断（保留块头与 </memo>）
+        for (i in 0 until messages.length()) {
+            if (over <= 0) break
+            val m = messages.optJSONObject(i) ?: continue
+            val c = m.optString("content", "")
+            if (!com.pocketorca.bot.core.memo.InjectLogic.isBlockText(c)) continue
+            val t = estTokens(c)
+            val target = maxOf(80, t - over)
+            if (target >= t) continue
+            val close = com.pocketorca.bot.core.memo.MemoLogic.MARK_CLOSE
+            val body = clipToTokens(c, target).first.trimEnd()
+            val out = if (body.contains(close)) body else body + "\n…（注入块已按预算截断）\n" + close
+            m.put("content", out)
+            over = injectTokens(messages) - budget
+        }
+        return before - injectTokens(messages)
+    }
+
+    /** 去掉 memo 块里的一个 [段名] 段（段头起，到下一个以 "[" 开头的行或 </memo> 前）。 */
+    private fun stripSection(block: String, header: String): String {
+        val lines = block.split("\n")
+        val out = ArrayList<String>(lines.size)
+        var skipping = false
+        for (ln in lines) {
+            val t = ln.trim()
+            if (t == header) {
+                skipping = true
+                continue
+            }
+            if (skipping) {
+                if (t.startsWith("[") || t.startsWith(com.pocketorca.bot.core.memo.MemoLogic.MARK_CLOSE)) skipping = false
+                else continue
+            }
+            out.add(ln)
+        }
+        return out.joinToString("\n")
+    }
+
     fun estTokens(s: String?): Int = com.pocketorca.bot.core.memo.MemoLogic.estTokens(s)
 
     /** 按 tok 预算截断（保留前缀）；返回 (文本, 是否截断)。 */
