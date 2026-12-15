@@ -106,6 +106,10 @@ class AgentLoopRunner(
     private val scopeKey: String = "main",
     /** D1-T2：卡死检测器（阈值可注入测试）。 */
     private val stuckDetector: StuckDetector = StuckDetector(),
+    /** D1-T3：硬预算（工具调用数/时长/token；每项可关）。 */
+    private val budget: RunBudget = RunBudget(),
+    /** D1-T3：可注入时钟（wall_ms 预算测试用，测试不许 sleep）。 */
+    private val clock: () -> Long = { nowMs() },
 ) {
 
     /** D1-T2：卡死检测（替换旧 lastCallSig/sameCallStreak/strikeMap「连续同参」熔断）。 */
@@ -121,16 +125,34 @@ class AgentLoopRunner(
     private var localIdSeq = 0
 
     suspend fun execute() {
-        val t0 = nowMs()
+        val t0 = clock()
         var tok = 0
         var lastPrompt = 0
+        var toolCalls = 0
+        var roundsUsed = 0
         try {
             val root = parseJson(bodyJson) as? JObj
             val messages = root?.optJSONArray("messages") ?: JArr()
             val userText = lastUserText(messages)
-            for (round in 0 until maxRounds) {
+            // D1-T3：轮数 = 旧 maxRounds 与 budget.maxRounds 取小（测试兼容）
+            val rounds = minOf(maxRounds, budget.maxRounds)
+            for (round in 0 until rounds) {
                 if (session?.aborted == true) {
                     done(200, "{\"aborted\":true}")
+                    return
+                }
+                roundsUsed = round + 1
+                // D1-T3：轮开始硬预算检查（时长 / token）；超限走状态行收工，不进正文
+                budget.checkWall(clock() - t0)?.let { dim ->
+                    emitTool("⟡ 已触发预算上限：" + dim)
+                    auditFinal(lastAnswer, userText)
+                    done(200, stats(tok, t0, lastPrompt, toolCalls, roundsUsed))
+                    return
+                }
+                budget.checkTokens(tok + maxOf(lastPrompt, 0))?.let { dim ->
+                    emitTool("⟡ 已触发预算上限：" + dim)
+                    auditFinal(lastAnswer, userText)
+                    done(200, stats(tok, t0, lastPrompt, toolCalls, roundsUsed))
                     return
                 }
                 // P1-4：组请求前按窗口裁剪，先裁旧轮再瘦工具历史
@@ -168,7 +190,7 @@ class AgentLoopRunner(
                 }
                 if (r.toolCalls.isEmpty()) {
                     auditFinal(r.content.toString(), userText)
-                    done(200, stats(tok, t0, lastPrompt))
+                    done(200, stats(tok, t0, lastPrompt, toolCalls, roundsUsed))
                     return
                 }
 
@@ -199,14 +221,22 @@ class AgentLoopRunner(
                         JObj()
                     }
 
+                    // D1-T3：每个工具调用前硬预算检查
+                    budget.checkToolCalls(toolCalls)?.let { dim ->
+                        emitTool("⟡ 已触发预算上限：" + dim)
+                        auditFinal(lastAnswer, userText)
+                        done(200, stats(tok, t0, lastPrompt, toolCalls, roundsUsed))
+                        return
+                    }
                     emitTool("⟡ " + name + "(" + clip(args.toString(), 80) + ")")
+                    toolCalls++
 
                     // D1-T2：StuckDetector 卡死判定（替换旧「同参连拦 2 次」熔断；覆盖交替 A/B 绕过）
                     when (val v = stuckDetector.beforeCall(name, argsRaw)) {
                         is StuckDetector.Verdict.Stuck -> {
                             emitTool("⟡ 检测到重复循环：" + v.reason + "，停止工具循环。")
                             auditFinal(lastAnswer, userText)
-                            done(200, stats(tok, t0, lastPrompt))
+                            done(200, stats(tok, t0, lastPrompt, toolCalls, roundsUsed))
                             return
                         }
                         is StuckDetector.Verdict.RepeatBlocked -> {
@@ -239,14 +269,14 @@ class AgentLoopRunner(
                     stuckDetector.record(name, argsRaw, slim)?.let { v ->
                         emitTool("⟡ 检测到重复循环：" + v.reason + "，停止工具循环。")
                         auditFinal(lastAnswer, userText)
-                        done(200, stats(tok, t0, lastPrompt))
+                        done(200, stats(tok, t0, lastPrompt, toolCalls, roundsUsed))
                         return
                     }
                 }
             }
-            emitTool("⟡ 已到工具轮数上限（" + maxRounds + " 轮），停止调用工具。")
+            emitTool("⟡ 已到工具轮数上限（" + rounds + " 轮），停止调用工具。")
             auditFinal(lastAnswer, userText)
-            done(200, stats(tok, t0, lastPrompt))
+            done(200, stats(tok, t0, lastPrompt, toolCalls, roundsUsed))
         } catch (e: Throwable) {
             done(-1, "{\"error\":\"" + jesc(if (e.message != null) e::class.simpleName + ": " + e.message else e::class.simpleName) + "\"}")
         }
@@ -324,10 +354,13 @@ class AgentLoopRunner(
         return m
     }
 
-    private fun stats(tok: Int, t0: Long, promptTok: Int): String {
+    private fun stats(tok: Int, t0: Long, promptTok: Int, toolCalls: Int, rounds: Int): String {
         val sb = StringBuilder()
         sb.append("{\"completion_tokens\":").append(tok)
-            .append(",\"total_ms\":").append(nowMs() - t0)
+            .append(",\"total_ms\":").append(clock() - t0)
+            .append(",\"tool_calls\":").append(toolCalls)
+            .append(",\"rounds\":").append(rounds)
+            .append(",\"wall_ms\":").append(clock() - t0)
         if (promptTok > 0) sb.append(",\"prompt_tokens\":").append(promptTok)
         return sb.append('}').toString()
     }

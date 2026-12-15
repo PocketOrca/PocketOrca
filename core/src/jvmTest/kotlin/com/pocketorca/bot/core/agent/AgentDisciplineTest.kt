@@ -23,6 +23,8 @@ class AgentDisciplineTest {
         val retryOnFailure: Boolean = true,
         val userText: String = "记一下：明天开会",
         val preCalc: com.pocketorca.bot.core.memo.ActionIntent.CalcHit? = null,
+        val budget: RunBudget = RunBudget(),
+        val clock: () -> Long = { System.currentTimeMillis() },
     ) {
         val requests = mutableListOf<String>()
         val chunks = mutableListOf<String>()
@@ -75,6 +77,8 @@ class AgentDisciplineTest {
                         retryOnFailure = retryOnFailure,
                         maxRounds = maxRounds,
                         preCalc = preCalc,
+                        budget = budget,
+                        clock = clock,
                     ).execute()
                 }
             } finally {
@@ -161,6 +165,45 @@ class AgentDisciplineTest {
         // P0-2：内部文案走状态行（onTool），不进用户正文
         assertTrue(h.toolLines.any { it.contains("已到工具轮数上限（3 轮）") }, "状态行要明示停止原因: ${h.toolLines}")
         assertTrue(h.chunks.none { it.contains("工具循环已达上限") }, "内部文案不许进正文: ${h.chunks}")
+    }
+
+    // ------------------------------------------------------ D1-T3 硬预算
+
+    @Test
+    fun toolCallBudgetStopsBeforeThirdCall() {
+        // maxToolCalls=2：第 3 次调用前停，done=200，stats 记 tool_calls:2
+        val responses = List(5) { i -> toolCall("{\"n\":${i + 1}}") }
+        val h = Harness(responses, tool = { _, _ -> "ok" }, budget = RunBudget(maxToolCalls = 2))
+        h.run()
+        assertEquals("200", h.doneStatus)
+        assertTrue(h.doneStats.contains("\"tool_calls\":2"), "stats 要记 tool_calls=2: ${h.doneStats}")
+        assertTrue(h.toolLines.any { it.contains("已触发预算上限") && it.contains("工具调用数") }, "状态行要点名维度: ${h.toolLines}")
+        assertTrue(h.chunks.none { it.contains("预算上限") }, "内部文案不许进正文: ${h.chunks}")
+    }
+
+    @Test
+    fun wallBudgetStopsWithInjectedClock() {
+        // 可注入时钟（不 sleep）：时钟步进 400s > maxWallMs=300s → 第 1 轮开始即停
+        var fake = 0L
+        val h = Harness(
+            listOf(toolCall("{\"n\":1}"), sse("""{"choices":[{"delta":{"content":"完成。"},"finish_reason":"stop"}]}""")),
+            tool = { _, _ -> "ok" },
+            budget = RunBudget(maxWallMs = 300_000),
+            clock = { fake += 400_000; fake },
+        )
+        h.run()
+        assertEquals("200", h.doneStatus)
+        assertTrue(h.toolLines.any { it.contains("已触发预算上限") && it.contains("总时长") }, "要点名时长维度: ${h.toolLines}")
+        assertTrue(h.doneStats.contains("wall_ms"), "stats 要含 wall_ms: ${h.doneStats}")
+    }
+
+    @Test
+    fun statsCarryToolCallsAndRounds() {
+        val h = Harness(oneToolRound, tool = { _, _ -> "已记到便签：明天开会" })
+        h.run()
+        assertTrue(h.doneStats.contains("\"tool_calls\":1"), "${h.doneStats}")
+        assertTrue(h.doneStats.contains("\"rounds\":2"), "两轮（工具轮+终答轮）: ${h.doneStats}")
+        assertTrue(h.doneStats.contains("wall_ms"), "${h.doneStats}")
     }
 
     // ------------------------------------------------------ P0-2 熔断收敛
