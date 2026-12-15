@@ -6,7 +6,8 @@ object ApiUrl {
     fun base(baseUrl: String): String {
         var b = baseUrl.trim().trimEnd('/')
         if (b.isEmpty()) return ""
-        if (!b.endsWith("/v1") && !b.contains("/v1/")) b = "$b/v1"
+        // 已含任意版本段（/v1 /v4 …）则不再补 /v1；智谱 /api/paas/v4 等非 v1 版本段同样命中
+        if (!Regex("/v\\d+(/|$)").containsMatchIn(b)) b = "$b/v1"
         return b
     }
 
