@@ -135,6 +135,8 @@ class AgentLoopRunner(
         var lastPrompt = 0
         var toolCalls = 0
         var roundsUsed = 0
+        // vc46：tool_call_id → 工具名（跨轮累积，注入预算豁免判定用）
+        val toolNames = HashMap<String, String>()
         try {
             val root = parseJson(bodyJson) as? JObj
             val messages = root?.optJSONArray("messages") ?: JArr()
@@ -165,7 +167,9 @@ class AgentLoopRunner(
                 AgentLoop.compactToolHistory(messages)
                 memory?.inject(messages, scopeKey)
                 // M5：注入类（memo 块/历史窗口/产物回读/技能）合计 ≤950 tok，超了按优先级裁
-                val freed = ContextBudget.fitInjections(messages)
+                // vc46：回读类工具（read_artifact/read_chat）结果计入；web_search 等真实工具结果豁免（真机两轮搜索被 950 预算毁掉的根因）
+                val exemptToolIds = toolNames.filterValues { Regex(ContextBudget.READBACK_TOOLS).matches(it) }.keys
+                val freed = ContextBudget.fitInjections(messages, exemptToolIds = exemptToolIds)
                 if (freed > 0) emitTool("⟡ 注入合计超 " + ContextBudget.INJECT_BUDGET + " tok，已按优先级裁剪（释放 " + freed + " tok）")
                 if (ctxTokens > 0) {
                     val omitted = ContextBudget.trim(messages, ctxTokens)
@@ -223,6 +227,8 @@ class AgentLoopRunner(
                     val tc = r.toolCalls[i]
                     val fn = tc.optJSONObject("function")
                     val name = fn?.optString("name", "") ?: ""
+                    // vc46：tool_call_id → 工具名映射（注入预算豁免回读类工具结果用）
+                    toolNames[tc.optString("id", "")] = name
                     val argsRaw = fn?.optString("arguments", "{}") ?: "{}"
                     val args = try {
                         parseJson(if (argsRaw.isEmpty()) "{}" else argsRaw) as? JObj ?: JObj()

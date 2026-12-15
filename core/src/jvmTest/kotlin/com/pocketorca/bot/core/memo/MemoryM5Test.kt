@@ -51,6 +51,39 @@ class MemoryM5Test {
         return arr
     }
 
+    /** vc46：真实工具结果（web_search 等）豁免 950 注入预算；回读类（read_artifact/read_chat）仍计入。 */
+    @Test
+    fun realToolResultsExemptFromInjectBudget() {
+        val big = "搜索结果正文".repeat(400) // 远超 950 tok
+        val arr = JArr()
+        arr.put(msg("system", "S0"))
+        arr.put(msg("user", "PS5 上有什么好玩的足球游戏"))
+        arr.put(JObj().put("role", "assistant").put("content", "").put(
+            "tool_calls", JArr().put(
+                JObj().put("id", "c1").put("function", JObj().put("name", "web_search").put("arguments", "{}")),
+            ),
+        ))
+        arr.put(JObj().put("role", "tool").put("tool_call_id", "c1").put("content", big))
+        arr.put(JObj().put("role", "assistant").put("content", "").put(
+            "tool_calls", JArr().put(
+                JObj().put("id", "c2").put("function", JObj().put("name", "read_chat").put("arguments", "{}")),
+            ),
+        ))
+        arr.put(JObj().put("role", "tool").put("tool_call_id", "c2").put("content", big))
+        arr.put(msg("user", Skills.INJECT_PREFIX + "技能正文" + "补充".repeat(200)))
+
+        // 豁免 web_search(c1)：read_chat(c2)+技能 仍按预算裁
+        val freed = ContextBudget.fitInjections(arr, exemptToolIds = setOf("c1"))
+        assertTrue(freed > 0)
+        assertEquals(big, arr.optJSONObject(3)?.optString("content", "")) // 搜索结果原封不动
+        assertTrue(arr.optJSONObject(6)?.optString("content", "")!!.contains("已按注入预算"))
+
+        // 无豁免（旧口径）：搜索结果会被裁（回归对照）
+        val arr2 = JArr().put(JObj().put("role", "tool").put("tool_call_id", "c1").put("content", big))
+        ContextBudget.fitInjections(arr2)
+        assertTrue(arr2.optJSONObject(0)?.optString("content", "") != big)
+    }
+
     @Test
     fun injectionsFitWithin950ByCuttingSkillTailFirst() {
         val arr = injectable(

@@ -60,21 +60,26 @@ object ContextBudget {
     private const val HISTORY_CUT_NOTE = "\n（历史窗口已按注入预算截断，可用 read_chat 取原文）"
     private const val READBACK_CUT_NOTE = "\n（回读内容已按注入预算截断）"
 
-    /** 注入类消息：memo 块 / 历史窗口块 / 技能块 / role=tool 回读结果。 */
-    private fun isInjectionMessage(role: String, content: String): Boolean =
-        role == "tool" ||
+    /** 注入类消息：memo 块 / 历史窗口块 / 技能块 / role=tool 回读结果（read_artifact/read_chat）。
+     *  vc46 修正：web_search 等真实工具结果也是 role=tool，但属轮次产出，交给 ContextBudget.trim
+     *  按窗口裁，不进 950 注入预算——否则两轮搜索结果必超预算被毁（真机 PS5 查询实测）。
+     *  tool 消息只带 tool_call_id 不带工具名，豁免名单由调用方（AgentApi 持有 id→name 映射）传入。 */
+    const val READBACK_TOOLS = "read_artifact|read_chat"
+
+    private fun isInjectionMessage(role: String, content: String, callId: String, exemptToolIds: Set<String>): Boolean =
+        role == "tool" && callId !in exemptToolIds ||
             com.pocketorca.bot.core.memo.InjectLogic.isBlockText(content) ||
             content.startsWith(com.pocketorca.bot.core.memo.RecentChat.HEAD) ||
             content.startsWith(com.pocketorca.bot.core.skills.Skills.INJECT_PREFIX)
 
-    fun injectTokens(messages: JArr?): Int {
+    fun injectTokens(messages: JArr?, exemptToolIds: Set<String> = emptySet()): Int {
         if (messages == null) return 0
         var t = 0
         for (i in 0 until messages.length()) {
             val m = messages.optJSONObject(i) ?: continue
             val role = m.optString("role", "")
             val c = m.optString("content", "")
-            if (isInjectionMessage(role, c)) t += estTokens(c)
+            if (isInjectionMessage(role, c, m.optString("tool_call_id", ""), exemptToolIds)) t += estTokens(c)
         }
         return t
     }
@@ -88,9 +93,9 @@ object ContextBudget {
      *  4. memo 块 [备忘] 段（便签）：整段去掉；
      *  5. memo 块其余（事实/经历/设定）：兜底尾部截断（保留块头与 </memo>）。
      */
-    fun fitInjections(messages: JArr?, budget: Int = INJECT_BUDGET): Int {
+    fun fitInjections(messages: JArr?, budget: Int = INJECT_BUDGET, exemptToolIds: Set<String> = emptySet()): Int {
         if (messages == null) return 0
-        val before = injectTokens(messages)
+        val before = injectTokens(messages, exemptToolIds)
         if (before <= budget) return 0
         var over = before - budget
 
@@ -106,7 +111,7 @@ object ContextBudget {
             if (target >= t) continue
             val cut = clipToTokens(c, target).first.trimEnd() + SKILL_CUT_NOTE
             m.put("content", cut)
-            over = injectTokens(messages) - budget
+            over = injectTokens(messages, exemptToolIds) - budget
         }
 
         // 2 历史窗口：尾部截断，太短就整块删
@@ -122,14 +127,15 @@ object ContextBudget {
             } else {
                 m.put("content", clipToTokens(c, target).first.trimEnd() + HISTORY_CUT_NOTE)
             }
-            over = injectTokens(messages) - budget
+            over = injectTokens(messages, exemptToolIds) - budget
         }
 
-        // 3 产物回读（role=tool）：尾部截断，太短就整块删
+        // 3 产物回读（role=tool）：尾部截断，太短就整块删；真实工具结果（豁免名单）不在此裁
         for (i in 0 until messages.length()) {
             if (over <= 0) break
             val m = messages.optJSONObject(i) ?: continue
             if (m.optString("role", "") != "tool") continue
+            if (m.optString("tool_call_id", "") in exemptToolIds) continue
             val c = m.optString("content", "")
             val t = estTokens(c)
             if (t <= 8) continue
@@ -139,7 +145,7 @@ object ContextBudget {
             } else {
                 m.put("content", clipToTokens(c, target).first.trimEnd() + READBACK_CUT_NOTE)
             }
-            over = injectTokens(messages) - budget
+            over = injectTokens(messages, exemptToolIds) - budget
         }
 
         // 4 memo 块 [备忘] 段（便签）整段去掉
@@ -151,7 +157,7 @@ object ContextBudget {
             val stripped = stripSection(c, "[备忘]")
             if (stripped != c) {
                 m.put("content", stripped)
-                over = injectTokens(messages) - budget
+                over = injectTokens(messages, exemptToolIds) - budget
             }
         }
 
@@ -168,9 +174,9 @@ object ContextBudget {
             val body = clipToTokens(c, target).first.trimEnd()
             val out = if (body.contains(close)) body else body + "\n…（注入块已按预算截断）\n" + close
             m.put("content", out)
-            over = injectTokens(messages) - budget
+            over = injectTokens(messages, exemptToolIds) - budget
         }
-        return before - injectTokens(messages)
+        return before - injectTokens(messages, exemptToolIds)
     }
 
     /** 去掉 memo 块里的一个 [段名] 段（段头起，到下一个以 "[" 开头的行或 </memo> 前）。 */
