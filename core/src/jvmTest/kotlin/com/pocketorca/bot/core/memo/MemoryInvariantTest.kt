@@ -66,7 +66,7 @@ class DdlV2ConstantTest {
             .digest(BotDdl.MIGRATIONS.joinToString("\n").toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
         assertEquals("142268e98ac02b5189f91ed01713b82b", md5, "MIGRATIONS 不得改（对拍基线）")
-        assertEquals(2L, BotDdl.VERSION)
+        assertEquals(3L, BotDdl.VERSION)
         assertEquals(4, BotDdl.V2.size)
         assertTrue(BotDdl.V2[1].contains("kind<>'note'"), "事实索引排除 note")
         assertTrue(BotDdl.V2[2].contains("ON facts(val)"), "note 索引按 val")

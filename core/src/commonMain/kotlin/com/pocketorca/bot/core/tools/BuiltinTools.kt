@@ -132,6 +132,7 @@ object BuiltinTools {
                 "content" to ("string" to "要记住的事实，一句话，例如：我对花生过敏"),
                 "ent" to ("string" to "实体：这条事实关于谁/什么，默认「我」"),
                 "pred" to ("string" to "属性名，例如 生日/手机号/居住地，可省略"),
+                "until" to ("string" to "可选：便签有效期（如 周五 / 明天 / 2026-12-20），不填=不过期"),
             ),
             listOf("content"),
         ),
@@ -148,7 +149,29 @@ object BuiltinTools {
                 // P0-1(1214)：显式 pred 直接用；没给才探测（探测不到走 note 容器，v2 索引按 kind 分流）
                 val pred = predRaw.ifEmpty { com.pocketorca.bot.core.memo.Norm.predicateIn(content) }
                 val structured = pred.isNotEmpty() && pred != "备忘"
-                val kind = if (structured) "fact" else "note"
+                // M1(1215)：带时间词（今天/明天/下周/X月X日）→ episode；带时间但不带谓词的陈述句归情景层
+                val timeWord = if (structured) "" else com.pocketorca.bot.core.memo.Norm.timeWordIn(content)
+                val kind = when {
+                    structured -> "fact"
+                    timeWord.isNotEmpty() -> "episode"
+                    else -> "note"
+                }
+                val nowMs = now()
+                val untilRaw = args.optString("until", "").trim()
+                var until = 0L
+                var suffix = ""
+                if (untilRaw.isNotEmpty()) {
+                    if (kind == "note") {
+                        until = com.pocketorca.bot.core.memo.Norm.untilMs(untilRaw, nowMs)
+                        suffix = if (until > 0) {
+                            "（有效期至 " + com.pocketorca.bot.core.memo.Norm.mmdd(until - 86_400_000L) + "）"
+                        } else {
+                            "（未设过期：认不出「$untilRaw」）"
+                        }
+                    } else {
+                        suffix = "（不是便签，未设过期）"
+                    }
+                }
                 val id = facts.put(
                     entRaw = ent,
                     predRaw = if (structured) pred else "",
@@ -159,14 +182,15 @@ object BuiltinTools {
                     srcRef = "",
                     trust = 0.8,
                     ts = 0L,
-                    nowMs = now(),
+                    nowMs = nowMs,
+                    until = until,
                 )
                 if (id.isEmpty()) {
                     "记住失败：" + facts.lastError().ifEmpty { "写入被拒绝" }
                 } else if (structured) {
-                    "已记住：$ent · $pred = $content"
+                    "已记住：$ent · $pred = $content$suffix"
                 } else {
-                    "已记住：$content"
+                    "已记住：$content$suffix"
                 }
             }
         },

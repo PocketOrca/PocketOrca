@@ -168,6 +168,60 @@ object Norm {
         return pad(target.year, 4) + "-" + pad(target.monthNumber, 2) + "-" + pad(target.dayOfMonth, 2)
     }
 
+    // ---------- 时间词与过期时间 ----------
+
+    private val TIME_WORDS = arrayOf(
+        "大后天", "后天", "明天", "明日", "今天", "今日", "昨天", "昨日", "前天",
+        "下下周", "下周", "上周", "本周", "这周", "这星期", "上星期", "下星期",
+        "下个月", "上个月", "这个月", "本月", "下月", "上月", "明年", "去年", "今年",
+    )
+    private val WEEK_RE = Regex("(?:周|星期)[一二三四五六日天]")
+    private val WEEK_ONLY_RE = Regex("^(下|这|本|上)?(?:周|星期)([一二三四五六日天])$")
+
+    /**
+     * 句中是否带时间词（episode 判定用）：今天/明天/下周/周X/几号类日期短语/X月X日。
+     * 命中返回该词，否则 ""。谓词表能认的词（如「生日」）由调用方先判，不进这里。
+     */
+    fun timeWordIn(sentence: String?): String {
+        val t = text(sentence)
+        if (t.isEmpty()) return ""
+        for (w in TIME_WORDS) if (t.contains(w)) return w
+        val wm = WEEK_RE.find(t)
+        if (wm != null) return wm.value
+        if (cnMonthDay(t, 2000).isNotEmpty()) return "月日"
+        return ""
+    }
+
+    /**
+     * 便签过期时间（until，毫秒）：解析「周五 / 下周X / 明天 / X月X日 / 2026-12-20」等，
+     * 取所指日期当日结束（次日零点）。解析不出返回 0（不设过期）。
+     */
+    fun untilMs(raw: String?, nowMs: Long, tz: TimeZone = TimeZone.currentSystemDefault()): Long {
+        var s = text(raw)
+        if (s.isEmpty()) return 0
+        for (p in arrayOf("记到", "到", "截止", "有效期到")) if (s.startsWith(p)) { s = jTrim(s.substring(p.length)); break }
+        for (sf in arrayOf("之前", "以前", "为止", "前")) if (s.endsWith(sf)) { s = jTrim(s.substring(0, s.length - sf.length)); break }
+        if (s.isEmpty()) return 0
+        val wm = WEEK_ONLY_RE.matchEntire(s)
+        val iso: String
+        if (wm != null) {
+            val p = wm.groupValues[1]
+            val ch = wm.groupValues[2]
+            val di = "一二三四五六".indexOf(ch) + 1
+            val d = if (di == 0) 7 else di
+            iso = weekIso(if (p.isEmpty()) "本周" else p + "周", d, nowMs, tz)
+            if (p.isEmpty() && isoToMs(iso, tz) < isoToMs(msToIso(nowMs, tz), tz)) {
+                return isoToMs(weekIso("下周", d, nowMs, tz), tz) + 86_400_000L
+            }
+        } else {
+            iso = date(s, nowMs, tz)
+        }
+        if (iso.isEmpty()) return 0
+        val ms = isoToMs(iso, tz)
+        if (ms <= 0) return 0
+        return ms + 86_400_000L
+    }
+
     /**
      * 相对时间绝对化。支持：今天/昨天/前天/明天/后天/大后天/上周/这周/本周/下周/
      * 上个月/这个月/下个月/去年/今年/明年；已含 4 位年份或 MM-dd 的原样补全。

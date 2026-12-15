@@ -233,8 +233,9 @@ class MemoStore(
         val hits = hitLinesFor(query)
         val resident = residentLines(hits)
         val notes = noteLines()
+        val episodes = episodeLines()
         val ver = versionFor(setting)
-        val b = MemoLogic.build(setting, null, resident, hits, ver, InjectLogic.todayLine(now()), notes)
+        val b = MemoLogic.build(setting, null, resident, hits, ver, InjectLogic.todayLine(now()), notes, episodes)
         if (b != null && b.skipped) {
             lastError = "设定.md 超过 " + MemoLogic.BUDGET_TOKENS + " tok 预算，本次未注入（请精简 设定.md）"
         }
@@ -247,12 +248,31 @@ class MemoStore(
         if (!injectOn() || files == null || !factsOn()) return out
         try {
             val rows = facts().noteRows(4)
+            val nowMs = now()
             for (r in rows) {
+                // M1(1215)：过期便签（until>0 且已过）默认不注入
+                if (r.until > 0 && nowMs > r.until) continue
                 val line = FactLogic.line(r)
                 if (line.jtrim().isNotEmpty()) out.add(line)
             }
         } catch (t: Throwable) {
             lastError = "备忘行读取失败：" + msg(t)
+        }
+        return out
+    }
+
+    /** M1(1215)：情景行（kind=episode），按 ts DESC 取前 4 条，带 [经历] MM-dd 标注；facts 关时为空。 */
+    fun episodeLines(): List<String> {
+        val out = ArrayList<String>()
+        if (!injectOn() || files == null || !factsOn()) return out
+        try {
+            val rows = facts().episodeRows(4)
+            for (r in rows) {
+                val line = FactLogic.line(r)
+                if (line.jtrim().isNotEmpty()) out.add(line)
+            }
+        } catch (t: Throwable) {
+            lastError = "情景行读取失败：" + msg(t)
         }
         return out
     }

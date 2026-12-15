@@ -4,7 +4,7 @@ package com.pocketorca.bot.core.db
  *  P0-1/1b（1214 FIXPLAN §1.2）：v2 起 bot 侧 facts 唯一索引按 kind 分流（V2 迁移），
  *  不再与 LLM 侧逐字节一致——偏差记 docs/BC-3c-CHATSTORE.md，对拍只到 v1。 */
 object BotDdl {
-    const val VERSION = 2L
+    const val VERSION = 3L
 
     val MIGRATIONS: List<String> = listOf(
         "CREATE TABLE IF NOT EXISTS msg(" +
@@ -75,6 +75,26 @@ object BotDdl {
         "PRAGMA user_version=2",
     )
 
+    /**
+     * v2→v3（MEMORY-v2-1215 M1）五层定案落列：
+     *   fact/ episode/ note 同住 facts 表，按 kind 分流——
+     *   · fact（含 pref/habit/profile）：去时间化，只能 superseded 取代 → 唯一键 (ent,pred)
+     *   · episode：带时间戳、追加后不可改 → 唯一键 (ts,val)，永不 supersede
+     *   · note：可过期 → until（毫秒时间戳，0=不过期），唯一键 val
+     *   · until/sensitivity：sensitivity 只存列位不路由（恒 local-only，工具层不暴露该参数）
+     */
+    val V3: List<String> = listOf(
+        "ALTER TABLE facts ADD COLUMN until INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE facts ADD COLUMN sensitivity TEXT NOT NULL DEFAULT 'local-only'",
+        "DROP INDEX IF EXISTS uq_facts_live",
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_facts_live" +
+            " ON facts(ent,pred) WHERE superseded=0 AND deleted=0 AND pending=0" +
+            " AND kind<>'note' AND kind<>'episode'",
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_facts_episode" +
+            " ON facts(ts,val) WHERE superseded=0 AND deleted=0 AND pending=0 AND kind='episode'",
+        "PRAGMA user_version=3",
+    )
+
     /** 已有 v1 库（facts 表存在且 user_version<2）→ 迁移前必须先备份文件。 */
     fun needsMigrate(db: Db): Boolean = try {
         val hasFacts = db.query(
@@ -87,12 +107,16 @@ object BotDdl {
         false
     }
 
-    /** 执行 v1→v2。返回执行条数；失败 -1。 */
+    /** 按版本逐级迁移（v1→v2→v3，单事务）。返回执行条数；失败 -1。 */
     fun migrate(db: Db): Int = try {
         val ver = db.query("PRAGMA user_version", emptyList()) { it.long(0) }.firstOrNull() ?: 0L
         if (ver >= VERSION) 0 else {
-            db.tx { db.execAll(V2) }
-            V2.size
+            var n = 0
+            db.tx {
+                if (ver < 2) { db.execAll(V2); n += V2.size }
+                if (ver < 3) { db.execAll(V3); n += V3.size }
+            }
+            n
         }
     } catch (_: Throwable) {
         -1

@@ -39,6 +39,8 @@ object FactLogic {
         var hits: Long = 0L
         var deleted: Int = 0
         var deletedAt: Long = 0L
+        var until: Long = 0L // note 过期时间戳（0=不过期）
+        var sensitivity: String = "local-only"
     }
 
     /** 记忆.md 解析结果。 */
@@ -85,6 +87,7 @@ object FactLogic {
         if ("habit" == kind) return "习惯"
         if ("profile" == kind) return "身份"
         if ("note" == kind) return "备注"
+        if ("episode" == kind) return "经历"
         return "事实"
     }
 
@@ -98,6 +101,12 @@ object FactLogic {
      */
     fun line(r: Row?, mark: String?): String {
         if (r == null) return ""
+        if ("episode" == r.kind) {
+            // M1(1215)：情景行渲染 `- [经历] MM-dd 原句`（追加型，不带 ent/pred）
+            val d = Norm.mmdd(if (r.ts > 0) r.ts else r.updated)
+            val v = r.value ?: ""
+            return if (d.isEmpty()) "- [经历] $v" else "- [经历] $d $v"
+        }
         if ("note" == r.kind) {
             // P0-1(1214)：备忘行统一渲染 `- [备忘] MM-dd 原句`（ts=0 时用 updated；再无则不带日期）
             val d = Norm.mmdd(if (r.ts > 0) r.ts else r.updated)
@@ -259,6 +268,7 @@ object FactLogic {
                     noteRaws.add((r.value ?: "").jtrim())
                     continue
                 }
+                if ("episode" == r.kind) continue // M1：情景层只存库不落 记忆.md，不参与 md 对账
                 actives.add(r)
             }
         }

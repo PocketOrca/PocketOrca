@@ -54,6 +54,7 @@ class FactStore(
         trust: Double,
         ts: Long,
         nowMs: Long,
+        until: Long = 0L,
     ): String {
         val ent = Norm.entity(entRaw)
         val pred = Norm.predicate(predRaw)
@@ -78,13 +79,13 @@ class FactStore(
                         "facts",
                         listOf(
                             "id", "ent", "pred", "val", "ts", "alias", "kind", "tags", "src", "src_ref",
-                            "trust", "superseded", "pending", "conflict_of", "created", "updated",
+                            "trust", "superseded", "pending", "conflict_of", "created", "updated", "until",
                         ),
                         listOf(
                             id, "", "", value, ts, alias ?: "", "note", "",
                             if (src == null || src.isEmpty()) "user" else src,
                             srcRef ?: "",
-                            trust, 0L, 0L, "", n, n,
+                            trust, 0L, 0L, "", n, n, until,
                         ),
                         Conflict.IGNORE,
                     )
@@ -98,6 +99,48 @@ class FactStore(
             val real = noteRow(value) ?: return id
             touch(real.id, trust, n)
             syncMd()
+            onWritten?.invoke()
+            return real.id
+        }
+        // M1(1215)：episode＝情景层——带时间戳、追加后不可改：纯 INSERT，永不 supersede，
+        // ent/pred 恒空串（不占 (ent,pred) 唯一键），去重键 (ts,val) 撞 uq_facts_episode。
+        if ((kind ?: "") == "episode") {
+            if (value.isEmpty()) {
+                lastError = "值为空"
+                return ""
+            }
+            val n = if (nowMs > 0) nowMs else now()
+            val ets = if (ts > 0) ts else n
+            val old = episodeRow(ets, value)
+            if (old != null) {
+                touch(old.id, trust, n)
+                onWritten?.invoke()
+                return old.id
+            }
+            val id = FactLogic.uuidV7(n, n * 31 + 11, value.hashCode().toLong() * 131 + ets)
+            try {
+                db.tx {
+                    db.insert(
+                        "facts",
+                        listOf(
+                            "id", "ent", "pred", "val", "ts", "alias", "kind", "tags", "src", "src_ref",
+                            "trust", "superseded", "pending", "conflict_of", "created", "updated",
+                        ),
+                        listOf(
+                            id, "", "", value, ets, alias ?: "", "episode", "",
+                            if (src == null || src.isEmpty()) "user" else src,
+                            srcRef ?: "",
+                            trust, 0L, 0L, "", n, n,
+                        ),
+                        Conflict.IGNORE,
+                    )
+                }
+            } catch (t: Throwable) {
+                lastError = "写入失败: " + msg(t)
+                return ""
+            }
+            val real = episodeRow(ets, value) ?: return id
+            touch(real.id, trust, n)
             onWritten?.invoke()
             return real.id
         }
@@ -223,6 +266,19 @@ class FactStore(
         emptyList()
     }
 
+    /** M1：active 情景行（注入用），按 ts DESC（无 ts 回退 updated）。 */
+    fun episodeRows(max: Int): List<FactLogic.Row> = try {
+        val lim = if (max <= 0) 4 else max
+        query(
+            "SELECT $COLS FROM facts WHERE kind='episode' AND superseded=0 AND deleted=0 AND pending=0" +
+                " ORDER BY CASE WHEN ts>0 THEN ts ELSE updated END DESC, id DESC LIMIT $lim",
+            emptyList(),
+        )
+    } catch (t: Throwable) {
+        lastError = "情景行查询失败: " + msg(t)
+        emptyList()
+    }
+
     /** 全部 active（注入候选 + 渲染用），按 created 升序。 */
     fun activeRows(): List<FactLogic.Row> = query(
         "SELECT $COLS FROM facts WHERE superseded=0 AND deleted=0 AND pending=0" +
@@ -242,7 +298,7 @@ class FactStore(
         return try {
             val cands = query(
                 "SELECT $COLS FROM facts WHERE superseded=0 AND deleted=0 AND pending=0" +
-                    " AND trust>=0.6 AND kind<>'note' ORDER BY updated DESC, id DESC LIMIT 100",
+                    " AND trust>=0.6 AND kind<>'note' AND kind<>'episode' ORDER BY updated DESC, id DESC LIMIT 100",
                 emptyList(),
             )
             if (cands.isEmpty()) return cands
@@ -428,9 +484,10 @@ class FactStore(
     /** 按 md 文本渲染（只渲染 active + note）。 */
     fun renderMd(): String {
         val rows = query(
-            "SELECT $COLS FROM facts WHERE deleted=0 AND superseded=0 AND pending=0" +
-                " ORDER BY created, id",
-            emptyList(),
+        "SELECT $COLS FROM facts WHERE deleted=0 AND superseded=0 AND pending=0" +
+            " AND kind<>'episode'" +
+            " ORDER BY created, id",
+        emptyList(),
         )
         return FactLogic.render(rows)
     }
@@ -438,7 +495,7 @@ class FactStore(
     fun stats(): JObj {
         val o = JObj()
         try {
-            o.put("active", count("deleted=0 AND superseded=0 AND pending=0 AND kind<>'note'"))
+            o.put("active", count("deleted=0 AND superseded=0 AND pending=0 AND kind<>'note' AND kind<>'episode'"))
             o.put("superseded", count("superseded=1 AND deleted=0"))
             o.put("pending", count("pending=1 AND deleted=0"))
             o.put("notes", count("deleted=0 AND kind='note'"))
@@ -480,6 +537,7 @@ class FactStore(
         val n = if (nowMs > 0) nowMs else now()
         val current = query(
             "SELECT $COLS FROM facts WHERE deleted=0 AND superseded=0 AND pending=0" +
+                " AND kind<>'episode'" +
                 " ORDER BY created, id",
             emptyList(),
         )
@@ -567,6 +625,16 @@ class FactStore(
         db.query(
             "SELECT $COLS FROM facts WHERE kind='note' AND deleted=0 AND superseded=0 AND pending=0 AND val=? LIMIT 1",
             listOf(value),
+        ) { row(it) }.firstOrNull()
+    } catch (t: Throwable) {
+        null
+    }
+
+    /** M1：按 (ts,val) 取 active episode 行（无则 null）。 */
+    private fun episodeRow(ts: Long, value: String): FactLogic.Row? = try {
+        db.query(
+            "SELECT $COLS FROM facts WHERE kind='episode' AND deleted=0 AND superseded=0 AND pending=0 AND ts=? AND val=? LIMIT 1",
+            listOf(ts, value),
         ) { row(it) }.firstOrNull()
     } catch (t: Throwable) {
         null
@@ -784,7 +852,7 @@ class FactStore(
         )
 
         private const val COLS = "id,ent,pred,val,ts,alias,kind,tags,src,src_ref,trust," +
-            "superseded,pending,conflict_of,created,updated,last_hit,hits,deleted,deleted_at"
+            "superseded,pending,conflict_of,created,updated,last_hit,hits,deleted,deleted_at,until,sensitivity"
 
         private fun nz(s: String?): String = s ?: ""
 
@@ -810,6 +878,8 @@ class FactStore(
             r.hits = c.long(17)
             r.deleted = c.int(18)
             r.deletedAt = c.long(19)
+            r.until = c.long(20)
+            r.sensitivity = nz(c.str(21)).ifEmpty { "local-only" }
             return r
         }
 

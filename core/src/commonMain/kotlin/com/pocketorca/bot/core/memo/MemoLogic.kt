@@ -213,6 +213,7 @@ object MemoLogic {
         version: Int,
         todayLine: String?,
         notes: List<String>? = null,
+        episodes: List<String>? = null,
     ): Block {
         val s = soul?.jtrim() ?: ""
         val u = user?.jtrim() ?: ""
@@ -302,6 +303,30 @@ object MemoLogic {
             if (nKept > 0) {
                 sb.append("[备忘]\n").append(ns)
                 used += estTokens("[备忘]\n") + nu
+            }
+        }
+        // [经历] 段（M1）：情景层（带日期标注），位于 [备忘] 之后；与 [常驻] 共享 RESIDENT_TOKENS 预算，最多 4 条
+        if (!episodes.isNullOrEmpty()) {
+            val eb = min(RESIDENT_TOKENS, max(0, BUDGET_TOKENS - used - 24))
+            var eu = 0
+            var eKept = 0
+            val es = StringBuilder()
+            for (line0 in episodes) {
+                if (eKept >= 4) break
+                if (line0 == null || line0.jtrim().isEmpty()) continue
+                val line = line0.jtrim()
+                val t = estTokens(line) + 1
+                if (eu + t > eb) {
+                    truncated = true
+                    break
+                }
+                es.append(line).append('\n')
+                eu += t
+                eKept++
+            }
+            if (eKept > 0) {
+                sb.append("[经历]\n").append(es)
+                used += estTokens("[经历]\n") + eu
             }
         }
         // 命中行：最多 MAX_HITS 条、总 HITS_TOKENS tok（超出就少放，并把该行截断）

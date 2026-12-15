@@ -186,11 +186,10 @@ class E2eMemoryTest {
 
         // 注入块确实进了请求（[今天] 行由 MemoPort 每轮保证）
         assertTrue(r1.requests[1].contains("今天"), "第二轮请求应带注入块：\n${r1.requests[1]}")
-        // P0-1(1214)：无结构 remember 走 note 容器（[备忘] 段注入），不再进 [常驻]；
-        // 跨会话召回改验 noteLines/buildFor 链路。
+        // M1(1215) 行为变更：带时间词的陈述句归情景层（episode），[经历] 段注入（原 note 容器）
         assertTrue(
-            env.store.noteLines().any { it.contains("杭州") },
-            "备忘行：${env.store.noteLines()}",
+            env.store.episodeLines().any { it.contains("杭州") },
+            "情景行：${env.store.episodeLines()}",
         )
         assertTrue(
             env.store.buildFor("杭州")?.text?.contains("杭州") == true,
@@ -257,8 +256,8 @@ class E2eMemoryTest {
         assertTrue(stats.optInt0("inject_tok") > 0, "重启后 noteInject 应回填：$stats")
         // P0-1(1214)：常驻与备忘分流——这里整轮记住的是无结构句，验备忘计数（stats 备忘=note 数）
         assertTrue(
-            stats.optInt0("resident") >= 1 || env2.store.noteLines().isNotEmpty(),
-            "常驻/备忘候选应 >=1：$stats 备忘=${env2.store.noteLines()}",
+            stats.optInt0("resident") >= 1 || env2.store.noteLines().isNotEmpty() || env2.store.episodeLines().isNotEmpty(),
+            "常驻/备忘/经历候选应 >=1：$stats 备忘=${env2.store.noteLines()} 经历=${env2.store.episodeLines()}",
         )
         val row2 = env2.store.facts().activeRows().single { it.value?.contains("杭州") == true }
         assertTrue(row2.hits >= 2, "第二次问旧事后 hits 应继续递增：${row2.hits}")

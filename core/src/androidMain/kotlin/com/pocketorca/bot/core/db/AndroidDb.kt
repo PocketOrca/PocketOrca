@@ -124,7 +124,7 @@ class AndroidSqliteDb private constructor(private val db: SQLiteDatabase) : Db {
                 }
             }
             val n = BotDdl.migrate(out)
-            if (n < 0) android.util.Log.w("BotDdl", "v2 migrate failed; keep v1 index")
+            if (n < 0) android.util.Log.w("BotDdl", "v3 migrate failed; keep old index")
             return out
         }
     }
