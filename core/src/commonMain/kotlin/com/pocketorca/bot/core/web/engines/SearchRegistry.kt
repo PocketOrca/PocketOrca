@@ -63,8 +63,9 @@ class SearchRegistry(private val layers: List<Layer>) : WebSearchPort {
             for (h in hits) {
                 val text = (h.title + " " + h.snippet + " " + h.url).lowercase()
                 if (cjkGrams.any { text.contains(it) }) return true
-                if (words.size >= 2 && words.count { text.contains(it) } >= 2) return true
-                if (words.size == 1 && text.contains(words[0])) return true
+                // 英文：单一 ≥4 字母词命中即算（真实资料页常只含实体名），否则须 ≥2 个 ≥2 字母词
+                if (words.any { it.length >= 4 && text.contains(it) }) return true
+                if (words.count { text.contains(it) } >= 2) return true
             }
             return false
         }

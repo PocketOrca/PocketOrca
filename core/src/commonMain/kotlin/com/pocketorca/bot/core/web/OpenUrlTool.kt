@@ -27,7 +27,8 @@ object OpenUrlTool {
             listOf("url"),
         ),
     ) { args ->
-        val url = args.optString("url", "").trim()
+        // vc51：模型从素材块抄链接时常把 JSON 转义形态原样带回（https:\/\/...），归一化容错
+        val url = args.optString("url", "").trim().replace("\\/", "/").replace("\\\\", "")
         diag("open_url url=${url.take(60)}")
         when {
             url.isEmpty() -> "请提供要打开的网页链接（https:// 开头）。"

@@ -15,8 +15,9 @@ import kotlin.test.assertTrue
 class SearchRegistryTest {
 
     private class Ok(private val tag: String) : com.pocketorca.bot.core.web.WebSearchPort {
+        // vc51：相关性硬校验要求结果与查询相关，fixture 把 query 原样编进标题保证相关
         override suspend fun search(query: String, limit: Int) =
-            listOf(SearchHit("$tag 标题足够长了", "https://$tag.example.com/x", "摘要"))
+            listOf(SearchHit("$tag $query 标题足够长了", "https://$tag.example.com/x", "摘要"))
     }
 
     private class Err(private val code: String) : com.pocketorca.bot.core.web.WebSearchPort {
