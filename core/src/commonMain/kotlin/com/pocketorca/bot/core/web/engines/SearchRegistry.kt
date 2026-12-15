@@ -25,8 +25,17 @@ class SearchRegistry(private val layers: List<Layer>) : WebSearchPort {
             val engine = l.engine ?: continue
             try {
                 val hits = engine.search(query, limit)
-                if (hits.isNotEmpty()) return hits
-                last = WebLookupError(WebErrors.SEARCH_EMPTY, "「${l.name}」无结果")
+                if (hits.isEmpty()) {
+                    last = WebLookupError(WebErrors.SEARCH_EMPTY, "「${l.name}」无结果")
+                    continue
+                }
+                // vc51：相关性硬校验——Bing/百度都会返回垃圾而不报错（1215 实测：字典页/
+                // 反馈页/白酒广告），「有结果」不等于「相关」；垃圾不允许当选，走下一层。
+                if (!relevant(query, hits)) {
+                    last = WebLookupError(WebErrors.SEARCH_EMPTY, "「${l.name}」结果与查询无关")
+                    continue
+                }
+                return hits
             } catch (e: WebLookupError) {
                 last = e
             } catch (t: Throwable) {
@@ -34,5 +43,30 @@ class SearchRegistry(private val layers: List<Layer>) : WebSearchPort {
             }
         }
         throw last ?: WebLookupError(WebErrors.SEARCH_UNAVAILABLE, "所有搜索源都不可用")
+    }
+
+    companion object {
+
+        /**
+         * 相关性硬校验（纯函数，vc51）：查询里存在 ≥3 字的中文片段或 ≥2 字母的英文词，
+         * 任一结果的 title/snippet/url 命中其一即算相关。
+         *
+         * 代价：品牌英文名与中文不一致的查询（如「海康威视 财报」命中 "Hikvision"）会被
+         * 误判为不相关 → 走完 failover 如实报「查不到」。两害相权：宁可查不到，不给垃圾。
+         */
+        fun relevant(query: String, hits: List<SearchHit>): Boolean {
+            val cjkGrams = Regex("[\\u4e00-\\u9fff]{3,}").findAll(query)
+                .flatMap { m -> (0..(m.value.length - 3)).map { m.value.substring(it, it + 3) } }
+                .toList()
+            val words = Regex("[A-Za-z]{2,}").findAll(query).map { it.value.lowercase() }.toList()
+            if (cjkGrams.isEmpty() && words.isEmpty()) return true
+            for (h in hits) {
+                val text = (h.title + " " + h.snippet + " " + h.url).lowercase()
+                if (cjkGrams.any { text.contains(it) }) return true
+                if (words.size >= 2 && words.count { text.contains(it) } >= 2) return true
+                if (words.size == 1 && text.contains(words[0])) return true
+            }
+            return false
+        }
     }
 }
