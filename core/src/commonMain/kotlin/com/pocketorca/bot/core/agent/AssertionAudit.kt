@@ -34,6 +34,9 @@ object AssertionAudit {
 
     /** 宣称短语 → 可兑现工具集合。顺序即优先级（先长后短，避免「已记住」吃掉「已记住并写入便签」）。 */
     private val CLAIMS: List<Pair<String, Set<String>>> = listOf(
+        // M4（MEMORY-v2-1215）：写文章技能落盘是工具行为（save_artifact），宣称已保存必须有这个成功调用
+        "已保存" to setOf("save_artifact"),
+        "已写好" to setOf("save_artifact"),
         "已记到便签" to setOf("note"),
         "已经记到便签" to setOf("note"),
         "已写入便签" to setOf("note"),

@@ -12,7 +12,7 @@ class SkillsTest {
 
     @Test
     fun threeBuiltinSkillsArePresent() {
-        assertEquals(listOf("note_organize", "simple_calc", "web_lookup"), ids())
+        assertEquals(listOf("note_organize", "simple_calc", "web_lookup", "write_article"), ids())
         // 每个 SKILL.md 必须含 BRIEF 要求的四段
         for (s in Skills.all) {
             for (sec in listOf("触发条件", "步骤", "允许工具", "输出格式")) {

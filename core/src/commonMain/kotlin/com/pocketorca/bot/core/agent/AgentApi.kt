@@ -323,8 +323,12 @@ class AgentLoopRunner(
             if (ok) successTools.add(tool)
         }
         val text = lie.catchUpText
+        // M4：产物保存无法确定性补写（正文要模型重出）→ 如实更正并提示重新保存
+        val artifactLie = "save_artifact" in lie.expectedTools
         val msg = if (ok && text != null)
             "\n\n（更正：刚才说「${lie.claim}」不准确，实际刚才没有执行保存。现在已经补写成功：$text）"
+        else if (artifactLie)
+            "\n\n（更正：刚才说「${lie.claim}」不准确，实际没有保存成功：正文没有落成产物。请让我重新保存一次，我再用 save_artifact 存。）"
         else
             "\n\n（更正：刚才说「${lie.claim}」不准确，实际没有保存成功。请再发一次，或到便签里确认。）"
         emit(msg)

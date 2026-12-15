@@ -245,6 +245,53 @@ class AgentDisciplineTest {
         assertTrue(h.chunks.any { it.contains("更正") }, "必须更正: ${h.chunks}")
     }
 
+    // ------------------------------------------------------ M4 产物断言：已保存但没调 save_artifact
+
+    @Test
+    fun artifactClaimWithoutSaveToolIsCorrected() {
+        // M4：终答宣称「已保存」但本轮无 save_artifact 成功 → 更正，且不凭空补写产物
+        val calls = mutableListOf<String>()
+        val h = Harness(
+            responses = listOf(sse("""{"choices":[{"delta":{"content":"已保存：杭州游记（artifact:1 #abcd1234）"},"finish_reason":"stop"}]}""")),
+            tool = { name, args ->
+                calls += "$name $args"
+                "ok"
+            },
+            userText = "帮我写一篇文章介绍杭州",
+        )
+        h.run()
+        assertEquals(0, calls.size, "正文要模型重出，不得自动补 write: $calls")
+        val all = h.chunks.joinToString("")
+        assertTrue(all.contains("更正"), "必须更正: $all")
+        assertTrue(all.contains("没有保存成功") && all.contains("产物"), "要如实说没落成产物: $all")
+    }
+
+    @Test
+    fun artifactClaimAfterSaveToolSuccessIsNotFlagged() {
+        // 模型本轮真调了 save_artifact → successTools 可见 → 回执带指针不触发更正
+        val saveCall = sse("""{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"save_artifact","arguments":"{\"title\":\"杭州游记\",\"kind\":\"article\",\"content\":\"正文\"}"}}]}}],"finish_reason":"tool_calls"}]}""")
+        val h = Harness(
+            responses = listOf(saveCall, sse("""{"choices":[{"delta":{"content":"已保存：杭州游记（artifact:1 #abcd1234）"},"finish_reason":"stop"}]}""")),
+            tool = { _, _ -> "已保存：杭州游记（artifact:1 #abcd1234）" },
+            userText = "帮我写一篇文章介绍杭州",
+        )
+        h.run()
+        assertTrue(h.chunks.none { it.contains("更正") }, "save_artifact 已成功不该误判: ${h.chunks}")
+    }
+
+    @Test
+    fun artifactClaimWithPreSatisfiedSaveIsNotFlagged() {
+        // 确定性直存路径把 save_artifact 放进 preSatisfied → 模型回「已写好」不触发更正
+        val h = Harness(
+            responses = listOf(sse("""{"choices":[{"delta":{"content":"文章已写好，已存为产物 artifact:3 #beef0001"},"finish_reason":"stop"}]}""")),
+            tool = { _, _ -> "ok" },
+            userText = "写一篇关于杭州秋天的短文",
+            preSatisfied = setOf("save_artifact"),
+        )
+        h.run()
+        assertTrue(h.chunks.none { it.contains("更正") }, "preSatisfied 应免谎报: ${h.chunks}")
+    }
+
     // ------------------------------------------------------ P0-2 熔断收敛
 
     @Test

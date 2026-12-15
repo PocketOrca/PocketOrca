@@ -84,6 +84,28 @@ object Skills {
                 先一句结论，再给要点 3-5 条（每条一句、行首「- 」）。最后另起一行写「来源：」，把实际用到的来源链接逐条附上；时效性问题每条来源标注页内日期。查不到或来源被拒就如实说，不要编。
             """.trimIndent(),
         ),
+        Skill(
+            id = "write_article",
+            // M4（MEMORY-v2-1215）：写文章/翻译走产物层——save_artifact 是硬合同，回执必须带 artifact 指针
+            triggers = listOf("写文章", "写一篇", "介绍", "翻译"),
+            body = """
+                # 技能：写文章（write_article）
+                ## 触发条件
+                用户要写文章、写一篇东西、介绍某个主题，或要求翻译。
+                ## 步骤
+                1. 需要外部事实时先检索：web_research（一次）；不够再用 open_url / web_search 补，合计不超过 5 轮，够用就停。
+                2. 写完整正文（标题 + 分段正文），不要只给提纲。
+                3. 写完必须调用 save_artifact：title=标题，kind=article（翻译则 kind=translation），content=完整正文。
+                4. 给用户的回执必须原样带产物指针：已保存：<标题>（artifact:<id> #<hash8>）。
+                5. 用户要修改/更新旧文章：先 read_artifact{id} 取原文 → 在原文上改 → 重新 save_artifact（新 id，旧件不覆盖）→ 回执给新指针。
+                6. 翻译场景：译文单独存一件（kind=translation，标题注明「译文」），不覆盖原文那件。
+                7. save_artifact 没真正成功之前，绝对不能说「已保存/已写好」。
+                ## 允许工具
+                web_research、open_url、web_search、save_artifact、read_artifact、list_artifacts
+                ## 输出格式
+                正文（或译文），末尾另起一行「已保存：<标题>（artifact:<id> #<hash8>）」。
+            """.trimIndent(),
+        ),
     )
 
     /**
@@ -125,6 +147,8 @@ object Skills {
         // 所以只对非联网技能保留一句收尾。
         val tail = if (skill.id == "web_lookup") {
             "\n\n（按步骤执行；调用工具失败不要空转。完成后严格按上面的输出格式作答，要点不要省。）"
+        } else if (skill.id == "write_article") {
+            "\n\n（按步骤执行；正文必须调用 save_artifact 落成产物，回执必须带 artifact 指针；未真正保存前不要说「已保存」。）"
         } else {
             "\n\n（按步骤执行；调用工具失败不要空转。完成后用一句话告诉用户结果。）"
         }
