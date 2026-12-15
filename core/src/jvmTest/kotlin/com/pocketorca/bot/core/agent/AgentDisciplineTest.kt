@@ -25,6 +25,7 @@ class AgentDisciplineTest {
         val preCalc: com.pocketorca.bot.core.memo.ActionIntent.CalcHit? = null,
         val budget: RunBudget = RunBudget(),
         val clock: () -> Long = { System.currentTimeMillis() },
+        val preSatisfied: Set<String> = emptySet(),
     ) {
         val requests = mutableListOf<String>()
         val chunks = mutableListOf<String>()
@@ -79,6 +80,7 @@ class AgentDisciplineTest {
                         preCalc = preCalc,
                         budget = budget,
                         clock = clock,
+                        preSatisfied = preSatisfied,
                     ).execute()
                 }
             } finally {
@@ -204,6 +206,43 @@ class AgentDisciplineTest {
         assertTrue(h.doneStats.contains("\"tool_calls\":1"), "${h.doneStats}")
         assertTrue(h.doneStats.contains("\"rounds\":2"), "两轮（工具轮+终答轮）: ${h.doneStats}")
         assertTrue(h.doneStats.contains("wall_ms"), "${h.doneStats}")
+    }
+
+// ------------------------------------------------------ D1-T5 确定性写入对审计可见
+
+    @Test
+    fun preSatisfiedRememberIsNotFlaggedAsLie() {
+        // WriteIntent 直写 remember 成功 → preSatisfied 对审计可见，模型回「已记住」不触发更正
+        val calls = mutableListOf<String>()
+        val h = Harness(
+            responses = listOf(sse("""{"choices":[{"delta":{"content":"已记住：我的车是黑色途观"},"finish_reason":"stop"}]}""")),
+            tool = { name, args ->
+                calls += "$name $args"
+                "已记住：我的车是黑色途观"
+            },
+            userText = "记住我的车是黑色途观，顺便问下明天天气",
+            preSatisfied = setOf("remember"),
+        )
+        h.run()
+        assertEquals(0, calls.size, "不许补执行 remember: $calls")
+        assertTrue(h.chunks.none { it.contains("更正") }, "不许误判谎报: ${h.chunks}")
+    }
+
+    @Test
+    fun noPreSatisfiedAndNoRememberStillCorrected() {
+        // 回归旧行为：本轮无 remember 成功记录，模型宣称「已记住」仍触发更正
+        val calls = mutableListOf<String>()
+        val h = Harness(
+            responses = listOf(sse("""{"choices":[{"delta":{"content":"已记住：我的车是黑色途观"},"finish_reason":"stop"}]}""")),
+            tool = { name, args ->
+                calls += "$name $args"
+                "已记住：我的车是黑色途观"
+            },
+            userText = "记住我的车是黑色途观，顺便问下明天天气",
+        )
+        h.run()
+        assertTrue(calls.isNotEmpty(), "应补执行 remember: $calls")
+        assertTrue(h.chunks.any { it.contains("更正") }, "必须更正: ${h.chunks}")
     }
 
     // ------------------------------------------------------ P0-2 熔断收敛

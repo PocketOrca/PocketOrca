@@ -45,6 +45,8 @@ class AgentApi(
         val ctxTokens: Int = 0,
         /** P0-2(1214)：记忆注入作用域（会话 cid）；冻结块按 cid 分管。 */
         val scopeKey: String = "main",
+        /** D1-T5：循环开始前已确定性完成的工具（如 WriteIntent 直写 remember）→ 动作断言可见，不误判谎报。 */
+        val preSatisfied: Set<String> = emptySet(),
     )
 
     /** 把 LLM 增量转发到 Listener。 */
@@ -68,6 +70,7 @@ class AgentApi(
                     AgentLoopRunner(
                         req.url, req.body, req.bearer, session, llm, tools, memory, listener,
                         preCalc = req.calcHit, ctxTokens = req.ctxTokens, scopeKey = req.scopeKey,
+                        preSatisfied = req.preSatisfied,
                     ).execute()
                 } else {
                     PlainChatRunner(req.url, req.body, req.bearer, session, llm, memory, listener, scopeKey = req.scopeKey).run()
@@ -106,6 +109,8 @@ class AgentLoopRunner(
     private val scopeKey: String = "main",
     /** D1-T2：卡死检测器（阈值可注入测试）。 */
     private val stuckDetector: StuckDetector = StuckDetector(),
+    /** D1-T5：循环前已确定性完成的工具名 → successTools 初始集合（动作断言可见）。 */
+    preSatisfied: Set<String> = emptySet(),
     /** D1-T3：硬预算（工具调用数/时长/token；每项可关）。 */
     private val budget: RunBudget = RunBudget(),
     /** D1-T3：可注入时钟（wall_ms 预算测试用，测试不许 sleep）。 */
@@ -117,8 +122,8 @@ class AgentLoopRunner(
     /** 最近一轮模型正文（熔断/上限提前收工时用于动作断言）。 */
     private var lastAnswer = ""
 
-    /** P0-1：本轮（整次 run）成功执行过的工具名，供动作断言校验。 */
-    private val successTools = LinkedHashSet<String>()
+    /** P0-1：本轮（整次 run）成功执行过的工具名，供动作断言校验；D1-T5：以 preSatisfied 初始化。 */
+    private val successTools = LinkedHashSet(preSatisfied)
 
     /** P2-2：本次 run 已发过的 tool_call id（缺失时本地生成，重复时加轮次后缀）。 */
     private val usedCallIds = HashSet<String>()

@@ -307,6 +307,7 @@ class AgentChatService(
         //    依据：vc21 把确认真相交给 4B，实测回成「你说过：我的车是黑色途观，我对花生过敏。」（照抄历史块）；
         //    确认句是固定句式，没有需要模型发挥的地方，短路后零幻觉、零等待（原来 2–15s）。
         //    P1-5：提醒类不支持（固定文案）；「记住X，顺便问Y」只写 X，Y 交回模型回答。
+        val preSatisfiedTools = LinkedHashSet<String>()
         val write = com.pocketorca.bot.core.memo.WriteIntent.parse(lastUser)
         if (write != null && write.unsupported) {
             d("write-intent unsupported: $lastUser")
@@ -328,8 +329,10 @@ class AgentChatService(
                 close()
                 return@callbackFlow
             }
-            // 事实已写入，剩余问题继续交给模型；回执作为独立注入块（带前缀，不当用户问题检索）
+            // D1-T5：事实已写入（rest 非空继续交给模型）→ remember 对动作断言可见，
+            // 模型回「已记住」不再被误判谎报补执行
             msgs.put(JObj().put("role", "user").put("content", "【系统注入·记忆写入】" + out))
+            preSatisfiedTools.add("remember")
         }
 
         // ③ vc21 确定性检索前移：把与当前问题相关的其他会话原文塞进上下文（短省略问句不做全量注入）
@@ -432,6 +435,7 @@ class AgentChatService(
             url, body.toString(), settings.apiKey, tools = true,
             calcHit = calcHit, ctxTokens = ctxTokens,
             scopeKey = sessionId ?: "main",
+            preSatisfied = preSatisfiedTools,
         )
         val session = api.start(io, req, listener)
         log("agent", "session=${session.id} started")
