@@ -53,6 +53,12 @@ object AgentLoop {
     const val TOOL_KEEP = 6
     const val TOOL_OMITTED = "[早期工具结果已省略，助手调用记录保留]"
 
+    /** vc48：搜索/抓取类工具结果单独放宽——通用 1500 字闸会把搜索材料削薄（≈1050 tok，
+     *  也是 M5 注入预算当年被顶破的量级来源）。WebLookupTool 自身 BLOCK_BUDGET=10000 字，
+     *  到模型只剩 1500 等于白做。本地窗口压力由 ContextBudget.trim 按轮次兜底。 */
+    const val WEB_TOOL_RESULT_CHARS = 6000
+    val WEB_RESULT_TOOLS = setOf("web_search", "web_research", "open_url")
+
     /** 工具循环的读超时（纯聊是 960s，见 PlainChatRunner）。 */
     const val READ_MS = 60000
 
@@ -116,11 +122,12 @@ object AgentLoop {
         } catch (_: Throwable) {
             // 原样透传
         }
-        if (s.length > MAX_TOOL_RESULT_CHARS) {
+        val cap = if (tool != null && tool in WEB_RESULT_TOOLS) WEB_TOOL_RESULT_CHARS else MAX_TOOL_RESULT_CHARS
+        if (s.length > cap) {
             hint = if (tool != null && tool.startsWith("ui_"))
                 " …[结果过长已截断，请改用 ui_tap 序号或缩小查询范围]"
             else " …[结果过长已截断]"
-            s = s.substring(0, MAX_TOOL_RESULT_CHARS)
+            s = s.substring(0, cap)
         }
         return s + hint
     }

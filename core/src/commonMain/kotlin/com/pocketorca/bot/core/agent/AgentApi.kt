@@ -167,8 +167,9 @@ class AgentLoopRunner(
                 AgentLoop.compactToolHistory(messages)
                 memory?.inject(messages, scopeKey)
                 // M5：注入类（memo 块/历史窗口/产物回读/技能）合计 ≤950 tok，超了按优先级裁
-                // vc46：回读类工具（read_artifact/read_chat）结果计入；web_search 等真实工具结果豁免（真机两轮搜索被 950 预算毁掉的根因）
-                val exemptToolIds = toolNames.filterValues { Regex(ContextBudget.READBACK_TOOLS).matches(it) }.keys
+                // vc48 修正：exemptToolIds 语义=不计入预算的 id，须放「非回读」工具（web_search 等）；
+                // vc47 曾传反（只放 readback），搜索结果照旧被 950 预算裁毁（真机 GLM PS5 复测实锤）
+                val exemptToolIds = ContextBudget.nonReadbackToolIds(toolNames)
                 val freed = ContextBudget.fitInjections(messages, exemptToolIds = exemptToolIds)
                 if (freed > 0) emitTool("⟡ 注入合计超 " + ContextBudget.INJECT_BUDGET + " tok，已按优先级裁剪（释放 " + freed + " tok）")
                 if (ctxTokens > 0) {

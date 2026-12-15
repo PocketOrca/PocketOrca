@@ -66,6 +66,11 @@ object ContextBudget {
      *  tool 消息只带 tool_call_id 不带工具名，豁免名单由调用方（AgentApi 持有 id→name 映射）传入。 */
     const val READBACK_TOOLS = "read_artifact|read_chat"
 
+    /** vc48：非回读类工具的 call id 集（这些结果不进 950 注入预算，由窗口裁剪兜底）。
+     *  纯函数便于单测钉死语义——vc47 曾把豁免集传反成 readback。 */
+    fun nonReadbackToolIds(toolNames: Map<String, String>): Set<String> =
+        toolNames.filterValues { !Regex(READBACK_TOOLS).matches(it) }.keys
+
     private fun isInjectionMessage(role: String, content: String, callId: String, exemptToolIds: Set<String>): Boolean =
         role == "tool" && callId !in exemptToolIds ||
             com.pocketorca.bot.core.memo.InjectLogic.isBlockText(content) ||

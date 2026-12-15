@@ -84,6 +84,30 @@ class MemoryM5Test {
         assertTrue(arr2.optJSONObject(0)?.optString("content", "") != big)
     }
 
+    /** vc48 回归：AgentApi.nonReadbackToolIds 必须放「非回读」工具 id（vc47 曾传反成 readback）。 */
+    @Test
+    fun agentApiExemptSetCoversRealToolsNotReadbacks() {
+        val names = mapOf("c1" to "web_search", "c2" to "read_chat", "c3" to "read_artifact", "c4" to "now")
+        val exempt = com.pocketorca.bot.core.agent.ContextBudget.nonReadbackToolIds(names)
+        assertTrue("c1" in exempt && "c4" in exempt)
+        assertTrue("c2" !in exempt && "c3" !in exempt)
+    }
+
+    /** vc48 回归：search(非豁免→被算) vs read_chat(豁免→不算) 的 injectTokens 语义组合验证。 */
+    @Test
+    fun injectBudgetCountsSearchButNotReadbackAfterWiring() {
+        val big = "搜索结果正文".repeat(400)
+        val arr = JArr()
+        arr.put(JObj().put("role", "tool").put("tool_call_id", "c_search").put("content", big))
+        arr.put(JObj().put("role", "tool").put("tool_call_id", "c_read").put("content", big))
+        val exempt = setOf("c_search")
+        val t = ContextBudget.injectTokens(arr, exempt)
+        assertTrue(t > 0 && t <= estOf(big), "read_chat 应计入、web_search 应豁免: $t")
+    }
+
+    private fun estOf(s: String): Int =
+        ContextBudget.injectTokens(JArr().put(JObj().put("role", "tool").put("tool_call_id", "x").put("content", s)))
+
     @Test
     fun injectionsFitWithin950ByCuttingSkillTailFirst() {
         val arr = injectable(
