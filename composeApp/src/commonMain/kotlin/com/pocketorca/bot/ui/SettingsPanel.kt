@@ -216,50 +216,6 @@ fun SettingsPanel(
                 checked = settings.webSearch,
                 onCheckedChange = { onUpdate(settings.copy(webSearch = it)) },
             )
-            Label("自定义搜索端点（可空，高级）")
-            val epValue = settings.searchEndpoint.trim()
-            val epError = if (epValue.isEmpty()) null else try {
-                GenericEndpointEngine.validate(epValue)
-                null
-            } catch (e: WebLookupError) {
-                e.message
-            }
-            OutlinedTextField(
-                value = settings.searchEndpoint,
-                onValueChange = { onUpdate(settings.copy(searchEndpoint = it)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                placeholder = { Text("https://api.bochaai.com/v1/web-search", fontSize = 13.sp) },
-                shape = RoundedCornerShape(10.dp),
-                isError = epError != null,
-                supportingText = {
-                    if (epError != null) {
-                        Text(epError, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
-                    }
-                },
-            )
-            Label("端点 Key（可空）")
-            OutlinedTextField(
-                value = settings.searchEndpointKey,
-                onValueChange = { onUpdate(settings.copy(searchEndpointKey = it)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                shape = RoundedCornerShape(10.dp),
-            )
-            Text(
-                "留空 = 只用免 key 搜索（Bing→百度→DDG 自动切换）。" +
-                    "填了 SearXNG / Bocha（博查）等兼容端点后，前三层失败会自动改用它：" +
-                    "SearXNG 填根地址（如 https://searx.example.com）；" +
-                    "Bocha 填 https://api.bochaai.com/v1/web-search 并在下方填 X-API-KEY。",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            SwitchRow(
-                title = "Mock 模式（断网演示）",
-                checked = settings.useMock,
-                onCheckedChange = { onUpdate(settings.copy(useMock = it)) },
-            )
             SwitchRow(
                 title = "深色模式",
                 checked = settings.dark,
@@ -287,6 +243,53 @@ fun SettingsPanel(
             }
             AnimatedVisibility(visible = advOpen) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SwitchRow(
+                        title = "Mock 模式（断网演示）",
+                        checked = settings.useMock,
+                        onCheckedChange = { onUpdate(settings.copy(useMock = it)) },
+                    )
+
+                    Label("自定义搜索端点（可空）")
+                    val epValue = settings.searchEndpoint.trim()
+                    val epError = if (epValue.isEmpty()) null else try {
+                        GenericEndpointEngine.validate(epValue)
+                        null
+                    } catch (e: WebLookupError) {
+                        e.message
+                    }
+                    OutlinedTextField(
+                        value = settings.searchEndpoint,
+                        onValueChange = { onUpdate(settings.copy(searchEndpoint = it)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("https://api.bochaai.com/v1/web-search", fontSize = 13.sp) },
+                        shape = RoundedCornerShape(10.dp),
+                        isError = epError != null,
+                        supportingText = {
+                            if (epError != null) {
+                                Text(epError, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                            }
+                        },
+                    )
+                    Label("端点 Key（可空）")
+                    OutlinedTextField(
+                        value = settings.searchEndpointKey,
+                        onValueChange = { onUpdate(settings.copy(searchEndpointKey = it)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        shape = RoundedCornerShape(10.dp),
+                    )
+                    Text(
+                        "留空 = 只用免 key 搜索（Bing→百度→DDG 自动切换）。" +
+                            "填了 SearXNG / Bocha（博查）等兼容端点后，前三层失败会自动改用它：" +
+                            "SearXNG 填根地址（如 https://searx.example.com）；" +
+                            "Bocha 填 https://api.bochaai.com/v1/web-search 并在下方填 X-API-KEY。",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                     Label("Base URL（OpenAI 兼容）")
                     OutlinedTextField(
                         value = settings.baseUrl,
