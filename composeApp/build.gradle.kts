@@ -24,6 +24,9 @@ kotlin {
             implementation(compose.ui)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+            // markdown 渲染锁 0.38.1（Kotlin 2.2.21/Compose 1.9 代）；0.40.x+ 与 runtime
+            // Compose 1.9.3 方法签名不匹配（vc8 真机 NoSuchMethodError 实锤），禁升。
+            implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.38.1")
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -46,7 +49,7 @@ android {
         applicationId = "com.pocketorca.bot"
         minSdk = 29
         targetSdk = 36
-        versionCode = 57
+        versionCode = 58
         versionName = "0.1.1"
     }
 

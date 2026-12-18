@@ -33,6 +33,14 @@ sealed interface ChatEvent {
 
     /** 工具调用活动行（如「⟡ calc(...)」），只做状态展示，不进正文。 */
     data class Tool(val line: String) : ChatEvent
+
+    /**
+     * UI 批次 2（1218）§3：本轮联网来源表（编号→标题/URL/日期）。
+     * 由 AgentChatService 在 web_research 成功后发出（确定性短路路径直接持有素材块；
+     * 循环路径经 LoggedTools 钩子捕获），ChatStore 挂到当前流式助手消息 id 上。
+     * 引用角标只认这张表：模型文末「来源：」列表不参与映射（编号映射由代码做，不赌模型）。
+     */
+    data class Sources(val list: List<CitationSource>) : ChatEvent
 }
 
 /**

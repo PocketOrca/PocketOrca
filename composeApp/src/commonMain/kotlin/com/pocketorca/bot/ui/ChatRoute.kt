@@ -29,12 +29,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -54,15 +56,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketorca.bot.core.ChatMessage
 import com.pocketorca.bot.core.ChatState
+import com.pocketorca.bot.core.CitationSource
 import com.pocketorca.bot.core.Role
 import com.pocketorca.bot.core.Settings
 import kotlinx.coroutines.launch
@@ -71,6 +76,7 @@ import kotlinx.coroutines.launch
  * 对话主屏（对应 web 端 ChatRoute + TopBar + MessageList + InputBar）。
  * 视觉：主题极光背景 + 毛玻璃浮层（顶栏/输入区）+ 全局动效（极光漂移/消息入场/光标脉冲）。
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ChatRoute(
     state: ChatState,
@@ -87,10 +93,13 @@ fun ChatRoute(
     onPickModel: (String) -> Unit = {},
 ) {
     val messages = state.messages
+    val citations = state.citations
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     var copiedIndex by remember { mutableStateOf(-1) }
+    // UI 批次 2 §3：引用卡片（点 [n] 角标弹出对应来源，标题+URL+页内日期）
+    var citeCard by remember { mutableStateOf<CitationSource?>(null) }
 
     // 反向列表（reverseLayout）：index 0 固定在底部，流式增长天然贴底，不再依赖逐帧补滚动。
     // 用户上拖即离开 index 0，新内容不会把画面拽回；回到底部（或点「↓」）才恢复跟随。
@@ -129,6 +138,8 @@ fun ChatRoute(
                                 msg = msg,
                                 fontSp = settings.fontSize,
                                 textColor = messageTextColor(settings.fontColor),
+                                sources = citations[msg.id],
+                                onCite = { citeCard = it },
                                 copied = copiedIndex == orig,
                                 onCopy = {
                                     clipboard.setText(AnnotatedString(msg.text))
@@ -203,6 +214,50 @@ fun ChatRoute(
             onOpenHistory = onOpenHistory,
             onNewChat = onNewChat,
             onOpenSettings = onOpenSettings,
+        )
+
+        // UI 批次 2 §3：引用来源卡片（底部弹层，从简不引新依赖）
+        citeCard?.let { src ->
+            ModalBottomSheet(onDismissRequest = { citeCard = null }) {
+                CitationCard(src)
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+/** 来源卡片：标题 + 页内日期 + 可点 URL（点开系统浏览器）。 */
+@Composable
+private fun CitationCard(src: CitationSource) {
+    val uriHandler = LocalUriHandler.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+    ) {
+        Text(
+            src.title,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (src.date.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "页内日期：" + src.date + (if (src.fromSnippet) "（摘要）" else ""),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            src.url,
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.primary,
+            textDecoration = TextDecoration.Underline,
+            modifier = Modifier.clickable(onClickLabel = "打开来源") {
+                runCatching { uriHandler.openUri(src.url) }
+            },
         )
     }
 }
@@ -318,6 +373,8 @@ private fun MessageRow(
     msg: ChatMessage,
     fontSp: Int,
     textColor: Color,
+    sources: List<CitationSource>? = null,
+    onCite: (CitationSource) -> Unit = {},
     copied: Boolean,
     onCopy: () -> Unit,
     onRegen: () -> Unit,
@@ -365,12 +422,25 @@ private fun MessageRow(
                                 color = textColor,
                             )
                         } else {
-                            LinkifiedText(
-                                msg.text,
-                                fontSize = fontSp.sp,
-                                lineHeight = (fontSp * 1.5f).sp,
-                                color = textColor,
-                            )
+                            // UI 批次 2 §1/§2/§3：收流完成后三分支——
+                            // 有来源表 → CitationText（[n] 角标可点，编造编号按普通文本）；
+                            // 无来源表 → markdown 渲染（0.38.1 锁版）；
+                            // 两者均包 SelectionContainer（§2 划选复制；流式中不启用）。
+                            // 坑（vc8 实锤）：markdown 依赖锁 0.38.1，禁升 0.40.x+。
+                            SelectionContainer {
+                                if (sources.isNullOrEmpty()) {
+                                    MarkdownBodyCompat(msg.text, fontSp, textColor)
+                                } else {
+                                    CitationText(
+                                        msg.text,
+                                        fontSize = fontSp.sp,
+                                        lineHeight = (fontSp * 1.5f).sp,
+                                        color = textColor,
+                                        sources = sources,
+                                        onCite = onCite,
+                                    )
+                                }
+                            }
                         }
                     } else if (msg.streaming) {
                         ThinkingDots(fontSp)

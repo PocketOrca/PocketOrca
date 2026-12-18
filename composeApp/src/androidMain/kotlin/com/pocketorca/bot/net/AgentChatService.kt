@@ -168,9 +168,25 @@ class AgentChatService(
             }
             val shownArgs = if (name == com.pocketorca.bot.core.web.WebSearchTool.NAME) argsJson.take(60) else argsJson.take(200)
             d("tool $name args=$shownArgs -> ${out.take(240)}")
+            // UI 批次 2 §3：模型自己发起 web_research（技能路径/循环路径）也捕获来源表；
+            // 失败结果不进映射（isToolFailure=真失败，无来源可挂）。
+            if (name == com.pocketorca.bot.core.web.WebResearchTool.NAME) {
+                val hook = webResultHook
+                if (hook != null && !com.pocketorca.bot.core.agent.AgentLoop.isToolFailure(out)) {
+                    try {
+                        hook(out)
+                    } catch (t: Throwable) {
+                        d("web-result hook THROW ${t.message}")
+                    }
+                }
+            }
             return out
         }
     }
+
+    /** 循环路径 web_research 成功结果钩子（stream() 内设置，awaitClose 清空；null=无监听）。 */
+    @Volatile
+    private var webResultHook: ((String) -> Unit)? = null
 
     private val llm = KtorLlmPort(client) { tag, msg -> log(tag, msg) }
     private val memoPort = MemoPort(memoStore)
@@ -410,6 +426,9 @@ class AgentChatService(
                 return@callbackFlow
             }
             webShortCircuit = true
+            // UI 批次 2 §3：来源表随素材块发出（确定性映射，编号只认这张表）
+            val sources = com.pocketorca.bot.core.Citations.parse(out)
+            if (sources.isNotEmpty()) trySend(ChatEvent.Sources(sources))
             // 素材块贴着问题注入（user 连续块可用，Qwen 禁第二条 system）；
             // 技能层的 web_lookup 不再注入（下面循环跳过），防模型再自己去调工具空转。
             msgs.put(
@@ -522,9 +541,15 @@ class AgentChatService(
             scopeKey = sessionId ?: "main",
             preSatisfied = preSatisfiedTools,
         )
+        // UI 批次 2 §3：循环路径 web_research 来源表捕获（短路路径已在上面直接发过）
+        webResultHook = { out ->
+            val sources = com.pocketorca.bot.core.Citations.parse(out)
+            if (sources.isNotEmpty()) trySend(ChatEvent.Sources(sources))
+        }
         val session = api.start(io, req, listener)
         log("agent", "session=${session.id} started")
         awaitClose {
+            webResultHook = null
             api.abort(session)
             log("agent", "session=${session.id} closed")
         }

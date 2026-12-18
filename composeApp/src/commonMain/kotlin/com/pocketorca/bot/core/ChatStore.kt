@@ -21,6 +21,11 @@ data class ChatState(
     val stats: String = "",
     /** 工具活动行（如「⟡ calc(...)」）；流式时展示最近 3 条，结束清空（P2-3：并行调用都可见）。 */
     val toolLines: List<String> = emptyList(),
+    /**
+     * UI 批次 2（1218）§3：消息 id → 本轮联网来源表。仅内存态（重启/历史会话缺失映射 →
+     * 角标降级为普通文本 + linkify，任务书允许）。key=助手消息 id。
+     */
+    val citations: Map<Long, List<CitationSource>> = emptyMap(),
 ) {
     val current: Conversation? get() = conversations.firstOrNull { it.id == currentId }
     val messages: List<ChatMessage> get() = current?.messages ?: emptyList()
@@ -196,6 +201,12 @@ class ChatStore(
                             feed.trySend(ev.text)
                         }
                         is ChatEvent.Tool -> _state.update { it.copy(toolLines = (it.toolLines + ev.line).takeLast(3)) }
+                        is ChatEvent.Sources ->
+                            // 挂到当前流式助手消息（Sources 只在联网素材到手后、终答完成前发出）
+                            _state.update { s ->
+                                val botId = s.messages.lastOrNull { m -> m.role == Role.ASSISTANT }?.id ?: botId
+                                s.copy(citations = s.citations + (botId to ev.list))
+                            }
                     }
                 }
             } catch (e: CancellationException) {
