@@ -1,5 +1,6 @@
 package com.pocketorca.bot.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,8 +56,8 @@ import com.pocketorca.bot.core.web.engines.GenericEndpointEngine
 import kotlin.math.roundToInt
 
 /**
- * 设置面板（对应 web 端 SettingsPanel.tsx）：右侧毛玻璃抽屉。
- * Base URL / API Key / 拉取模型 + 模型下拉 / 主题色（20 套）/ 字号字色背景 / Mock / 深色 / 毛玻璃开关。
+ * 设置面板（vc55 §3 重排）：常用项在上（主题色→字号→字色→背景→联网→Mock→深色→毛玻璃），
+ * 模型配置与记忆收进「高级选项」折叠组；上下文窗口输入的「本地草稿+仅合法值落库+当前生效提示」随迁不丢。
  */
 @Composable
 fun SettingsPanel(
@@ -70,6 +71,7 @@ fun SettingsPanel(
     onOpenMemory: () -> Unit,
 ) {
     var modelMenu by remember { mutableStateOf(false) }
+    var advOpen by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -103,112 +105,7 @@ fun SettingsPanel(
                 ) { Text("✕", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface) }
             }
 
-            Label("Base URL（OpenAI 兼容）")
-            OutlinedTextField(
-                value = settings.baseUrl,
-                onValueChange = { onUpdate(settings.copy(baseUrl = it)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                placeholder = { Text("http://192.168.1.213:8080/v1", fontSize = 13.sp) },
-                shape = RoundedCornerShape(10.dp),
-            )
-
-            Label("API Key（可空）")
-            OutlinedTextField(
-                value = settings.apiKey,
-                onValueChange = { onUpdate(settings.copy(apiKey = it)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                shape = RoundedCornerShape(10.dp),
-            )
-
-            Button(
-                onClick = onFetchModels,
-                enabled = !fetching,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-            ) {
-                Text(if (fetching) "拉取中…" else "拉取模型列表", fontSize = 13.sp)
-            }
-            if (fetchError.isNotBlank()) {
-                Text(fetchError, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
-            }
-
-            Label("模型")
-            Box {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        .clickable { modelMenu = true }
-                        .padding(vertical = 12.dp, horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        settings.model.ifBlank { if (models.isEmpty()) "未选择（先拉取）" else "未选择" },
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text("▾", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
-                    if (models.isEmpty()) {
-                        DropdownMenuItem(text = { Text("暂无模型，先拉取", fontSize = 13.sp) }, onClick = { modelMenu = false })
-                    }
-                    models.forEach { id ->
-                        DropdownMenuItem(
-                            text = { Text(id, fontSize = 13.sp) },
-                            onClick = {
-                                onUpdate(settings.copy(model = id))
-                                modelMenu = false
-                            },
-                        )
-                    }
-                }
-            }
-
-            Label("上下文窗口（token）")
-            // 真机事故（1213）：value 直接绑 settings.contextWindow 且每次输入都 coerceIn，
-            // 删一个字符 → 空 → 0 → 立刻被拉回 2048，等于输入框没法编辑。改为本地草稿 + 只在合法时落库。
-            var ctxText by remember { mutableStateOf(settings.contextWindow.toString()) }
-            LaunchedEffect(settings.contextWindow) {
-                if (ctxText.toIntOrNull() != settings.contextWindow) ctxText = settings.contextWindow.toString()
-            }
-            val ctxValid = ctxText.toIntOrNull()?.let { it == 0 || it in 2048..131072 } == true
-            OutlinedTextField(
-                value = ctxText,
-                onValueChange = { v ->
-                    ctxText = v.filter { it.isDigit() }.take(7)
-                    val n = ctxText.toIntOrNull()
-                    if (n != null && (n == 0 || n in 2048..131072)) onUpdate(settings.copy(contextWindow = n))
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                isError = !ctxValid,
-                supportingText = {
-                    Text(
-                        when {
-                            !ctxValid -> "填 0 = 自动，或 2048–131072 的具体值"
-                            settings.contextWindow == 0 -> "当前生效：自动（跟随模型窗口；解析不到就不裁剪）"
-                            else -> "当前生效：${settings.contextWindow}（手动，超出会裁剪旧对话）"
-                        },
-                        fontSize = 11.sp,
-                    )
-                },
-                placeholder = { Text("0 = 自动（推荐）", fontSize = 13.sp) },
-                shape = RoundedCornerShape(10.dp),
-            )
-
-            Spacer(Modifier.height(6.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-            Spacer(Modifier.height(4.dp))
-
+            // ── 常用：主题色 ──
             Label("主题色（左右滑动）")
             val accents = AccentPalette.all
             val selIndex = accents.indexOfFirst { it.id == settings.accent }.coerceAtLeast(0)
@@ -259,10 +156,7 @@ fun SettingsPanel(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Spacer(Modifier.height(6.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-            Spacer(Modifier.height(4.dp))
-
+            // ── 常用：文字大小 ──
             Label("文字大小")
             var dragSize by remember(settings.fontSize) { mutableFloatStateOf(settings.fontSize.toFloat()) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -285,6 +179,7 @@ fun SettingsPanel(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+            // ── 常用：文字颜色 ──
             Label("文字颜色")
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -300,6 +195,7 @@ fun SettingsPanel(
                 }
             }
 
+            // ── 常用：背景样式（vc55 补遗：重排清单原漏此项，随迁保留） ──
             Label("背景")
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -377,30 +273,148 @@ fun SettingsPanel(
 
             Spacer(Modifier.height(8.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+
+            // ── 高级选项折叠组：模型地址 / 拉取模型 / 模型选择 / 上下文窗口 / 记忆 ──
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onOpenMemory() }
-                    .padding(vertical = 14.dp),
+                    .clickable(onClickLabel = "高级选项") { advOpen = !advOpen }
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text("记忆", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text("高级选项", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                Text(if (advOpen) "▾" else "▸", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            AnimatedVisibility(visible = advOpen) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Label("Base URL（OpenAI 兼容）")
+                    OutlinedTextField(
+                        value = settings.baseUrl,
+                        onValueChange = { onUpdate(settings.copy(baseUrl = it)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("http://192.168.1.213:8080/v1", fontSize = 13.sp) },
+                        shape = RoundedCornerShape(10.dp),
+                    )
+
+                    Label("API Key（可空）")
+                    OutlinedTextField(
+                        value = settings.apiKey,
+                        onValueChange = { onUpdate(settings.copy(apiKey = it)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        shape = RoundedCornerShape(10.dp),
+                    )
+
+                    Button(
+                        onClick = onFetchModels,
+                        enabled = !fetching,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                    ) {
+                        Text(if (fetching) "拉取中…" else "拉取模型列表", fontSize = 13.sp)
+                    }
+                    if (fetchError.isNotBlank()) {
+                        Text(fetchError, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    }
+
+                    Label("模型")
+                    Box {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                .clickable { modelMenu = true }
+                                .padding(vertical = 12.dp, horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                settings.model.ifBlank { if (models.isEmpty()) "未选择（先拉取）" else "未选择" },
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text("▾", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
+                            if (models.isEmpty()) {
+                                DropdownMenuItem(text = { Text("暂无模型，先拉取", fontSize = 13.sp) }, onClick = { modelMenu = false })
+                            }
+                            models.forEach { id ->
+                                DropdownMenuItem(
+                                    text = { Text(id, fontSize = 13.sp) },
+                                    onClick = {
+                                        onUpdate(settings.copy(model = id))
+                                        modelMenu = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Label("上下文窗口（token）")
+                    // 真机事故（1213）：value 直接绑 settings.contextWindow 且每次输入都 coerceIn，
+                    // 删一个字符 → 空 → 0 → 立刻被拉回 2048，等于输入框没法编辑。改为本地草稿 + 只在合法时落库。
+                    var ctxText by remember { mutableStateOf(settings.contextWindow.toString()) }
+                    LaunchedEffect(settings.contextWindow) {
+                        if (ctxText.toIntOrNull() != settings.contextWindow) ctxText = settings.contextWindow.toString()
+                    }
+                    val ctxValid = ctxText.toIntOrNull()?.let { it == 0 || it in 2048..131072 } == true
+                    OutlinedTextField(
+                        value = ctxText,
+                        onValueChange = { v ->
+                            ctxText = v.filter { it.isDigit() }.take(7)
+                            val n = ctxText.toIntOrNull()
+                            if (n != null && (n == 0 || n in 2048..131072)) onUpdate(settings.copy(contextWindow = n))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        isError = !ctxValid,
+                        supportingText = {
+                            Text(
+                                when {
+                                    !ctxValid -> "填 0 = 自动，或 2048–131072 的具体值"
+                                    settings.contextWindow == 0 -> "当前生效：自动（跟随模型窗口；解析不到就不裁剪）"
+                                    else -> "当前生效：${settings.contextWindow}（手动，超出会裁剪旧对话）"
+                                },
+                                fontSize = 11.sp,
+                            )
+                        },
+                        placeholder = { Text("0 = 自动（推荐）", fontSize = 13.sp) },
+                        shape = RoundedCornerShape(10.dp),
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenMemory() }
+                            .padding(vertical = 14.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("记忆", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text(
+                                "事实 / 原文 / 技能三层，BC 模块接入",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        "事实 / 原文 / 技能三层，BC 模块接入",
-                        fontSize = 12.sp,
+                        "设置保存在本机。默认端点指向 VM .213:8080（35B）。",
+                        fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "设置保存在本机。默认端点指向 VM .213:8080（35B）。",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

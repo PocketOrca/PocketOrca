@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -49,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -74,7 +76,6 @@ fun ChatRoute(
     onSend: () -> Unit,
     onStop: () -> Unit,
     onNewChat: () -> Unit,
-    onToggleTheme: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
     onRegen: (Int) -> Unit,
@@ -190,11 +191,9 @@ fun ChatRoute(
         TopBarRow(
             modifier = Modifier.align(Alignment.TopCenter),
             modelLabel = if (settings.useMock) "Mock · 离线演示" else settings.model.ifBlank { "未连接" },
-            dark = settings.dark,
             glass = settings.glass,
             onOpenHistory = onOpenHistory,
             onNewChat = onNewChat,
-            onToggleTheme = onToggleTheme,
             onOpenSettings = onOpenSettings,
         )
     }
@@ -204,11 +203,9 @@ fun ChatRoute(
 private fun TopBarRow(
     modifier: Modifier = Modifier,
     modelLabel: String,
-    dark: Boolean,
     glass: Boolean,
     onOpenHistory: () -> Unit,
     onNewChat: () -> Unit,
-    onToggleTheme: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     Row(
@@ -229,15 +226,14 @@ private fun TopBarRow(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
-        TopIcon("☰", "历史对话", onOpenHistory)
-        TopIcon("＋", "新对话", onNewChat)
-        TopIcon(if (dark) "🌙" else "☀️", "明暗切换", onToggleTheme)
-        TopIcon("⚙", "设置", onOpenSettings)
+        TopIcon(TopIcons.History, "历史对话", onOpenHistory)
+        TopIcon(TopIcons.NewChat, "新对话", onNewChat)
+        TopIcon(TopIcons.Settings, "设置", onOpenSettings)
     }
 }
 
 @Composable
-private fun TopIcon(glyph: String, label: String, onClick: () -> Unit) {
+private fun TopIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .defaultMinSize(minWidth = 42.dp, minHeight = 42.dp)
@@ -245,7 +241,12 @@ private fun TopIcon(glyph: String, label: String, onClick: () -> Unit) {
             .clickable(onClickLabel = label) { onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        Text(glyph, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface)
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(22.dp),
+        )
     }
 }
 
@@ -282,8 +283,10 @@ private fun MessageRow(
             Box(
                 modifier = Modifier
                     .widthIn(max = 300.dp)
+                    // vc55 §5（方案 A）：气泡底改中性色（primary 淡化蒙层），字色跟随设置页 fontColor，
+                    // 与助手气泡统一；原来底=primary、字=onPrimary 写死，fontColor=柔和/高对比在亮主题下对比度崩。
                     .background(
-                        MaterialTheme.colorScheme.primary,
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
                         RoundedCornerShape(18.dp, 18.dp, 5.dp, 18.dp),
                     )
                     .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -292,7 +295,7 @@ private fun MessageRow(
                     msg.text,
                     fontSize = fontSp.sp,
                     lineHeight = (fontSp * 1.5f).sp,
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    color = textColor,
                 )
             }
         }

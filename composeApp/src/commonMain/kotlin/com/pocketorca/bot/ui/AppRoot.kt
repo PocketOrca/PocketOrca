@@ -12,11 +12,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -90,6 +94,16 @@ fun AppRoot(
     }
     val state by store.state.collectAsState()
 
+    // vc55 §4：返回键先收浮层（历史抽屉 → 设置 → 记忆页），全关才交给系统退出。
+    // 记忆页属 page 状态机，同样纳入；不加双击退出提示（任务书定案）。
+    SystemBackHandler(enabled = showHistory || showSettings || page == Page.MEMORY) {
+        when {
+            showHistory -> showHistory = false
+            showSettings -> showSettings = false
+            page == Page.MEMORY -> page = Page.CHAT
+        }
+    }
+
     fun updateSettings(next: Settings) {
         settings = next
         persistence.saveSettings(next)
@@ -118,7 +132,16 @@ fun AppRoot(
     }
 
     PocketOrcaTheme(dark = settings.dark, accentId = settings.accent) {
-        Box(Modifier.fillMaxSize()) {
+        // vc55 §1：safeDrawing 在根部一次性消费（状态栏+导航栏+手势区+IME），
+        // 全页受益；consumeWindowInsets 防止 ChatRoute 内层 imePadding 二次吃 IME 造成双倍空隙。
+        // 底层先铺 scheme.background，保证状态栏/导航栏条带与主题同色（极光不进条带但不露黑边）。
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .safeDrawingPadding()
+                .consumeWindowInsets(WindowInsets.safeDrawing)
+        ) {
             when (page) {
                 Page.MEMORY -> MemoryScreen(admin = memoryAdmin, onBack = { page = Page.CHAT })
                 Page.CHAT -> ChatRoute(
@@ -128,7 +151,6 @@ fun AppRoot(
                     onSend = { store.send(settings) },
                     onStop = store::stop,
                     onNewChat = store::newChat,
-                    onToggleTheme = { updateSettings(settings.copy(dark = !settings.dark)) },
                     onOpenHistory = { showHistory = true },
                     onOpenSettings = { showSettings = true },
                     onRegen = { index -> store.regen(index, settings) },
