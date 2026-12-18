@@ -58,6 +58,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketorca.bot.core.ChatMessage
@@ -230,7 +231,10 @@ private fun TopBarRow(
     ) {
         Text("🐋", fontSize = 17.sp, modifier = Modifier.padding(start = 6.dp))
         Spacer(Modifier.width(8.dp))
-        Box {
+        Box(
+            // vc57：标签区必须 weight(1f) 弹性压缩——vc56 丢了 weight，长模型名把右侧三键挤出屏（真机实锤）
+            modifier = Modifier.weight(1f),
+        ) {
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
@@ -245,6 +249,7 @@ private fun TopBarRow(
                     modelLabel,
                     fontSize = 14.sp,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (models.isNotEmpty()) {
