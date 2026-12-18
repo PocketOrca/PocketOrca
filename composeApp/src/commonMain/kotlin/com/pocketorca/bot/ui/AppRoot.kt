@@ -51,6 +51,9 @@ import com.pocketorca.bot.core.MemoryAdmin
 import com.pocketorca.bot.core.Conversation
 import com.pocketorca.bot.core.Persistence
 import com.pocketorca.bot.core.Settings
+import com.pocketorca.bot.core.migrateEndpoints
+import com.pocketorca.bot.core.switchEndpoint
+import com.pocketorca.bot.core.syncActive
 import kotlinx.coroutines.launch
 
 private enum class Page { CHAT, MEMORY }
@@ -73,7 +76,8 @@ fun AppRoot(
     memoryAdmin: MemoryAdmin? = null,
 ) {
     val scope = rememberCoroutineScope()
-    var settings by remember { mutableStateOf(persistence.loadSettings() ?: Settings()) }
+    // vc56 三端点：装载即迁移（旧单端点用户种第 0 槽）+ 镜像同步
+    var settings by remember { mutableStateOf((persistence.loadSettings() ?: Settings()).migrateEndpoints().syncActive()) }
     var models by remember { mutableStateOf(emptyList<String>()) }
     var fetching by remember { mutableStateOf(false) }
     var fetchError by remember { mutableStateOf("") }
@@ -105,12 +109,15 @@ fun AppRoot(
     }
 
     fun updateSettings(next: Settings) {
-        settings = next
-        persistence.saveSettings(next)
+        // vc56：写入口统一镜像同步（baseUrl/apiKey 恒等于活动槽），旧读写路径零改动
+        val synced = next.migrateEndpoints().syncActive()
+        settings = synced
+        persistence.saveSettings(synced)
     }
 
     fun fetchModels() {
         if (fetching) return
+        if (settings.baseUrl.isBlank() && !settings.useMock) return
         fetching = true
         fetchError = ""
         val snapshot = settings
@@ -129,6 +136,11 @@ fun AppRoot(
                 fetching = false
             }
         }
+    }
+
+    // vc56：启动时拉一次模型列表（顶栏下拉需要）；端点切换/编辑后由调用方显式重拉
+    LaunchedEffect(Unit) {
+        if (!settings.useMock && settings.baseUrl.isNotBlank()) fetchModels()
     }
 
     PocketOrcaTheme(dark = settings.dark, accentId = settings.accent) {
@@ -154,6 +166,9 @@ fun AppRoot(
                     onOpenHistory = { showHistory = true },
                     onOpenSettings = { showSettings = true },
                     onRegen = { index -> store.regen(index, settings) },
+                    // vc56 顶栏模型下拉：列表来自当前端点 /models，点选即切（下一轮生效，不撕进行中的流）
+                    models = models,
+                    onPickModel = { id -> updateSettings(settings.copy(model = id)) },
                 )
             }
 
@@ -183,6 +198,12 @@ fun AppRoot(
                     fetchError = fetchError,
                     onFetchModels = ::fetchModels,
                     onUpdate = ::updateSettings,
+                    // vc56 三端点：切槽 → 镜像同步 + 清模型列表重拉（模型名不在新端点时 fetch 内自动回落）
+                    onSwitchEndpoint = { index ->
+                        updateSettings(settings.switchEndpoint(index))
+                        models = emptyList()
+                        fetchModels()
+                    },
                     onDismiss = { showSettings = false },
                     onOpenMemory = {
                         showSettings = false

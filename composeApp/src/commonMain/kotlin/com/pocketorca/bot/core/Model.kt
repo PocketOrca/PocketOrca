@@ -64,10 +64,68 @@ data class Settings(
      */
     val searchEndpoint: String = "",
     val searchEndpointKey: String = "",
+    /**
+     * vc56 三端点槽位（BYOK 多地址）：每槽自持 label/base/key。空 = 旧版单端点用户（未迁移，
+     * 首启由 [migrateEndpoints] 用旧 baseUrl/apiKey 种子第 0 槽，老用户无感升级）。
+     * baseUrl/apiKey 保留为「当前活动槽」的镜像字段：历史读写路径（KtorChatService/抽取）不动。
+     */
+    val endpoints: List<EndpointProfile> = emptyList(),
+    /** 当前活动槽位下标（0..2）；越界会被 [syncActive] 钳制。 */
+    val activeEndpoint: Int = 0,
 ) {
     /** 与 web 端 canSend 同口径：有模型名，或开了 mock。 */
     val canSend: Boolean get() = model.isNotBlank() || useMock
 }
+
+/** vc56 单个 BYOK 端点槽位。@Serializable：只加字段不改名，旧 JSON 兼容（kotlinx 默认值回落）。 */
+@Serializable
+data class EndpointProfile(
+    val label: String = "",
+    val baseUrl: String = "",
+    val apiKey: String = "",
+)
+
+/** 旧版单端点 → 三槽迁移：只种一次（endpoints 为空且旧字段非空），幂等。 */
+fun Settings.migrateEndpoints(): Settings =
+    if (endpoints.isEmpty() && (baseUrl.isNotBlank() || apiKey.isNotBlank())) {
+        copy(
+            endpoints = listOf(EndpointProfile(label = "地址1", baseUrl = baseUrl, apiKey = apiKey)),
+            activeEndpoint = 0,
+        )
+    } else {
+        this
+    }
+
+/** 活动槽钳制 + 镜像同步：baseUrl/apiKey 始终等于活动槽内容（读写历史路径零改动）。 */
+fun Settings.syncActive(): Settings {
+    if (endpoints.isEmpty()) return this
+    val i = activeEndpoint.coerceIn(0, endpoints.lastIndex)
+    val p = endpoints[i]
+    return copy(activeEndpoint = i, baseUrl = p.baseUrl, apiKey = p.apiKey)
+}
+
+/** 编辑活动槽字段（设置页 Base URL / Key 输入框的唯一写入口）。 */
+fun Settings.editActive(baseUrl: String? = null, apiKey: String? = null): Settings {
+    var s = migrateEndpoints()
+    if (s.endpoints.isEmpty()) {
+        // 全新用户（旧字段也空）：首个编辑动作直接种第 0 槽
+        s = s.copy(endpoints = listOf(EndpointProfile(label = "地址1")))
+    }
+    val i = s.activeEndpoint.coerceIn(0, s.endpoints.lastIndex)
+    val p = s.endpoints[i]
+    val np = p.copy(baseUrl = baseUrl ?: p.baseUrl, apiKey = apiKey ?: p.apiKey)
+    val ne = s.endpoints.toMutableList().also { it[i] = np }
+    return s.copy(endpoints = ne, baseUrl = baseUrl ?: p.baseUrl, apiKey = apiKey ?: p.apiKey)
+}
+
+/** 切换/创建活动槽（空槽点击即建空档，用户再填地址；模型名保留待新端点重拉后回落）。 */
+fun Settings.switchEndpoint(index: Int): Settings {
+    val target = index.coerceIn(0, 2)
+    var eps = endpoints
+    while (eps.size <= target) eps = eps + EndpointProfile(label = "地址${eps.size + 1}")
+    return copy(endpoints = eps, activeEndpoint = target).syncActive()
+}
+
 
 /** 会话标题口径：取前 20 字，超出加省略号。 */
 fun titleOf(firstMessage: String): String {

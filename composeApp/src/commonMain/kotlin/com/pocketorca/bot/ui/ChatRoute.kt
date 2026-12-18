@@ -31,6 +31,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -79,6 +81,9 @@ fun ChatRoute(
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
     onRegen: (Int) -> Unit,
+    /** vc56 顶栏模型下拉：当前端点 /models 列表 + 点选回调（空列表=未拉取，标签不可点）。 */
+    models: List<String> = emptyList(),
+    onPickModel: (String) -> Unit = {},
 ) {
     val messages = state.messages
     val listState = rememberLazyListState()
@@ -192,6 +197,8 @@ fun ChatRoute(
             modifier = Modifier.align(Alignment.TopCenter),
             modelLabel = if (settings.useMock) "Mock · 离线演示" else settings.model.ifBlank { "未连接" },
             glass = settings.glass,
+            models = models,
+            onPickModel = onPickModel,
             onOpenHistory = onOpenHistory,
             onNewChat = onNewChat,
             onOpenSettings = onOpenSettings,
@@ -204,10 +211,14 @@ private fun TopBarRow(
     modifier: Modifier = Modifier,
     modelLabel: String,
     glass: Boolean,
+    models: List<String>,
+    onPickModel: (String) -> Unit,
     onOpenHistory: () -> Unit,
     onNewChat: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    // vc56：左上角模型名 → 下拉切换（只管当前端点内的模型；端点在设置页切，顶栏不塞两套状态）
+    var modelMenu by remember { mutableStateOf(false) }
     Row(
         modifier = modifier
             .padding(horizontal = 10.dp, vertical = 8.dp)
@@ -219,13 +230,41 @@ private fun TopBarRow(
     ) {
         Text("🐋", fontSize = 17.sp, modifier = Modifier.padding(start = 6.dp))
         Spacer(Modifier.width(8.dp))
-        Text(
-            modelLabel,
-            fontSize = 14.sp,
-            maxLines = 1,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-        )
+        Box {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(
+                        enabled = models.isNotEmpty(),
+                        onClickLabel = "切换模型",
+                    ) { modelMenu = true }
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    modelLabel,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (models.isNotEmpty()) {
+                    Spacer(Modifier.width(4.dp))
+                    Text("▾", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
+                models.forEach { id ->
+                    DropdownMenuItem(
+                        text = { Text(id, fontSize = 13.sp) },
+                        onClick = {
+                            onPickModel(id)
+                            modelMenu = false
+                        },
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
         TopIcon(TopIcons.History, "历史对话", onOpenHistory)
         TopIcon(TopIcons.NewChat, "新对话", onNewChat)
         TopIcon(TopIcons.Settings, "设置", onOpenSettings)

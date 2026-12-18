@@ -383,8 +383,50 @@ class AgentChatService(
         //    Qwen 禁第二条 system；前缀同时让 MemoLogic.lastUserText 跳过它，不拿技能正文当查询）。
         //    P1-6：可同时注入 2 个技能；注册表没有 web_search 时剥掉联网步骤。
         val hasWeb = registry.isEnabled("web_search")
+        // ⑥ vc56 联网确定性短路（四级裁决链第③级）：命中联网意图就不赌模型发起 tool call
+        //    （1218 实锤：2B/4B 看 web_lookup 技能正文也不调 web_research → 无素材 → 编）。
+        //    系统直接跑 web_research 管道，素材块注入后模型只做合成；检索失败如实收工不进模型。
+        //    触发口径见 WebIntent：显式动词或时效词；「今天/现在」裸词不触发（防寒暄误联网）。
+        val webHit = settings.webSearch && com.pocketorca.bot.core.web.WebIntent.hit(lastUser)
+        val webQuery = if (webHit) com.pocketorca.bot.core.web.WebIntent.query(lastUser) else ""
+        var webShortCircuit = false
+        if (webHit && webQuery.isNotEmpty()) {
+            val out = try {
+                registry.call(
+                    com.pocketorca.bot.core.web.WebResearchTool.NAME,
+                    JObj().put("query", webQuery).toString(),
+                )
+            } catch (t: Throwable) {
+                d("web-shortcut THROW ${t.message ?: t::class.simpleName}")
+                ""
+            }
+            val failed = out.isEmpty() || com.pocketorca.bot.core.agent.AgentLoop.isToolFailure(out)
+            d("web-shortcut q=$webQuery chars=${out.length} failed=$failed")
+            if (failed) {
+                // 检索失败不进模型：进去它就会拿模型知识编。如实收工（宁可查不到不给垃圾，vc51 口径）。
+                trySend(ChatEvent.Tool("⟡ 联网检索没成功"))
+                trySend(ChatEvent.Delta("联网检索没成功（$out）。我先不猜，你可以换个说法再让我查。".trim()))
+                close()
+                return@callbackFlow
+            }
+            webShortCircuit = true
+            // 素材块贴着问题注入（user 连续块可用，Qwen 禁第二条 system）；
+            // 技能层的 web_lookup 不再注入（下面循环跳过），防模型再自己去调工具空转。
+            msgs.put(
+                JObj().put("role", "user").put(
+                    "content",
+                    "【系统注入·网络检索素材】以下是系统刚联网检索并交叉整理的素材：\n$out\n\n" +
+                        "回答要求：只能使用上面素材块与记忆注入里的信息；素材里没有的就如实说「没查到」，绝对不要编。" +
+                        "数字类信息以素材里带日期的来源为准，来源有分歧要明示。回答末尾另起一行写「来源：」附素材里的链接。" +
+                        "不要再调用任何联网工具。",
+                ),
+            )
+            trySend(ChatEvent.Tool("⟡ 已自动联网检索（$webQuery）"))
+        }
         val skills = com.pocketorca.bot.core.skills.Skills.matchAll(lastUser)
         for (s in skills) {
+            // vc56：已确定性短路联网的轮次不再注入 web_lookup 技能正文（素材块已带回答合同）
+            if (webShortCircuit && s.id == "web_lookup") continue
             msgs.put(JObj().put("role", "user").put("content", com.pocketorca.bot.core.skills.Skills.block(s, hasWeb)))
             d("skill matched=${s.id} web=$hasWeb")
         }
@@ -424,6 +466,8 @@ class AgentChatService(
 
         // 本轮正文累积：对话完成后交给 FactExtractor 抽取事实（陈述句落事实层的唯一通道）
         val replyAcc = StringBuilder()
+        // vc56 查证审计：终答宣称「查到/来源」但本轮零联网证据（无短路、无工具行）→ 判编造，追加更正
+        var webToolSeen = false
         val listener = object : AgentApi.Listener {
             override fun onChunk(text: String) {
                 replyAcc.append(text)
@@ -435,6 +479,9 @@ class AgentChatService(
             }
 
             override fun onTool(line: String) {
+                if (line.contains("web_search") || line.contains("web_research") || line.contains("open_url")) {
+                    webToolSeen = true
+                }
                 d("tool-line: ${line.take(160)}")
                 trySend(ChatEvent.Tool(line))
             }
@@ -447,6 +494,12 @@ class AgentChatService(
                 } else if (errorOf(statsJson) != null) {
                     close(IOException(errorOf(statsJson)!!))
                 } else {
+                    // vc56 查证审计：「查到/来源」类宣称 + 本轮零联网证据 → 正文末尾追加更正（不删原答，
+                    // 与 AssertionAudit「声明与实情冲突必须主动摊开」同纪律；「没查到/查不到」是诚实否定，不审计）
+                    val claimReply = replyAcc.toString()
+                    if (!webShortCircuit && !webToolSeen && fabricatesWebClaim(claimReply)) {
+                        trySend(ChatEvent.Delta("\n（更正：本轮没有实际联网检索，以上内容未经查证。）"))
+                    }
                     close()
                     // 本轮成功：后台抽取（非阻断；开关 memo.extract 关则不发请求）
                     val reply = replyAcc.toString()
@@ -622,6 +675,19 @@ class AgentChatService(
         o?.optString("error", "")?.ifEmpty { null }
     } catch (_: Throwable) {
         null
+    }
+
+    /**
+     * vc56 查证审计词表（App 层兜底网，触发词漏网问句的最后一道）：
+     * 终答含「宣称查到」固定短语但本轮零联网证据 → 编造。口径收窄防误杀：
+     * 「没查到/查不到/没搜到」是诚实否定不算；「来源」单独出现不算（列表文案），要连着「来源：」。
+     */
+    private fun fabricatesWebClaim(text: String): Boolean {
+        if (text.isEmpty()) return false
+        val negatives = arrayOf("没查到", "查不到", "没搜到", "搜不到", "无法核实", "未经查证")
+        if (negatives.any { it in text }) return false
+        val claims = arrayOf("查到了", "来源：", "根据搜索", "据新闻", "搜索结果显示", "据检索")
+        return claims.any { it in text }
     }
 
     private companion object {

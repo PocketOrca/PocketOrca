@@ -51,6 +51,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketorca.bot.core.Settings
+import com.pocketorca.bot.core.editActive
 import com.pocketorca.bot.core.web.WebLookupError
 import com.pocketorca.bot.core.web.engines.GenericEndpointEngine
 import kotlin.math.roundToInt
@@ -67,6 +68,8 @@ fun SettingsPanel(
     fetchError: String,
     onFetchModels: () -> Unit,
     onUpdate: (Settings) -> Unit,
+    /** vc56 三端点：切槽（AppRoot 侧负责镜像同步 + 清模型列表重拉）。 */
+    onSwitchEndpoint: (Int) -> Unit = {},
     onDismiss: () -> Unit,
     onOpenMemory: () -> Unit,
 ) {
@@ -290,10 +293,43 @@ fun SettingsPanel(
                     )
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    // ── vc56 三端点槽位：三选一切换，输入框只编辑当前活动槽 ──
+                    Label("接口地址（三选一）")
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (i in 0 until 3) {
+                            val active = i == settings.activeEndpoint
+                            val ep = settings.endpoints.getOrNull(i)
+                            val label = ep?.label?.ifBlank { "地址${i + 1}" } ?: "地址${i + 1}"
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    )
+                                    .clickable { onSwitchEndpoint(i) }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    if (ep == null) "$label（空）" else label,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        "点槽位切换接口；下方 Base URL / Key 只改当前选中的槽。未配置的槽先填地址并拉取模型后才能选用。",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Label("Base URL（OpenAI 兼容）")
                     OutlinedTextField(
                         value = settings.baseUrl,
-                        onValueChange = { onUpdate(settings.copy(baseUrl = it)) },
+                        onValueChange = { onUpdate(settings.editActive(baseUrl = it)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         placeholder = { Text("http://192.168.1.213:8080/v1", fontSize = 13.sp) },
@@ -303,7 +339,7 @@ fun SettingsPanel(
                     Label("API Key（可空）")
                     OutlinedTextField(
                         value = settings.apiKey,
-                        onValueChange = { onUpdate(settings.copy(apiKey = it)) },
+                        onValueChange = { onUpdate(settings.editActive(apiKey = it)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
