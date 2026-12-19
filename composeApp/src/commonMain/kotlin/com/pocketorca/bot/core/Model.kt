@@ -16,6 +16,8 @@ data class ChatMessage(
     val text: String,
     val streaming: Boolean = false,
     val done: Boolean = false,
+    /** vc59 引用：本消息引用的上一条消息原文（整段全文，不截断）；空 = 无引用。 */
+    val quote: String = "",
 )
 
 /** 多会话（对应 types/index.ts Conversation；标题=首条消息前 20 字）。 */

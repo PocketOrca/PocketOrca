@@ -166,6 +166,9 @@ fun AppRoot(
                     onOpenHistory = { showHistory = true },
                     onOpenSettings = { showSettings = true },
                     onRegen = { index -> store.regen(index, settings) },
+                    onQuote = { text -> store.setQuote(text) },
+                    onClearQuote = store::clearQuote,
+                    onResend = { index -> store.resendUser(index, settings) },
                     // vc56 顶栏模型下拉：列表来自当前端点 /models，点选即切（下一轮生效，不撕进行中的流）
                     models = models,
                     onPickModel = { id -> updateSettings(settings.copy(model = id)) },

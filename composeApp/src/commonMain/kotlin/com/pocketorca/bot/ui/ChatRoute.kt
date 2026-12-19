@@ -11,10 +11,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,6 +55,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -88,6 +92,11 @@ fun ChatRoute(
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
     onRegen: (Int) -> Unit,
+    /** vc59 引用：点消息「引用」→ 整条消息全文进入待引用（输入区上方引用条）；发送时挂到新 user 消息。 */
+    onQuote: (String) -> Unit = {},
+    onClearQuote: () -> Unit = {},
+    /** vc59 用户气泡「重新发送」：截断到该条 user（含）并重跑。 */
+    onResend: (Int) -> Unit = {},
     /** vc56 顶栏模型下拉：当前端点 /models 列表 + 点选回调（空列表=未拉取，标签不可点）。 */
     models: List<String> = emptyList(),
     onPickModel: (String) -> Unit = {},
@@ -146,6 +155,8 @@ fun ChatRoute(
                                     copiedIndex = orig
                                 },
                                 onRegen = { onRegen(orig) },
+                                onQuote = { onQuote(msg.text) },
+                                onResend = { onResend(orig) },
                             )
                         }
                     }
@@ -199,9 +210,11 @@ fun ChatRoute(
                 streaming = state.streaming,
                 canSend = state.input.isNotBlank() && settings.canSend,
                 glass = settings.glass,
+                quote = state.quote,
                 onInput = onInput,
                 onSend = onSend,
                 onStop = onStop,
+                onClearQuote = onClearQuote,
             )
         }
 
@@ -367,6 +380,45 @@ private fun EmptyState() {
     }
 }
 
+/**
+ * vc59：被引用原文块——整段全文展示（不截断），小一号字 + 淡底 + 左侧主题色竖条。
+ * 用在用户气泡内（被引用消息原文显示在用户新消息正文上方）。
+ */
+@Composable
+private fun QuoteBlock(text: String, fontSp: Int, textColor: Color) {
+    val qSp = (fontSp - 2).coerceAtLeast(11)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 6.dp)
+            .height(IntrinsicSize.Min)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), RoundedCornerShape(8.dp)),
+    ) {
+        Box(
+            Modifier
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.padding(vertical = 6.dp, horizontal = 0.dp).weight(1f)) {
+            Text(
+                "引用",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text,
+                fontSize = qSp.sp,
+                lineHeight = (qSp * 1.4f).sp,
+                color = textColor.copy(alpha = 0.75f),
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+    }
+}
+
 @Composable
 private fun MessageRow(
     modifier: Modifier = Modifier,
@@ -378,9 +430,11 @@ private fun MessageRow(
     copied: Boolean,
     onCopy: () -> Unit,
     onRegen: () -> Unit,
+    onQuote: () -> Unit,
+    onResend: () -> Unit,
 ) {
     if (msg.role == Role.USER) {
-        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
             Box(
                 modifier = Modifier
                     .widthIn(max = 300.dp)
@@ -392,12 +446,27 @@ private fun MessageRow(
                     )
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                Text(
-                    msg.text,
-                    fontSize = fontSp.sp,
-                    lineHeight = (fontSp * 1.5f).sp,
-                    color = textColor,
-                )
+                Column {
+                    // vc59：被引用的原文（整段）显示在气泡内正文上方
+                    if (msg.quote.isNotBlank()) QuoteBlock(msg.quote, fontSp, textColor)
+                    Text(
+                        msg.text,
+                        fontSize = fontSp.sp,
+                        lineHeight = (fontSp * 1.5f).sp,
+                        color = textColor,
+                    )
+                }
+            }
+            // vc59：用户气泡操作行——引用 / 重新发送（与助手操作行同款式）
+            if (msg.done && msg.text.isNotBlank()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onQuote, modifier = Modifier.height(38.dp)) {
+                        Text("引用", fontSize = 12.sp)
+                    }
+                    TextButton(onClick = onResend, modifier = Modifier.height(38.dp)) {
+                        Text("重新发送", fontSize = 12.sp)
+                    }
+                }
             }
         }
     } else {
@@ -453,6 +522,10 @@ private fun MessageRow(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = onCopy, modifier = Modifier.height(38.dp)) {
                             Text(if (copied) "已复制" else "复制", fontSize = 12.sp)
+                        }
+                        // vc59：引用整段（整条消息全文）
+                        TextButton(onClick = onQuote, modifier = Modifier.height(38.dp)) {
+                            Text("引用", fontSize = 12.sp)
                         }
                         TextButton(onClick = onRegen, modifier = Modifier.height(38.dp)) {
                             Text("重新生成", fontSize = 12.sp)
@@ -526,11 +599,47 @@ private fun InputArea(
     streaming: Boolean,
     canSend: Boolean,
     glass: Boolean,
+    quote: String = "",
     onInput: (String) -> Unit,
     onSend: () -> Unit,
     onStop: () -> Unit,
+    onClearQuote: () -> Unit = {},
 ) {
+    // vc59 引用：点「引用」后焦点交给输入框（键盘直接弹出，用户接着打字）
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(quote.isNotBlank()) {
+        if (quote.isNotBlank()) runCatching { focusRequester.requestFocus() }
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp)) {
+        // vc59 引用条：输入区上方显示被引用消息的摘录（发送时整段全文挂到新 user 消息上），× 取消
+        if (quote.isNotBlank()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp)
+                    .glassSurface(glass = glass, shape = RoundedCornerShape(14.dp))
+                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "↩ 引用：" + quote.take(40).replace('\n', ' ') + if (quote.length > 40) "…" else "",
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 34.dp, minHeight = 34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClickLabel = "取消引用") { onClearQuote() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("×", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -541,7 +650,7 @@ private fun InputArea(
             OutlinedTextField(
                 value = input,
                 onValueChange = onInput,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).focusRequester(focusRequester),
                 placeholder = { Text("输入消息…", fontSize = 15.sp) },
                 maxLines = 5,
                 shape = RoundedCornerShape(18.dp),

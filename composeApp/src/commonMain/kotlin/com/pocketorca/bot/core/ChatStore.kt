@@ -26,6 +26,8 @@ data class ChatState(
      * 角标降级为普通文本 + linkify，任务书允许）。key=助手消息 id。
      */
     val citations: Map<Long, List<CitationSource>> = emptyMap(),
+    /** vc59 引用：待发送的引用原文（点「引用」后整条消息全文进这里，发送时挂到新 user 消息上并清空）。 */
+    val quote: String = "",
 ) {
     val current: Conversation? get() = conversations.firstOrNull { it.id == currentId }
     val messages: List<ChatMessage> get() = current?.messages ?: emptyList()
@@ -73,6 +75,15 @@ class ChatStore(
         _state.update { it.copy(input = value) }
     }
 
+    /** vc59 引用：记录待发送的引用原文（整条消息全文，不截断）。 */
+    fun setQuote(text: String) {
+        _state.update { it.copy(quote = text) }
+    }
+
+    fun clearQuote() {
+        _state.update { it.copy(quote = "") }
+    }
+
     fun clearError() {
         _state.update { it.copy(error = "") }
     }
@@ -87,7 +98,7 @@ class ChatStore(
             createdAt = now,
             updatedAt = now,
         )
-        _state.update { it.copy(conversations = listOf(conv) + it.conversations, currentId = conv.id, error = "", stats = "", input = "") }
+        _state.update { it.copy(conversations = listOf(conv) + it.conversations, currentId = conv.id, error = "", stats = "", input = "", quote = "") }
         persist()
         onSessionChange(conv.id)
     }
@@ -95,7 +106,7 @@ class ChatStore(
     fun switchTo(id: String) {
         if (_state.value.currentId == id) return
         stop()
-        _state.update { it.copy(currentId = id, error = "", stats = "") }
+        _state.update { it.copy(currentId = id, error = "", stats = "", quote = "") }
         onSessionChange(id)
     }
 
@@ -108,8 +119,10 @@ class ChatStore(
             _state.update { it.copy(error = "未配置模型：请在设置里拉取模型，或打开 Mock 模式") }
             return
         }
+        val quote = st.quote
         val firstMessage = conv.messages.none { it.role == Role.USER }
-        val history = conv.messages.filter { !it.streaming } + ChatMessage(nextId++, Role.USER, text, done = true)
+        val history = conv.messages.filter { !it.streaming } +
+            ChatMessage(nextId++, Role.USER, text, quote = quote, done = true)
         val botId = nextId++
         val withBot = history + ChatMessage(botId, Role.ASSISTANT, "", streaming = true)
         _state.update { s ->
@@ -122,6 +135,7 @@ class ChatStore(
                     ) else it
                 },
                 input = "",
+                quote = "",
                 streaming = true,
                 error = "",
                 stats = "",
@@ -130,7 +144,7 @@ class ChatStore(
         }
         persist()
         runCatching { onMessage(conv.id, "user", text) }
-        streamInto(conv.id, botId, history, settings)
+        streamInto(conv.id, botId, expandQuotesForModel(history), settings)
     }
 
     /** 重新生成：截断到第 i 条 assistant 之前的最后一条 user，重发。 */
@@ -155,7 +169,31 @@ class ChatStore(
             )
         }
         persist()
-        streamInto(conv.id, botId, history, settings)
+        streamInto(conv.id, botId, expandQuotesForModel(history), settings)
+    }
+
+    /** vc59 用户气泡「重新发送」：截断到该条 user（含）并按原样重跑，其后消息全部丢弃。 */
+    fun resendUser(index: Int, settings: Settings) {
+        val st = _state.value
+        if (st.streaming) return
+        val conv = st.current ?: return
+        val target = conv.messages.getOrNull(index) ?: return
+        if (target.role != Role.USER) return
+        val history = conv.messages.take(index + 1)
+        val botId = nextId++
+        val withBot = history + ChatMessage(botId, Role.ASSISTANT, "", streaming = true)
+        _state.update { s ->
+            s.copy(
+                conversations = s.conversations.map {
+                    if (it.id == conv.id) it.copy(messages = withBot, updatedAt = nowMillis()) else it
+                },
+                streaming = true,
+                error = "",
+                stats = "",
+            )
+        }
+        persist()
+        streamInto(conv.id, botId, expandQuotesForModel(history), settings)
     }
 
     fun stop() {
@@ -351,5 +389,20 @@ class ChatStore(
 
     private fun persist() {
         onChange(_state.value.conversations)
+    }
+}
+
+/**
+ * vc59 引用消息 → 模型侧历史：把 quote 展开为紧贴其前的独立 user 块（【引用消息】+ 全文），
+ * 用户原话仍留在末条 user 原文位置。
+ * 这样确定性短路（时间/便签/记住/联网意图）读到的 `lastUser` 仍是用户这句提问本身，不被引用正文带跑；
+ * 仅影响送给 model 的列表，不改变会话里存的消息（msg.text 存储的始终是用户输入原文）。
+ */
+internal fun expandQuotesForModel(messages: List<ChatMessage>): List<ChatMessage> = buildList {
+    for (m in messages) {
+        if (m.role == Role.USER && m.quote.isNotBlank()) {
+            add(ChatMessage(-m.id, Role.USER, "【引用消息】\n" + m.quote, done = true))
+        }
+        add(m)
     }
 }

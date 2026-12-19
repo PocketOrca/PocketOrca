@@ -7,6 +7,7 @@ import com.pocketorca.bot.core.ChatStore
 import com.pocketorca.bot.core.MockChatService
 import com.pocketorca.bot.core.Role
 import com.pocketorca.bot.core.Settings
+import com.pocketorca.bot.core.expandQuotesForModel
 import com.pocketorca.bot.core.formatStats
 import com.pocketorca.bot.core.titleOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -148,5 +149,118 @@ class ChatStoreTest {
         assertTrue("orange" in ids && "violet" in ids)
         assertEquals("orange", com.pocketorca.bot.ui.AccentPalette.byId("not-exist").id)
         assertEquals("blue", com.pocketorca.bot.ui.AccentPalette.byId("blue").id)
+    }
+
+    private class RecordingService(private val chunksPerCall: List<List<String>>) : ChatService {
+        val histories = mutableListOf<List<ChatMessage>>()
+        private var call = 0
+        override suspend fun listModels(baseUrl: String, apiKey: String): List<String> = listOf("m1")
+        override fun stream(history: List<ChatMessage>, settings: Settings, sessionId: String?): Flow<ChatEvent> = flow {
+            histories += history
+            val chunks = chunksPerCall.getOrElse(call) { chunksPerCall.last() }
+            call++
+            chunks.forEach { emit(ChatEvent.Delta(it)) }
+        }
+    }
+
+    @Test
+    fun quoteGoesToNextUserMessageAndIsExpandedForModel() = runTest {
+        val svc = RecordingService(listOf(listOf("好的")))
+        val scope = TestScope(StandardTestDispatcher(testScheduler))
+        val store = ChatStore(scope, { svc })
+        store.load(emptyList())
+
+        val quoted = "第一段。\n" + "被引用的整段原文，很长。".repeat(30)
+        store.setQuote(quoted)
+        store.onInput("再解释一下第二点")
+        store.send(settings)
+        assertTrue(store.state.value.streaming)
+        val userMsg = store.state.value.messages[0]
+        assertEquals("再解释一下第二点", userMsg.text)
+        assertEquals(quoted, userMsg.quote)
+        assertEquals("", store.state.value.quote) // 发送后引用条清空
+
+        scope.advanceUntilIdle()
+        val h = svc.histories.single()
+        // 模型侧：引用扩成紧贴其前的独立 user 块（整段全文），用户原话保持末条 user 原文
+        assertEquals(2, h.size)
+        assertEquals(Role.USER, h[0].role)
+        assertTrue(h[0].text.contains(quoted))
+        assertEquals(Role.USER, h[1].role)
+        assertEquals("再解释一下第二点", h[1].text)
+    }
+
+    @Test
+    fun quoteWithoutInputIsNotSentAndCanBeCleared() = runTest {
+        val scope = TestScope(StandardTestDispatcher(testScheduler))
+        val store = ChatStore(scope, { RecordingService(listOf(listOf("x"))) })
+        store.load(emptyList())
+        store.setQuote("被引用")
+        store.onInput("   ")
+        store.send(settings)
+        assertTrue(store.state.value.messages.isEmpty())
+        assertEquals("被引用", store.state.value.quote)
+
+        store.clearQuote()
+        assertEquals("", store.state.value.quote)
+    }
+
+    @Test
+    fun resendUserTruncatesAfterThatUserAndReruns() = runTest {
+        val svc = RecordingService(listOf(listOf("回答1"), listOf("回答2"), listOf("重答")))
+        val scope = TestScope(StandardTestDispatcher(testScheduler))
+        val store = ChatStore(scope, { svc })
+        store.load(emptyList())
+        store.onInput("第一问")
+        store.send(settings)
+        scope.advanceUntilIdle()
+        store.onInput("第二问")
+        store.setQuote("回答1")
+        store.send(settings)
+        scope.advanceUntilIdle()
+        assertEquals(4, store.state.value.messages.size)
+
+        // 对第 2 条（index=2，第二问）重新发送：截断到第二问（含）并重跑
+        store.resendUser(2, settings)
+        assertTrue(store.state.value.streaming)
+        assertEquals(4, store.state.value.messages.size)
+        assertEquals("第二问", store.state.value.messages[2].text)
+        assertEquals("回答1", store.state.value.messages[2].quote)
+        scope.advanceUntilIdle()
+        assertEquals(4, store.state.value.messages.size)
+        assertEquals("重答", store.state.value.messages[3].text)
+        // 送模型的历史：第二问带引用 → 展开为 [u1, a1, 引用块, 第二问]，最后一条仍是用户原话
+        val h = svc.histories.last()
+        assertEquals(4, h.size)
+        assertEquals(listOf(Role.USER, Role.ASSISTANT, Role.USER, Role.USER), h.map { it.role })
+        assertTrue(h[2].text.contains("回答1"))
+        assertEquals("第二问", h.last().text)
+    }
+
+    @Test
+    fun resendUserIgnoresAssistantIndex() = runTest {
+        val scope = TestScope(StandardTestDispatcher(testScheduler))
+        val store = ChatStore(scope, { RecordingService(listOf(listOf("回答1"))) })
+        store.load(emptyList())
+        store.onInput("问题")
+        store.send(settings)
+        scope.advanceUntilIdle()
+        store.resendUser(1, settings) // 助手消息不是 user → 不动作
+        assertFalse(store.state.value.streaming)
+        assertEquals(2, store.state.value.messages.size)
+    }
+
+    @Test
+    fun expandQuotesForModelKeepsUserTextAsLastUser() {
+        val msgs = listOf(
+            ChatMessage(1, Role.USER, "原问题", done = true),
+            ChatMessage(2, Role.ASSISTANT, "原回答", done = true),
+            ChatMessage(3, Role.USER, "追问", quote = "原回答", done = true),
+        )
+        val out = expandQuotesForModel(msgs)
+        assertEquals(4, out.size)
+        assertEquals("原回答", out[2].text.removePrefix("【引用消息】\n"))
+        assertEquals("追问", out.last().text)
+        assertEquals(Role.USER, out.last().role)
     }
 }
