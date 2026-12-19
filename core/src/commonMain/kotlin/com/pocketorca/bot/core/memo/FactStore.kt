@@ -222,6 +222,18 @@ class FactStore(
         }
     }
 
+    /** vc61：把一条 active 行标 superseded（近义键多轨行随新值一起退场）。 */
+    fun supersedeById(id: String?, nowMs: Long): Boolean {
+        if (id.isNullOrEmpty()) return false
+        val n = if (nowMs > 0) nowMs else now()
+        return try {
+            db.exec("UPDATE facts SET superseded=1, updated=? WHERE id=? AND superseded=0", listOf(n, id)) > 0
+        } catch (t: Throwable) {
+            lastError = "覆盖失败: " + msg(t)
+            false
+        }
+    }
+
     /** memo.purge 开时清 N 天前的墓碑（硬删）。 */
     fun purge(days: Int): Int {
         val cut = now() - (if (days <= 0) 7 else days) * 24L * 3600 * 1000

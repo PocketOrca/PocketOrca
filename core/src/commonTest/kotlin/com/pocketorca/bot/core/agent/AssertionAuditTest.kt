@@ -66,4 +66,17 @@ class AssertionAuditTest {
         // 本轮真宣称仍然要审
         assertNotNull(AssertionAudit.audit("已保存：杭州西湖（artifact:2 #8b9696b3）", emptySet(), "写一篇西湖短文"))
     }
+
+    /** vc61：反引号引用旧产物标题（「另一篇保存的文章是 `已保存：西湖的晨昏`」）不是宣称。 */
+    @Test
+    fun backtickQuotedTitleIsNotAudited() {
+        assertNull(
+            AssertionAudit.audit(
+                "2. 另一篇保存的文章是 `已保存：西湖的晨昏`。",
+                emptySet(),
+                "这两篇是同一个东西吗",
+            ),
+        )
+        assertNotNull(AssertionAudit.audit("已保存：西湖的晨昏（artifact:4 #e58caf47）", emptySet(), "写一篇西湖短文"))
+    }
 }

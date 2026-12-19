@@ -114,6 +114,19 @@ class ActionIntentTest {
         assertFalse(ActionIntent.isNoteRead("今天天气怎么样"))
     }
 
+    // ------------------------------------------------ vc61 产物列表
+
+    @Test
+    fun artifactListDetected() {
+        assertTrue(ActionIntent.isArtifactList("我保存过哪些文章"))
+        assertTrue(ActionIntent.isArtifactList("我有哪些产物"))
+        assertTrue(ActionIntent.isArtifactList("帮我列一下保存的文章"))
+        // 写文章 / 读某篇 / 泛问都不误命中
+        assertFalse(ActionIntent.isArtifactList("帮我写一篇关于冬天的短文"))
+        assertFalse(ActionIntent.isArtifactList("把PocketOrca-LLM 介绍那篇读一下"))
+        assertFalse(ActionIntent.isArtifactList("这篇文章写得怎么样"))
+    }
+
     @Test
     fun invertedNoteIsRecognized() {
         assertEquals("明天要交电费", ActionIntent.note("帮我把明天要交电费记到便签")?.text)

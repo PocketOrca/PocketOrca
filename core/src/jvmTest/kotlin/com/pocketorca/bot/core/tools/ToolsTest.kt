@@ -55,6 +55,18 @@ class ToolsTest {
     }
 
     @Test
+    fun stripTitleLineRemovesDuplicatedHeading() {
+        // vc61：模型把标题写进正文首行（真机「题目：冬之韵\n\n冬日…」）
+        assertEquals("冬日阳光", BuiltinTools.stripTitleLine("题目：冬之韵\n\n冬日阳光", "冬之韵"))
+        assertEquals("冬日阳光", BuiltinTools.stripTitleLine("标题：冬之韵\n冬日阳光", "冬之韵"))
+        assertEquals("冬日阳光", BuiltinTools.stripTitleLine("冬之韵\n冬日阳光", "冬之韵"))
+        assertEquals("冬日阳光", BuiltinTools.stripTitleLine("# 冬之韵\n冬日阳光", "冬之韵"))
+        // 标题不一致 → 原样保留（不猜）
+        val c = "题目：秋天\n\n冬日阳光"
+        assertEquals(c, BuiltinTools.stripTitleLine(c, "冬之韵"))
+    }
+
+    @Test
     fun unknownToolReturnsHumanText() = runBlocking {
         val out = registry.call("mcp_whatever", "{}")
         assertTrue(out.contains("没有名为"), out)

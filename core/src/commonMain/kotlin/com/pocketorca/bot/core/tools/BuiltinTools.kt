@@ -260,6 +260,26 @@ object BuiltinTools {
 
     /* ------------------------------ helpers ------------------------------ */
 
+    /**
+     * vc61：模型常把标题行写进正文（真机实据「题目：冬之韵\n\n冬日的阳光…」）。
+     * 首行若只是标题本身（「题目：X」「标题：X」「# X」或裸标题）且和 title 一致 → 去掉该行，
+     * 避免产物正文重复标题。不一致则原样保留（不猜）。
+     */
+    private val TITLE_LINE = Regex("^(?:#+\\s*)?(?:题目|标题)\\s*[：:]\\s*(.+)$")
+
+    internal fun stripTitleLine(content: String, title: String): String {
+        val t = title.trim()
+        if (t.isEmpty() || content.isEmpty()) return content
+        val lines = content.lines()
+        val first = lines.firstOrNull()?.trim() ?: return content
+        val m = TITLE_LINE.matchEntire(first)
+        val cand = (m?.groupValues?.get(1) ?: first.replace(Regex("^#+\\s*"), "")).trim()
+        if (cand != t) return content
+        val rest = lines.drop(1).dropWhile { it.isBlank() }
+        if (rest.isEmpty()) return content
+        return rest.joinToString("\n")
+    }
+
     /** 检索无效的虚词/问句词（4B 实测会把整句里的「之前」当关键词传进来）。 */
     internal val STOP_WORDS = setOf(
         "之前", "以前", "上次", "上次说", "刚才", "说过", "说", "过", "什么", "啥",
@@ -320,7 +340,7 @@ object BuiltinTools {
         ),
         handler = { args ->
             val title = args.optString("title", "").trim()
-            val content = args.optString("content", "")
+            val content = stripTitleLine(args.optString("content", ""), title)
             if (title.isEmpty()) throw ToolFailure("请提供 title 参数（产物标题）。")
             if (content.isEmpty()) throw ToolFailure("请提供 content 参数（产物正文）。")
             val item = artifacts.save(title, args.optString("kind", ""), content)

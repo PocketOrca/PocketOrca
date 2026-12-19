@@ -180,4 +180,30 @@ class FactExtractorTest {
         assertTrue(ra.ok && ra.insert == 1, ra.summary())
         assertEquals("busy", rb.skipped)
     }
+
+    /** vc61：抽取模型漏 pred（用 cat「事实」兜底）→ 从 value 反推谓词并走近义键覆盖旧值；
+     *  同事项多条双轨行（(我,配偶生日) 与 (我老婆,生日)）一并 supersede。 */
+    @Test
+    fun genericPredRefinedFromValueAndSupersedesSimilar() = runBlocking {
+        val store = newStore()
+        val b1 = store.facts().put(
+            "我", "配偶生日", "3月5日", "3月5日", FactLogic.kindOf("事实"), "user", "", 1.0, 0L, NOW,
+        )
+        val b2 = store.facts().put(
+            "我老婆", "生日", "4月6日", "4月6日", FactLogic.kindOf("事实"), "llm", "", 0.65, 0L, NOW,
+        )
+        assertTrue(b1.isNotEmpty() && b2.isNotEmpty())
+        val base = startServer(
+            200,
+            chatBody("""[{"ent":"我","pred":"事实","val":"老婆生日是5月8日","cat":"事实","conf":0.9}]"""),
+        )
+        val st = newExtractor(store, base).run("我老婆的生日是5月8日", "好的")
+        assertTrue(st.ok, st.summary())
+        val actives = store.facts().activeRows()
+        assertEquals(1, actives.size, "两条旧双轨行都必须被覆盖")
+        // 入库键对齐 hit 的键（activeRows 按 created 序，hit=(我,配偶生日)），旧的 3月5日 被 supersede
+        assertEquals("配偶生日", actives.single().pred)
+        assertEquals("老婆生日是5月8日", actives.single().value)
+        assertEquals(1, st.replace, st.summary())
+    }
 }

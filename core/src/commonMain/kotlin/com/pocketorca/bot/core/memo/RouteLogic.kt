@@ -76,22 +76,45 @@ object RouteLogic {
      * (我老婆,生日,4月6日)，键不同 → 两条都 live，旧值永不 supersede。
      * 只在 [routeSimilar] 用（[route]/[findHit] 保持旧 Java 对拍等价，不参与 golden）。
      */
-    fun findSimilar(row: ExtractLogic.Row?, actives: List<FactLogic.Row?>?): FactLogic.Row? {
-        findHit(row, actives)?.let { return it }
-        if (row == null || actives == null) return null
-        val ent = row.ent
-        val pred = row.pred
-        if (ent.isEmpty() || pred.isEmpty()) return null
+    /** 泛化 pred 桶：抽取模型漏 pred 时 ExtractLogic.clean 用 cat 兜底（「事实」），
+     *  vc61 真机实据 (我,事实,老婆生日是5月8日) 键永远匹配不上 (我,配偶生日)/(我老婆,生日)。 */
+    private val GENERIC_PREDS = setOf("事实", "信息", "内容", "资料", "其他", "其它")
+
+    /**
+     * vc61：泛化 pred 行从 value 里反推谓词（「老婆生日是5月8日」→ 「生日」）。
+     * 仅在 pred 空或落进泛化桶时改写；有具体 pred 的行原样返回（不动既有行为）。
+     */
+    fun refineRow(row: ExtractLogic.Row): ExtractLogic.Row {
+        if (row.pred.isNotEmpty() && row.pred !in GENERIC_PREDS) return row
+        val alt = Norm.predicateIn(row.value)
+        if (alt.isEmpty() || alt in GENERIC_PREDS) return row
+        return ExtractLogic.Row(row.ent, alt, row.value, row.cat, row.conf)
+    }
+
+    /** vc61：近义键命中的是「这一个事项」——同事项可能已有多条双轨行（(我,配偶生日) 与 (我老婆,生日)），
+     *  全部列出以便新值把它们一起 supersede。 */
+    fun findSimilarAll(row: ExtractLogic.Row?, actives: List<FactLogic.Row?>?): List<FactLogic.Row> {
+        val out = ArrayList<FactLogic.Row>()
+        if (row == null || actives == null) return out
+        val refined = refineRow(row)
+        val ent = refined.ent
+        val preds = listOfNotNull(refined.pred.takeIf { it.isNotEmpty() }, row.pred.takeIf { it.isNotEmpty() }).distinct()
+        if (ent.isEmpty() || preds.isEmpty()) return out
         for (r in actives) {
             if (r == null) continue
             val e = r.ent
             val p = r.pred
             if (e.isEmpty() || p.isEmpty()) continue
             val entOk = e == ent || e.startsWith(ent) || ent.startsWith(e)
-            val predOk = p == pred || p.contains(pred) || pred.contains(p)
-            if (entOk && predOk) return r
+            val predOk = preds.any { it == p || p.contains(it) || it.contains(p) }
+            if (entOk && predOk) out.add(r)
         }
-        return null
+        return out
+    }
+
+    fun findSimilar(row: ExtractLogic.Row?, actives: List<FactLogic.Row?>?): FactLogic.Row? {
+        findHit(row, actives)?.let { return it }
+        return findSimilarAll(row, actives).firstOrNull()
     }
 
     /** vc60：抽取入库用 — 精确 + 近义键兜底（FactExtractor 用这个，不再用 route()）。 */

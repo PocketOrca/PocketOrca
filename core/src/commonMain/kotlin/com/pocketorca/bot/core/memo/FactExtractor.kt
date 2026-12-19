@@ -49,6 +49,36 @@ class FactExtractor(
 
     private val gate = Mutex()
 
+    /**
+     * vc61：近义键命中（hit 键 ≠ 抽出行键）时把入库键对齐到 hit 的键——否则 put 按新键走 INSERT，
+     * 旧行永不 supersede（真机实据：已存 (我,配偶生日,3月5日)，新抽 (我,事实,老婆生日是5月8日)
+     * 反推 pred 后为 (我,生日)，命中 hit 但按 (我,生日) 写入 → 两条都 live）。
+     */
+    private fun alignToHit(act: RouteLogic.Action): RouteLogic.Action {
+        val row = act.row ?: return act
+        val hit = act.hit ?: return act
+        if (act.act == RouteLogic.PROPOSAL) return act
+        val he = Norm.entity(hit.ent)
+        val hp = Norm.predicate(hit.pred)
+        if (he.isEmpty() || hp.isEmpty()) return act
+        if (he == Norm.entity(row.ent) && hp == Norm.predicate(row.pred)) return act
+        return RouteLogic.Action(act.act, ExtractLogic.Row(he, hp, row.value, row.cat, row.conf), hit)
+    }
+
+    /** vc61：同事项的其余近义键双轨行（(我,配偶生日) 与 (我老婆,生日)）随新值一起退场。 */
+    private fun supersedeExtras(
+        act: RouteLogic.Action,
+        alignedRow: ExtractLogic.Row,
+        actives: List<FactLogic.Row>,
+        facts: FactStore,
+        nowMs: Long,
+    ) {
+        val hitId = act.hit?.id ?: return
+        for (extra in RouteLogic.findSimilarAll(alignedRow, actives)) {
+            if (extra.id != hitId) facts.supersedeById(extra.id, nowMs)
+        }
+    }
+
     suspend fun run(userText: String, replyText: String): Stats {
         if (!store.available()) return Stats(error = "记忆文件层未就绪")
         if (!store.extractOn()) return Stats(ok = true, skipped = "off")
@@ -74,9 +104,11 @@ class FactExtractor(
             return Stats(error = "抽取解析失败：" + p.error, ms = res.ms)
         }
         val nowMs = now()
-        val rows = ExtractLogic.clean(p.rows, nowMs)
+        // vc61：泛化 pred（「事实」等 cat 兜底）先从 value 反推谓词，再走近义键路由
+        val rows = ExtractLogic.clean(p.rows, nowMs).map { RouteLogic.refineRow(it) }
         val facts = store.facts()
-        val acts = RouteLogic.routeSimilar(rows, facts.activeRows())
+        val actives = facts.activeRows()
+        val acts = RouteLogic.routeSimilar(rows, actives).map { alignToHit(it) }
         // P0-3(1214)：批内同 (ent,pred) 只允许一条直写——倒序遍历取"后出现的优先"，
         // 被淘汰的降级进 proposals（不许静默丢）。只在本批生效；跨轮覆盖是设计意图（新值取代旧值）。
         val seenKey = HashSet<String>()
@@ -117,8 +149,10 @@ class FactExtractor(
                     nIns++
                 } else if (RouteLogic.REPLACE == act.act) {
                     nRepl++
+                    supersedeExtras(act, row, actives, facts, nowMs)
                 } else {
                     nTouch++
+                    supersedeExtras(act, row, actives, facts, nowMs)
                 }
             }
         }

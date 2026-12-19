@@ -349,6 +349,19 @@ class AgentChatService(
             return@callbackFlow
         }
 
+        // ⓪a2 vc61 产物列表：「我保存过哪些文章」→ 确定性调 list_artifacts（真机 4B 零工具调用、答出旧列表漏新件）
+        if (com.pocketorca.bot.core.memo.ActionIntent.isArtifactList(lastUser)) {
+            val out = try {
+                registry.call("list_artifacts", "{}")
+            } catch (t: Throwable) {
+                "读取产物列表失败：" + (t.message ?: t::class.simpleName)
+            }
+            d("artifact-list -> ${out.take(160)}")
+            trySend(ChatEvent.Delta(out))
+            close()
+            return@callbackFlow
+        }
+
         // ⓪ P0-1 便签写入：说了「便签」→ 确定性写 便签.md 并直接确认（产物层，不进模型）。
         val noteHit = com.pocketorca.bot.core.memo.ActionIntent.note(lastUser)
         if (noteHit != null) {
@@ -816,7 +829,7 @@ class AgentChatService(
             "无法联网", "没法联网", "不能联网", "无法获取", "没法查", "不能查", "无法查询", "没联网",
         )
         if (negatives.any { it in text }) return false
-        val claims = arrayOf("查到了", "根据搜索", "据新闻", "搜索结果显示", "据检索")
+        val claims = arrayOf("查到了", "根据搜索", "据新闻", "搜索结果显示", "据检索", "天气查询", "据天气预报", "根据最新天气")
         if (claims.any { it in text }) return true
         // vc60：「来源：」只有后面跟着真链接/来源编号才算联网宣称。
         // 旧逻辑裸判「来源：」→「来源：now 工具」「来源：无」都被误判成编造联网。

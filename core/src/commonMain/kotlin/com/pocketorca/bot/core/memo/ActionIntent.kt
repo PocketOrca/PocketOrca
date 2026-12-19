@@ -68,6 +68,32 @@ object ActionIntent {
         return NOTE_READ.any { t.contains(it) } || NOTE_READ_CUES.any { t.contains(it) }
     }
 
+    // ------------------------------------------------------- 产物列表（vc61）
+
+    /** 产物名词：问的是这些对象的清单。 */
+    private val ARTIFACT_NOUNS = arrayOf("文章", "产物", "文档", "清单文件")
+
+    /** 列表线索词（足够具体，避免「写文章」「读那篇」误命中）。 */
+    private val ARTIFACT_LIST_CUES = arrayOf(
+        "保存过", "存过", "保存了哪些", "保存过哪些", "有哪些", "写过哪些", "列一下", "列出",
+        "列出来", "清单", "列表", "都有哪些", "都保存了", "存了哪些", "我保存", "我写过",
+    )
+
+    /** 读向线索：是读某篇原文，不是列清单。 */
+    private val ARTIFACT_READ_CUES = arrayOf("读一下", "念给", "打开", "那篇", "全文")
+
+    /**
+     * 产物列表意图（vc61）：真机「我保存过哪些文章」4B 零工具调用，凭上下文答出旧列表（漏新存的）。
+     * 与便签读取同思路：能由原话机械判定的清单查询，确定性调 list_artifacts。
+     */
+    fun isArtifactList(text: String?): Boolean {
+        val t = Norm.text(text ?: "").jtrim()
+        if (t.isEmpty()) return false
+        if (ARTIFACT_NOUNS.none { t.contains(it) }) return false
+        if (ARTIFACT_READ_CUES.any { t.contains(it) }) return false
+        return ARTIFACT_LIST_CUES.any { t.contains(it) }
+    }
+
     /** 倒装便签：「把明天要交电费记到便签」/「将X写到便签」（vc60）。 */
     private val NOTE_INVERT = Regex("(?:把|将)(.+?)(?:记到|记进|记入|写到|写进|写入|加入|加到)便签(.*)$")
 
