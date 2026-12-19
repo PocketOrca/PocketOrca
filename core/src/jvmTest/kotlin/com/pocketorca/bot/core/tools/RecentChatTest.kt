@@ -59,6 +59,25 @@ class RecentChatTest {
         assertTrue(RecentChat.isRecallQuestion("还记得我说过的吗"))
         assertTrue(!RecentChat.isRecallQuestion("现在几点"))
         assertTrue(!RecentChat.isRecallQuestion("我的车是什么"))
+        // vc60：裸「历史」是普通内容词，不是回忆问句（「讲讲唐朝的历史」曾被判回忆 → 注入旧文拒答）
+        assertTrue(!RecentChat.isRecallQuestion("讲讲唐朝的历史"))
+        assertTrue(!RecentChat.isRecallQuestion("中国历史上有哪些朝代"))
+        // 与「对话/记录」同现才算问历史记录
+        assertTrue(RecentChat.isRecallQuestion("看看我们的聊天历史"))
+        assertTrue(RecentChat.isRecallQuestion("之前的对话历史里说过什么"))
+    }
+
+    /** vc60：多词查询只命中一个泛词时不再注入（唐朝历史曾被旧消息里的「历史」拖进量子力学原文）。 */
+    @Test
+    fun genericSingleTermHitDoesNotPullOldSession() {
+        val ts = 1797130861000L
+        val turns = listOf(
+            turn(1, "conv_a", "user", "讲讲量子力学的历史", ts),
+            turn(2, "conv_a", "assistant", "量子力学是20世纪初诞生的革命性物理学科，其发展历史充满了天才的洞察。", ts + 1000),
+        )
+        assertNull(RecentChat.build(turns, "conv_self", tz, query = "讲讲唐朝的历史"))
+        // 单词查询仍要能命中（实词只有 1 个时不做 ≥2 要求）
+        assertNotNull(RecentChat.build(turns, "conv_self", tz, query = "量子力学"))
     }
 
     @Test

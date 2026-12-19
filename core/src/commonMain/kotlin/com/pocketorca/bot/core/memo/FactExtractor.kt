@@ -76,7 +76,7 @@ class FactExtractor(
         val nowMs = now()
         val rows = ExtractLogic.clean(p.rows, nowMs)
         val facts = store.facts()
-        val acts = RouteLogic.route(rows, facts.activeRows())
+        val acts = RouteLogic.routeSimilar(rows, facts.activeRows())
         // P0-3(1214)：批内同 (ent,pred) 只允许一条直写——倒序遍历取"后出现的优先"，
         // 被淘汰的降级进 proposals（不许静默丢）。只在本批生效；跨轮覆盖是设计意图（新值取代旧值）。
         val seenKey = HashSet<String>()

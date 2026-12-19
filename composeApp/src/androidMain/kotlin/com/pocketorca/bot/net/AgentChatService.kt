@@ -335,6 +335,20 @@ class AgentChatService(
             return@callbackFlow
         }
 
+        // ⓪ vc60 便签读取：提到「便签」+ 查看/列出类说法 → 确定性调 note(list) 直接回清单。
+        //   真机实据：「便签里都记了什么？」4B 零工具调用、16s，把 [备忘] 事实当便签列出还漏了真便签。
+        if (com.pocketorca.bot.core.memo.ActionIntent.isNoteRead(lastUser)) {
+            val out = try {
+                registry.call("note", JObj().put("action", "list").toString())
+            } catch (t: Throwable) {
+                "读取便签失败：" + (t.message ?: t::class.simpleName)
+            }
+            d("note-read -> ${out.take(160)}")
+            trySend(ChatEvent.Delta(out))
+            close()
+            return@callbackFlow
+        }
+
         // ⓪ P0-1 便签写入：说了「便签」→ 确定性写 便签.md 并直接确认（产物层，不进模型）。
         val noteHit = com.pocketorca.bot.core.memo.ActionIntent.note(lastUser)
         if (noteHit != null) {
@@ -436,7 +450,9 @@ class AgentChatService(
                     "content",
                     "【系统注入·网络检索素材】以下是系统刚联网检索并交叉整理的素材：\n$out\n\n" +
                         "回答要求：只能使用上面素材块与记忆注入里的信息；素材里没有的就如实说「没查到」，绝对不要编。" +
-                        "数字类信息以素材里带日期的来源为准，来源有分歧要明示。回答末尾另起一行写「来源：」附素材里的链接。" +
+                        "数字类信息以素材里带日期的来源为准，来源有分歧要明示。" +
+                        "正文里引用素材的句子在句末标 [编号]（如 [1]，编号取素材块的 [正文 N]/[摘要 N] 的 N，不要编编号）。" +
+                        "回答末尾另起一行写「来源：」并把实际用到的链接逐条附上。" +
                         "不要再调用任何联网工具。",
                 ),
             )
@@ -461,6 +477,18 @@ class AgentChatService(
                 ),
             )
             d("calc-intent expr=${calcHit.expr} = ${calcHit.value}")
+        }
+
+        // ⓪c vc60 日期上下文：问日期/天数且句中有相对日期短语（「下周三去杭州还有几天」）→
+        //    系统算好目标日+天数前置。实测 4B 会把 4 天答成 5 天（还乱调 calc expr=3）/「还有2天」。
+        try {
+            val dc = com.pocketorca.bot.core.memo.ActionIntent.dateContext(lastUser, System.currentTimeMillis())
+            if (dc != null) {
+                msgs.put(JObj().put("role", "user").put("content", dc))
+                d("date-block -> ${dc.take(120)}")
+            }
+        } catch (t: Throwable) {
+            d("date-block THROW ${t.message}")
         }
 
         // ⓪b 句中带时间提问（「…顺便告诉我今天几号」）→ 前置准确时间，防模型凭感觉编星期几
@@ -535,11 +563,31 @@ class AgentChatService(
             }
         }
 
+        // vc60：write_article 兜底落盘——4B 实测 2/2 只输出正文、一次 save_artifact 都不调，
+        // 正文就丢了。技能命中时给 AgentApi 一个落盘回调：模型宣称"已保存"没调工具 / 正文写完
+        // 没调工具（非中断）两种场景都由系统把正文存成产物并补「已保存：…」回执。
+        val articleFallback: (suspend (String) -> String?)? =
+            if (skills.any { it.id == "write_article" }) { content ->
+                try {
+                    val title = articleTitle(content, lastUser)
+                    val kind = if (lastUser.contains("翻译")) "translation" else "article"
+                    val out = registry.call(
+                        "save_artifact",
+                        JObj().put("title", title).put("kind", kind).put("content", content.trim()).toString(),
+                    )
+                    d("auto-save artifact title=$title -> ${out.take(120)}")
+                    if (com.pocketorca.bot.core.agent.AgentLoop.isToolFailure(out)) null else out
+                } catch (t: Throwable) {
+                    d("auto-save THROW " + (t.message ?: t::class.simpleName))
+                    null
+                }
+            } else null
         val req = AgentApi.Request(
             url, body.toString(), settings.apiKey, tools = true,
             calcHit = calcHit, ctxTokens = ctxTokens,
             scopeKey = sessionId ?: "main",
             preSatisfied = preSatisfiedTools,
+            articleFallback = articleFallback,
         )
         // UI 批次 2 §3：循环路径 web_research 来源表捕获（短路路径已在上面直接发过）
         webResultHook = { out ->
@@ -707,12 +755,37 @@ class AgentChatService(
      * 终答含「宣称查到」固定短语但本轮零联网证据 → 编造。口径收窄防误杀：
      * 「没查到/查不到/没搜到」是诚实否定不算；「来源」单独出现不算（列表文案），要连着「来源：」。
      */
+    /** vc60：从写的正文里取产物标题——优先 # 标题行 / 「标题：」行，否则第一行；≤24 字。 */
+    private fun articleTitle(reply: String, lastUser: String): String {
+        val lines = reply.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val head = lines.firstOrNull { it.startsWith("#") }
+            ?: lines.firstOrNull { it.startsWith("标题") }
+            ?: lines.firstOrNull()
+        if (head != null) {
+            var t = head.trimStart('#').trim()
+            if (t.startsWith("标题")) t = t.removePrefix("标题").trimStart('：', ':', ' ')
+            t = t.trim('*', '_', '「', '」', '“', '”', '《', '》', '"', ' ')
+            t = t.trimEnd('。', '，', '.', '、', '：', ':')
+            if (t.length >= 2) return if (t.length > 24) t.substring(0, 24) else t
+        }
+        val u = lastUser.trim()
+        return if (u.length > 16) u.substring(0, 16) else u.ifEmpty { "未命名文章" }
+    }
+
     private fun fabricatesWebClaim(text: String): Boolean {
         if (text.isEmpty()) return false
-        val negatives = arrayOf("没查到", "查不到", "没搜到", "搜不到", "无法核实", "未经查证")
+        // vc60：补「无法联网」类否定（关掉联网开关后模型已如实说没法联网，仍被追加"未经查证"更正）
+        val negatives = arrayOf(
+            "没查到", "查不到", "没搜到", "搜不到", "无法核实", "未经查证",
+            "无法联网", "没法联网", "不能联网", "无法获取", "没法查", "不能查", "无法查询", "没联网",
+        )
         if (negatives.any { it in text }) return false
-        val claims = arrayOf("查到了", "来源：", "根据搜索", "据新闻", "搜索结果显示", "据检索")
-        return claims.any { it in text }
+        val claims = arrayOf("查到了", "根据搜索", "据新闻", "搜索结果显示", "据检索")
+        if (claims.any { it in text }) return true
+        // vc60：「来源：」只有后面跟着真链接/来源编号才算联网宣称。
+        // 旧逻辑裸判「来源：」→「来源：now 工具」「来源：无」都被误判成编造联网。
+        return Regex("来源[：:][\\s\\S]{0,60}https?://").containsMatchIn(text) ||
+            Regex("来源[：:][^\\n]*(\\[正文|\\[摘要|\\[\\d+\\])").containsMatchIn(text)
     }
 
     private companion object {

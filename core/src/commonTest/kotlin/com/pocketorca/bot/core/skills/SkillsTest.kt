@@ -73,6 +73,26 @@ class SkillsTest {
         assertTrue(s.id == "simple_calc" || s.id == "web_lookup")
     }
 
+    /** vc60：「介绍」触发词把「把X介绍那篇读一下」拉进写文章技能 → 4B 重写另存了重复产物。 */
+    @Test
+    fun readIntentDoesNotTriggerWriteArticle() {
+        assertNull(Skills.match("把PocketOrca-LLM 介绍那篇读一下"))
+        assertNull(Skills.match("把《杭州西湖》那篇打开念给我听"))
+        assertNull(Skills.matchAll("帮我读一下之前写的那篇文章").firstOrNull { it.id == "write_article" })
+        // 正常写作请求不受影响（read 线索会误杀的才要小心）
+        assertEquals("write_article", Skills.match("帮我写一篇介绍杭州的短文")?.id)
+        assertEquals("write_article", Skills.match("介绍一下杭州")?.id)
+        assertEquals("write_article", Skills.match("把这段话翻译成英文")?.id)
+    }
+
+    /** vc60：simple_calc 输出格式里的「已记到便签」措辞让 4B 每次算完都谎称记了便签。 */
+    @Test
+    fun simpleCalcDoesNotTellModelToClaimNote() {
+        val body = Skills.all.first { it.id == "simple_calc" }.body
+        assertTrue(!body.contains("补一句「已记到便签」"), body)
+        assertTrue(body.contains("不要提便签"), body)
+    }
+
     @Test
     fun blockCarriesGuardedPrefixAndInstruction() {
         val b = Skills.block(Skills.all.first())

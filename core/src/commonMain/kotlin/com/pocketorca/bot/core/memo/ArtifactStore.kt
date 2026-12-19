@@ -65,6 +65,16 @@ class ArtifactStore(
         }
         val kind = kindRaw?.trim().orEmpty().ifEmpty { "doc" }
         val hash = Sha256.hex(text)
+        // vc60：同标题同内容的重复保存 → 返回旧件（幂等），不再插一条重复行
+        val dup = try {
+            db.query("SELECT $COLS FROM artifact WHERE hash=? AND title=? ORDER BY id LIMIT 1", listOf(hash, title)) { item(it) }.firstOrNull()
+        } catch (_: Throwable) {
+            null
+        }
+        if (dup != null) {
+            lastError = ""
+            return dup
+        }
         val path = "$hash.md"
         var createdFile = false
         if (!files.exists(path)) {

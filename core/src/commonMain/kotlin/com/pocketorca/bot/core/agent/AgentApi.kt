@@ -47,6 +47,9 @@ class AgentApi(
         val scopeKey: String = "main",
         /** D1-T5：循环开始前已确定性完成的工具（如 WriteIntent 直写 remember）→ 动作断言可见，不误判谎报。 */
         val preSatisfied: Set<String> = emptySet(),
+        /** vc60：write_article 兜底——4B 常只输出正文不调 save_artifact；本轮回调把正文存成产物，
+         *  返回工具回执串（已保存：标题（artifact:N #hash））；未命中该技能时传 null。 */
+        val articleFallback: (suspend (String) -> String?)? = null,
     )
 
     /** 把 LLM 增量转发到 Listener。 */
@@ -70,7 +73,7 @@ class AgentApi(
                     AgentLoopRunner(
                         req.url, req.body, req.bearer, session, llm, tools, memory, listener,
                         preCalc = req.calcHit, ctxTokens = req.ctxTokens, scopeKey = req.scopeKey,
-                        preSatisfied = req.preSatisfied,
+                        preSatisfied = req.preSatisfied, articleFallback = req.articleFallback,
                     ).execute()
                 } else {
                     PlainChatRunner(req.url, req.body, req.bearer, session, llm, memory, listener, scopeKey = req.scopeKey).run()
@@ -115,7 +118,12 @@ class AgentLoopRunner(
     private val budget: RunBudget = RunBudget(),
     /** D1-T3：可注入时钟（wall_ms 预算测试用，测试不许 sleep）。 */
     private val clock: () -> Long = { nowMs() },
+    /** vc60：write_article 兜底落盘（见 AgentApi.Request.articleFallback）。 */
+    private val articleFallback: (suspend (String) -> String?)? = null,
 ) {
+
+    /** vc60：本轮是否已由系统兜底落盘（防止 auditFinal 与 done 两处重复落盘）。 */
+    private var articleAutoSaved = false
 
     /** D1-T2：卡死检测（替换旧 lastCallSig/sameCallStreak/strikeMap「连续同参」熔断）。 */
 
@@ -310,7 +318,26 @@ class AgentLoopRunner(
         } catch (_: Throwable) {
             null
         }
-        if (lie != null) correctLie(lie)
+        if (lie != null) {
+            // vc60：write_article 兜底——宣称已保存但没调 save_artifact 时，先把正文交给系统落盘再说，
+            // 落盘失败才走原来的「请重新保存」更正。
+            val canFallback = articleFallback != null && "save_artifact" in lie.expectedTools &&
+                "save_artifact" !in successTools && !articleAutoSaved
+            val ptr = if (canFallback) try {
+                articleFallback?.invoke(content)
+            } catch (_: Throwable) {
+                null
+            } else null
+            if (ptr != null) {
+                articleAutoSaved = true
+                successTools.add("save_artifact")
+                emitTool("⚠ 模型宣称「" + lie.claim + "」但本轮没有对应的成功调用，已由系统自动落盘")
+                emitTool("⟡ save_artifact（自动落盘）-> " + clip(ptr, 90))
+                emit("\n\n（更正：刚才说「" + lie.claim + "」时正文还没有落盘，系统现已把正文保存：$ptr）")
+            } else {
+                correctLie(lie)
+            }
+        }
         val pc = preCalc
         if (pc != null && "calc" !in successTools && !content.contains(pc.value)) {
             emit("\n\n（本地计算：${pc.expr} = ${pc.value}）")
@@ -398,7 +425,25 @@ class AgentLoopRunner(
         listener?.onTool(line)
     }
 
-    private fun done(status: Int, statsJson: String) {
+    private suspend fun done(status: Int, statsJson: String) {
+        // vc60：write_article 兜底——正文写完但模型一次 save_artifact 都没调（4B 实测 2/2）
+        // → 系统把正文落成产物并补回执，不让用户以为写了却没有产物。中断（已停止）不代存。
+        val fb = articleFallback
+        if (status == 200 && fb != null && !articleAutoSaved && "save_artifact" !in successTools &&
+            lastAnswer.isNotEmpty() && !lastAnswer.contains("artifact:") && !statsJson.contains("\"aborted\":true")
+        ) {
+            val ptr = try {
+                fb.invoke(lastAnswer)
+            } catch (_: Throwable) {
+                null
+            }
+            if (ptr != null) {
+                articleAutoSaved = true
+                successTools.add("save_artifact")
+                emitTool("⟡ save_artifact（自动落盘）-> " + clip(ptr, 90))
+                emit("\n\n" + ptr)
+            }
+        }
         listener?.onDone(status.toString(), statsJson)
     }
 }

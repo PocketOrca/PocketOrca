@@ -53,6 +53,10 @@ object AssertionAudit {
     /** 历史陈述前缀：含这些词说明在讲过去，不是本轮宣称，不审计。 */
     private val HISTORY_CUES = arrayOf("之前", "以前", "上次", "刚才", "早前")
 
+    /** 引文线索（vc60）：「助手回复的是“已保存：…”」「消息#512」「用户说：」这类是引用旧消息，
+     *  不是本轮宣称。真机实据：引用了 #512 旧助手回复里的「已保存：」被误判谎报并追加更正。 */
+    private val QUOTE_CUES = arrayOf("消息#", "消息 #", "回复的是", "助手说", "助手回复", "用户说", "引用", "原文", "历史对话", "「", "“", "\"")
+
     /**
      * @param finalText 本轮最终正文（模型输出）
      * @param successTools 本轮成功执行的工具名（大小写敏感，与工具注册表一致）
@@ -79,10 +83,10 @@ object AssertionAudit {
         return null
     }
 
-    /** 「之前已记到便签…」这类：短语前 12 字内出现历史线索词，判为历史引用。 */
+    /** 「之前已记到便签…」这类：短语前 24 字内出现历史线索词或引文线索，判为历史引用。 */
     private fun isHistoryStatement(text: String, idx: Int): Boolean {
-        val from = maxOf(0, idx - 12)
+        val from = maxOf(0, idx - 24)
         val head = text.substring(from, idx)
-        return HISTORY_CUES.any { head.contains(it) }
+        return HISTORY_CUES.any { head.contains(it) } || QUOTE_CUES.any { head.contains(it) }
     }
 }

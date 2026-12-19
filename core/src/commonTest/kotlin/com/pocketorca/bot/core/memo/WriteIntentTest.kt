@@ -72,4 +72,25 @@ class WriteIntentTest {
         val w2 = WriteIntent.parse("到点叫我起床") // 不以提醒动词开头 → 不命中
         assertNull(w2)
     }
+
+    /** vc60：问句带「吗？」曾被 trimEnd('吗') 剥成陈述句写进记忆（真机「记住，明天会下雨吗？」→ 已记住：明天会下雨）。 */
+    @Test
+    fun questionWithTrailingMaIsNotWritten() {
+        assertNull(WriteIntent.parse("记住，明天会下雨吗？"))
+        assertNull(WriteIntent.parse("帮我记住，明天要带伞吗"))
+        // 正常陈述（没有疑问词）仍要能写
+        assertEquals("明天会下雨", WriteIntent.content("记住，明天会下雨"))
+        assertEquals("明天带伞", WriteIntent.content("记住，明天带伞"))
+    }
+
+    /** vc60：「别忘了提醒我周三买牛奶」命中「别忘了」≠「提醒我」，曾被当事实写入。 */
+    @Test
+    fun reminderAfterOtherVerbIsUnsupported() {
+        val w = WriteIntent.parse("别忘了提醒我周三买牛奶")!!
+        assertTrue(w.unsupported)
+        assertTrue(WriteIntent.parse("记住，提醒我明天开会")!!.unsupported)
+        // 「提醒我的闹钟」是陈述不是提醒请求
+        val ok = WriteIntent.parse("记住，我的闹钟铃声是提醒我的鸟叫")
+        assertTrue(ok != null && !ok.unsupported)
+    }
 }

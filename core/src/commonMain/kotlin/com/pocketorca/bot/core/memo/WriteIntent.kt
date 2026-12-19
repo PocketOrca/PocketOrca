@@ -66,8 +66,12 @@ object WriteIntent {
         if (verb == null) return null
 
         var rest0 = t.substring(verb.length).trimStart { it in LEAD }.trimEnd { it in TAIL }.jtrim()
-        // 提醒类：整句都不写，交给固定文案
-        if (UNSUPPORTED.any { verb == it }) {
+        // 提醒类：整句都不写，交给固定文案。
+        // vc60：旧逻辑只比对命中的 verb（「别忘了提醒我周三买牛奶」命中「别忘了」≠「提醒我」），
+        // 被当事实写进记忆还说「已记住」。改为 verb 或 rest0 开头/含提醒句（「提醒我的闹钟」不算）。
+        if (UNSUPPORTED.any { verb == it } || UNSUPPORTED.any { rest0.startsWith(it) } ||
+            Regex("(提醒我(?!的)|到点叫我|叫我起床)").containsMatchIn(rest0)
+        ) {
             return Write("", rest0, unsupported = true)
         }
 
@@ -85,12 +89,14 @@ object WriteIntent {
             }
         }
 
+        // 纯提问：不是事实——必须在剥语气词之前判。
+        // vc60：旧顺序先 trimEnd('吗') 再 isQuestion，「明天会下雨吗？」被剥成「明天会下雨」逃过检查，
+        // 结果问句写进事实层还回「已记住」。
+        if (isQuestion(content)) return null
         // 剥完只剩语气词/疑问尾巴的，不当写入意图
         content = content.trimEnd('吗', '吧', '呢', '啊', '呀').jtrim()
         if (content.length < 2) return null
         if (content.length > 120) return null
-        // 纯提问：不是事实
-        if (isQuestion(content)) return null
         return Write(content, rest)
     }
 

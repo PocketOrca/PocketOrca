@@ -51,4 +51,19 @@ class AssertionAuditTest {
         assertNull(AssertionAudit.audit("", emptySet(), "你好"))
         assertNull(AssertionAudit.audit("今天天气不错", emptySet(), "你好"))
     }
+
+    /** vc60：引用了旧助手消息里的「已保存：…」不是本轮宣称，不许误判谎报（真机 #512 复现）。 */
+    @Test
+    fun quotedOldClaimIsNotAudited() {
+        assertNull(
+            AssertionAudit.audit(
+                "根据历史对话记录（消息#512），你之前问的是“把刚才写的西湖文章保存下来”，而助手回复的是“已保存：杭州西湖（artifact:2 #8b9696b3）”。",
+                emptySet(),
+                "刚才你讲的这两条河哪条更长？",
+            ),
+        )
+        assertNull(AssertionAudit.audit("助手说：已保存：杭州西湖", emptySet(), "它好吗"))
+        // 本轮真宣称仍然要审
+        assertNotNull(AssertionAudit.audit("已保存：杭州西湖（artifact:2 #8b9696b3）", emptySet(), "写一篇西湖短文"))
+    }
 }

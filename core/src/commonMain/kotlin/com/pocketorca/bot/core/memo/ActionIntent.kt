@@ -1,6 +1,10 @@
 package com.pocketorca.bot.core.memo
 
 import com.pocketorca.bot.core.tools.Calc
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 /**
  * 动作意图的确定性识别（P0-1，对应 AUDIT-1213 缺陷①）。
@@ -50,6 +54,23 @@ object ActionIntent {
     private const val NOTE_LEAD = " \t\n:：,，、。;；"
     private const val NOTE_TAIL = "。.！!？?~～ \t\n"
 
+    /** 查看/列出便签的说法线索（配合「便签」二字判读向；vc60）。 */
+    private val NOTE_READ_CUES = arrayOf(
+        "看看", "看一下", "查看", "有什么", "写了什么", "记了什么", "列一下", "列出", "念", "读",
+        "清单", "有哪些", "内容", "显示", "有哪些便签", "里面记了", "里都记了",
+    )
+
+    /** 便签读取意图（vc60）：真机「便签里都记了什么？」4B 零工具调用，把 [备忘] 事实当便签列出。 */
+    fun isNoteRead(text: String?): Boolean {
+        val t = Norm.text(text ?: "").jtrim()
+        if (t.isEmpty() || !t.contains("便签")) return false
+        if (note(t) != null) return false
+        return NOTE_READ.any { t.contains(it) } || NOTE_READ_CUES.any { t.contains(it) }
+    }
+
+    /** 倒装便签：「把明天要交电费记到便签」/「将X写到便签」（vc60）。 */
+    private val NOTE_INVERT = Regex("(?:把|将)(.+?)(?:记到|记进|记入|写到|写进|写入|加入|加到)便签(.*)$")
+
     fun note(text: String?): NoteHit? {
         val t = Norm.text(text ?: "").jtrim()
         if (t.isEmpty() || !t.contains("便签")) return null
@@ -59,6 +80,15 @@ object ActionIntent {
             if (t.startsWith(p)) {
                 rest = t.substring(p.length)
                 break
+            }
+        }
+        if (rest == null) {
+            val m = NOTE_INVERT.find(t)
+            if (m != null) {
+                val tail = m.groupValues[2].trimStart { it in NOTE_LEAD }.jtrim()
+                // 便签后还跟着别的问题（「，几号截止？」）→ 交回模型，不当纯写入
+                if (tail.isNotEmpty() && QUESTION_CUES.any { tail.contains(it) }) return null
+                rest = m.groupValues[1]
             }
         }
         if (rest == null) return null
@@ -177,4 +207,85 @@ object ActionIntent {
         if (t.isEmpty()) return false
         return TIME_ASKS.any { t.contains(it) }
     }
+
+    // ---------------------------------------------------------- 日期上下文（vc60）
+
+    /** 问日期的线索：哪天/几号/什么时候/还有几天/星期几… */
+    private val DATE_ASKS = arrayOf(
+        "几号", "哪天", "哪一天", "什么时候", "还有几天", "还有多少天", "还有多久", "几天", "多久",
+        "星期几", "周几", "几月几", "哪周", "几号前", "是周几",
+    )
+
+    /** 句中的相对日期短语（先匹配带星期的周几，再匹配单日词）。 */
+    private val DATE_PHRASE = Regex(
+        "(?:(?:下下|下|这|本|上)(?:周|星期)|(?:周|星期))[一二三四五六日天]|大后天|后天|明天|今天|昨天|前天",
+    )
+    private val WEEK_PHRASE = Regex("^(下下|下|这|本|上)?(?:周|星期)([一二三四五六日天])$")
+    private val DOW_NAMES = arrayOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
+
+    /**
+     * vc60 日期上下文：问日期的句子里如果带相对日期短语（「下周三去杭州还有几天」），
+     * 系统把今天、目标日、天数算好前置进上下文——实测 4B 会把 4 天答成 5 天/2 天，
+     * 还会乱调 calc(expr="3")。没有相对短语时也前置「今天是…」，并禁止自行补天数。
+     * 不命中日期类问句 → null。
+     */
+    fun dateContext(
+        text: String?,
+        nowMs: Long,
+        tz: TimeZone = TimeZone.currentSystemDefault(),
+    ): String? {
+        val t = Norm.text(text ?: "").jtrim()
+        if (t.isEmpty()) return null
+        if (DATE_ASKS.none { t.contains(it) }) return null
+        val todayIso = Norm.msToIso(nowMs, tz)
+        val todayMs = Norm.isoToMs(todayIso, tz)
+        if (todayMs <= 0) return null
+        val todayDow = DOW_NAMES[localAt(nowMs, tz).dayOfWeek.isoDayNumber - 1]
+        val sb = StringBuilder()
+        sb.append("【系统注入·日期】今天是 ").append(todayIso).append(" ").append(todayDow).append("。")
+        val m = DATE_PHRASE.find(t)
+        if (m != null) {
+            val phrase = m.value
+            val iso = phraseIso(phrase, nowMs, tz)
+            if (iso.isNotEmpty()) {
+                val targetMs = Norm.isoToMs(iso, tz)
+                val days = (targetMs - todayMs) / 86_400_000L
+                sb.append("「").append(phrase).append("」= ").append(iso).append(" ")
+                    .append(DOW_NAMES[LocalDate.parse(iso).dayOfWeek.isoDayNumber - 1]).append("，")
+                when {
+                    days == 0L -> sb.append("就是今天。")
+                    days > 0 -> sb.append("距今 ").append(days).append(" 天（还有 ").append(days).append(" 天）。")
+                    else -> sb.append("已过去 ").append(-days).append(" 天。")
+                }
+            }
+        }
+        sb.append("回答日期、星期或天数必须用这条里算好的值，不要心算；没有给出具体日期时不要自己补「还有几天」。")
+        return sb.toString()
+    }
+
+    private fun phraseIso(phrase: String, nowMs: Long, tz: TimeZone): String {
+        val wm = WEEK_PHRASE.matchEntire(phrase)
+        if (wm != null) {
+            val ch = wm.groupValues[2]
+            val di = "一二三四五六".indexOf(ch) + 1
+            val dow = if (di == 0) 7 else di
+            var extraDays = 0L
+            val pref = when (wm.groupValues[1]) {
+                "下下" -> {
+                    extraDays = 7
+                    "下周"
+                }
+                "下" -> "下周"
+                "上" -> "上周"
+                else -> "本周"
+            }
+            val base = Norm.weekIso(pref, dow, nowMs, tz)
+            if (base.isEmpty()) return ""
+            return if (extraDays > 0) Norm.msToIso(Norm.isoToMs(base, tz) + extraDays * 86_400_000L, tz) else base
+        }
+        return Norm.date(phrase, nowMs, tz)
+    }
+
+    private fun localAt(ms: Long, tz: TimeZone) =
+        kotlinx.datetime.Instant.fromEpochMilliseconds(ms).toLocalDateTime(tz)
 }

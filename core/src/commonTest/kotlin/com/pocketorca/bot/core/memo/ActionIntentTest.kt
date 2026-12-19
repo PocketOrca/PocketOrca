@@ -101,4 +101,46 @@ class ActionIntentTest {
         assertTrue(ActionIntent.hasTimeAsk("帮我记住：我对花生过敏，顺便告诉我今天几号"))
         assertFalse(ActionIntent.hasTimeAsk("你好"))
     }
+
+    // ------------------------------------------------ vc60 便签读向 / 倒装 / 日期上下文
+
+    @Test
+    fun noteReadDetected() {
+        assertTrue(ActionIntent.isNoteRead("便签里都记了什么？"))
+        assertTrue(ActionIntent.isNoteRead("看看便签里有什么"))
+        assertTrue(ActionIntent.isNoteRead("帮我列一下便签清单"))
+        assertFalse(ActionIntent.isNoteRead("记到便签：买牛奶"))
+        assertFalse(ActionIntent.isNoteRead("把牛奶记到便签"))
+        assertFalse(ActionIntent.isNoteRead("今天天气怎么样"))
+    }
+
+    @Test
+    fun invertedNoteIsRecognized() {
+        assertEquals("明天要交电费", ActionIntent.note("帮我把明天要交电费记到便签")?.text)
+        assertEquals("周五买牛奶", ActionIntent.note("将周五买牛奶写到便签")?.text)
+        assertNull(ActionIntent.note("把明天要交电费记到便签，几号截止？"))
+    }
+
+    private val TZ = kotlinx.datetime.TimeZone.of("Asia/Shanghai")
+    // 2026-12-19 10:58 CST（周六）
+    private val NOW = 1797649080000L
+
+    @Test
+    fun dateContextComputesRelativeDays() {
+        val ctx = ActionIntent.dateContext("下周三去杭州，还有几天？", NOW, TZ)!!
+        assertTrue(ctx.contains("2026-12-19"), ctx)
+        assertTrue(ctx.contains("周六"), ctx)
+        assertTrue(ctx.contains("「下周三」= 2026-12-23 周三"), ctx)
+        assertTrue(ctx.contains("还有 4 天"), ctx)
+        // 「还有几天」不带日期短语也给今天+禁令，不给编造空间
+        val ctx2 = ActionIntent.dateContext("我什么时候去杭州出差？", NOW, TZ)!!
+        assertTrue(ctx2.contains("2026-12-19"), ctx2)
+        assertFalse(ctx2.contains("还有 4 天"), ctx2)
+        // 非日期问句不触发
+        assertNull(ActionIntent.dateContext("今天天气怎么样", NOW, TZ))
+        assertNull(ActionIntent.dateContext("帮我算一下 23*45", NOW, TZ))
+        // 明天：距今天 1 天
+        val ctx3 = ActionIntent.dateContext("明天要交电费，还有几天？", NOW, TZ)!!
+        assertTrue(ctx3.contains("「明天」= 2026-12-20 周日") && ctx3.contains("还有 1 天"), ctx3)
+    }
 }

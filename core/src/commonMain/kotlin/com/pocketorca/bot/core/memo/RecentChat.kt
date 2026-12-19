@@ -33,13 +33,18 @@ object RecentChat {
     /** 视为「在问历史」的问句标记（短词，长度≥2）。 */
     private val RECALL_WORDS = arrayOf(
         "之前", "上次", "上回", "以前", "刚才", "刚刚", "前面", "那次", "那天", "曾经",
-        "说过", "提过", "聊过", "问过", "讲过", "讲过什么", "记得", "还记得", "回忆", "历史",
+        "说过", "提过", "聊过", "问过", "讲过", "讲过什么", "记得", "还记得", "回忆",
     )
+
+    /** 「历史」只有和历史记录/对话同现时才算回忆问句。vc60 真机实据：「讲讲唐朝的历史」被
+     *  裸「历史」判成回忆问句 → 注入别会话旧文 + 尾注强指令 → 模型拒答「不在我的记录中」。 */
+    private val HISTORY_CTX = arrayOf("对话", "聊天", "会话", "记录", "消息", "记录里")
 
     fun isRecallQuestion(query: String?): Boolean {
         val q = Norm.text(query ?: "")
         if (q.isEmpty()) return false
         for (w in RECALL_WORDS) if (q.contains(w)) return true
+        if (q.contains("历史") && HISTORY_CTX.any { q.contains(it) }) return true
         return false
     }
 
@@ -105,8 +110,12 @@ object RecentChat {
             for (h in chat.searchHits(t, 20)) cands[h.id] = h
         }
         if (cands.isEmpty()) return null
-        // 优先其他会话（本块定位是「跨会话记忆」），没有才用同会话
-        val hit = cands.values.filter { it.cid != excludeCid }.maxByOrNull { it.ts }
+        // 优先其他会话（本块定位是「跨会话记忆」），没有才用同会话。
+        // vc60：「刚才/刚刚」指当前这场对话——同会话命中优先，否则会拿别场旧会话冒充「刚才」。
+        val deicticNow = q.contains("刚才") || q.contains("刚刚")
+        val sameConv = if (deicticNow && excludeCid != null) cands.values.filter { it.cid == excludeCid }.maxByOrNull { it.ts } else null
+        val hit = sameConv
+            ?: cands.values.filter { it.cid != excludeCid }.maxByOrNull { it.ts }
             ?: cands.values.maxByOrNull { it.ts } ?: return null
         val turns = chat.neighborhood(hit.cid, hit.id, WINDOW_AROUND, WINDOW_AROUND)
         if (turns.isEmpty()) return null
@@ -152,6 +161,9 @@ object RecentChat {
         return if (MemoLogic.estTokens(body) <= WINDOW_TOKENS) body else null
     }
 
+    /** 泛词（不作为「相关旧会话」的命中依据，vc60）。 */
+    private val GENERIC_TERMS = setOf("历史", "新闻", "天气", "消息", "资料", "内容", "事情", "东西", "情况", "问题", "信息")
+
     /** 相关性门控：问历史→全量最近；否则按实词过滤，无命中返回空。 */
     private fun pickByQuery(
         base: List<MemoryWindows.Turn>,
@@ -165,8 +177,12 @@ object RecentChat {
         // 与 recall_chat 同一套词元：剥停用词后只剩 ≥2 字的实词块
         val terms = Recall.parse(q, if (nowMs > 0) nowMs else Clock.System.now().toEpochMilliseconds()).terms
         if (terms.isEmpty()) return emptyList()
+        // vc60：泛词（历史/新闻/天气…）太常见，命中它们就会把无关旧会话拖进上下文：
+        // 「讲讲唐朝的历史」词元=[讲讲唐朝, 历史]，旧消息里有「历史」就注入量子力学旧文，模型据此拒答。
+        val contentTerms = terms.filter { it.length >= 2 && it !in GENERIC_TERMS }
+        if (contentTerms.isEmpty()) return emptyList()
         return base
-            .filter { t -> terms.any { k -> t.content.contains(k, ignoreCase = true) } }
+            .filter { t -> contentTerms.any { k -> t.content.contains(k, ignoreCase = true) } }
             .takeLastClamped(maxMsgs)
     }
 

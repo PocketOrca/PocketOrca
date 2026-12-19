@@ -58,7 +58,7 @@ object RouteLogic {
         return out
     }
 
-    /** 同 (ent,pred) 精确匹配（两侧都已 Norm 归一；防 null）。 */
+    /** 同 (ent,pred) 精确匹配（两侧都已 Norm 归一；防 null）。与旧 Java 行为等价（golden 对拍）。 */
     fun findHit(row: ExtractLogic.Row?, actives: List<FactLogic.Row?>?): FactLogic.Row? {
         if (row == null || actives == null) return null
         val ent = row.ent
@@ -68,5 +68,41 @@ object RouteLogic {
             if (ent == r.ent && pred == r.pred) return r
         }
         return null
+    }
+
+    /**
+     * vc60 近义键匹配：精确无命中时，若两侧 ent/pred 均非空且一方包含另一方，视为同一事项。
+     * 让冲突能走 REPLACE（旧值 superseded）。真机实据：先抽 (我,配偶生日,3月5日) 再抽
+     * (我老婆,生日,4月6日)，键不同 → 两条都 live，旧值永不 supersede。
+     * 只在 [routeSimilar] 用（[route]/[findHit] 保持旧 Java 对拍等价，不参与 golden）。
+     */
+    fun findSimilar(row: ExtractLogic.Row?, actives: List<FactLogic.Row?>?): FactLogic.Row? {
+        findHit(row, actives)?.let { return it }
+        if (row == null || actives == null) return null
+        val ent = row.ent
+        val pred = row.pred
+        if (ent.isEmpty() || pred.isEmpty()) return null
+        for (r in actives) {
+            if (r == null) continue
+            val e = r.ent
+            val p = r.pred
+            if (e.isEmpty() || p.isEmpty()) continue
+            val entOk = e == ent || e.startsWith(ent) || ent.startsWith(e)
+            val predOk = p == pred || p.contains(pred) || pred.contains(p)
+            if (entOk && predOk) return r
+        }
+        return null
+    }
+
+    /** vc60：抽取入库用 — 精确 + 近义键兜底（FactExtractor 用这个，不再用 route()）。 */
+    fun routeSimilar(rows: List<ExtractLogic.Row?>?, actives: List<FactLogic.Row?>?): List<Action> {
+        val out = ArrayList<Action>()
+        if (rows == null) return out
+        for (r in rows) {
+            if (r == null) continue
+            val hit = findSimilar(r, actives)
+            out.add(Action(actFor(r, hit), r, hit))
+        }
+        return out
     }
 }
