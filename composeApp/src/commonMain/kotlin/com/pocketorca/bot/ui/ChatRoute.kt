@@ -296,7 +296,7 @@ private fun TopBarRow(
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OrcaMark(size = 17.dp, modifier = Modifier.padding(start = 6.dp))
+        OrcaMark(size = 34.dp, modifier = Modifier.padding(start = 6.dp))
         Spacer(Modifier.width(8.dp))
         Box(
             // vc57：标签区必须 weight(1f) 弹性压缩——vc56 丢了 weight，长模型名把右侧三键挤出屏（真机实锤）
@@ -365,7 +365,7 @@ private fun TopIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
 private fun EmptyState() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            OrcaMark(size = 56.dp)
+            OrcaMark(size = 112.dp)
             Spacer(Modifier.height(12.dp))
             Text(
                 "PocketOrca",
@@ -470,11 +470,11 @@ private fun MessageRow(
         Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
             Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(64.dp)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                OrcaMark(size = 20.dp)
+                OrcaMark(size = 40.dp)
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
