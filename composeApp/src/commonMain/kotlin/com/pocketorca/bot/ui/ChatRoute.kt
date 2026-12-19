@@ -64,7 +64,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -297,7 +296,7 @@ private fun TopBarRow(
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("🐋", fontSize = 17.sp, modifier = Modifier.padding(start = 6.dp))
+        OrcaMark(size = 17.dp, modifier = Modifier.padding(start = 6.dp))
         Spacer(Modifier.width(8.dp))
         Box(
             // vc57：标签区必须 weight(1f) 弹性压缩——vc56 丢了 weight，长模型名把右侧三键挤出屏（真机实锤）
@@ -366,15 +365,13 @@ private fun TopIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
 private fun EmptyState() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("🐋", fontSize = 56.sp)
+            OrcaMark(size = 56.dp)
             Spacer(Modifier.height(12.dp))
-            Text("PocketOrca", fontSize = 18.sp, color = MaterialTheme.colorScheme.onBackground)
-            Spacer(Modifier.height(6.dp))
             Text(
-                "连接本地模型，开始对话",
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                "PocketOrca",
+                fontSize = 24.sp,
+                fontFamily = BrandFont,
+                color = MaterialTheme.colorScheme.onBackground,
             )
         }
     }
@@ -477,7 +474,7 @@ private fun MessageRow(
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("🐋", fontSize = 14.sp)
+                OrcaMark(size = 20.dp)
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {

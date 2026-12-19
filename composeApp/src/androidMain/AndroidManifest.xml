@@ -6,7 +6,8 @@
          本地 llama-server / 局域网 IP 都是 http://，不放开连 127.0.0.1:8080 也发不出去。 -->
     <application
         android:label="PocketOrca"
-        android:icon="@android:drawable/sym_def_app_icon"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="true"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
