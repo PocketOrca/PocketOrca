@@ -366,7 +366,7 @@ private fun EmptyState() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             OrcaMark(size = 112.dp)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 "PocketOrca",
                 fontSize = 24.sp,
@@ -470,11 +470,11 @@ private fun MessageRow(
         Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
             Box(
                 modifier = Modifier
-                    .size(64.dp)
+                    .size(32.dp)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                OrcaMark(size = 40.dp)
+                OrcaMark(size = 20.dp)
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
