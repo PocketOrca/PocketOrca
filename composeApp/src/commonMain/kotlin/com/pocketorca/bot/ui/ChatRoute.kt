@@ -366,7 +366,7 @@ private fun EmptyState() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             OrcaMark(size = 112.dp)
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(0.dp))
             Text(
                 "PocketOrca",
                 fontSize = 24.sp,
