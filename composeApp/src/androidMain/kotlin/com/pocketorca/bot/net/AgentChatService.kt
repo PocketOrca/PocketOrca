@@ -569,14 +569,21 @@ class AgentChatService(
         val articleFallback: (suspend (String) -> String?)? =
             if (skills.any { it.id == "write_article" }) { content ->
                 try {
-                    val title = articleTitle(content, lastUser)
-                    val kind = if (lastUser.contains("翻译")) "translation" else "article"
-                    val out = registry.call(
-                        "save_artifact",
-                        JObj().put("title", title).put("kind", kind).put("content", content.trim()).toString(),
-                    )
-                    d("auto-save artifact title=$title -> ${out.take(120)}")
-                    if (com.pocketorca.bot.core.agent.AgentLoop.isToolFailure(out)) null else out
+                    val body = articleBody(content)
+                    if (body.length < 80) {
+                        // 只有一句回执/没有正文：不把回执本身当产物存（宁可如实说没保存）
+                        d("auto-save skip: body too short (${body.length})")
+                        null
+                    } else {
+                        val title = articleTitle(body, lastUser)
+                        val kind = if (lastUser.contains("翻译")) "translation" else "article"
+                        val out = registry.call(
+                            "save_artifact",
+                            JObj().put("title", title).put("kind", kind).put("content", body).toString(),
+                        )
+                        d("auto-save artifact title=$title -> ${out.take(120)}")
+                        if (com.pocketorca.bot.core.agent.AgentLoop.isToolFailure(out)) null else out
+                    }
                 } catch (t: Throwable) {
                     d("auto-save THROW " + (t.message ?: t::class.simpleName))
                     null
@@ -755,15 +762,44 @@ class AgentChatService(
      * 终答含「宣称查到」固定短语但本轮零联网证据 → 编造。口径收窄防误杀：
      * 「没查到/查不到/没搜到」是诚实否定不算；「来源」单独出现不算（列表文案），要连着「来源：」。
      */
-    /** vc60：从写的正文里取产物标题——优先 # 标题行 / 「标题：」行，否则第一行；≤24 字。 */
+    /** vc60：从模型回复里剥出可落盘的正文——去掉「已保存：…artifact:…」回执行、「（更正：…」行，
+     *  以及正文前的寒暄行（「好的，请稍等…」——以标题行/首个正文段为起点）。 */
+    private fun articleBody(reply: String): String {
+        val keep = ArrayList<String>()
+        for (ln in reply.lines()) {
+            val s = ln.trim()
+            if (s.startsWith("已保存") && s.contains("artifact:")) continue
+            if (s.startsWith("（更正：")) continue
+            keep.add(ln)
+        }
+        val trimmed = keep.dropWhile { it.isBlank() }
+        // 若前 3 行里有「标题：/ # 标题」行且前面都是寒暄，从标题行开始算正文
+        val titleIdx = trimmed.take(3).indexOfFirst { looksLikeTitle(it) }
+        val body = if (titleIdx > 0) trimmed.drop(titleIdx) else trimmed
+        return body.joinToString("\n").trim()
+    }
+
+    private fun looksLikeTitle(raw: String): Boolean {
+        val s = raw.trim().replace("**", "").replace("__", "")
+        if (s.isEmpty()) return false
+        if (s.startsWith("#") && s.trimStart('#').trim().isNotEmpty()) return true
+        return s.startsWith("标题：") || s.startsWith("标题:") || s.startsWith("题目：") || s.startsWith("题目:")
+    }
+
+    /** vc60：从写的正文里取产物标题——优先「标题：」行 / # 标题行（前 3 行内），否则首个非寒暄行；≤24 字。 */
     private fun articleTitle(reply: String, lastUser: String): String {
         val lines = reply.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        val head = lines.firstOrNull { it.startsWith("#") }
-            ?: lines.firstOrNull { it.startsWith("标题") }
+        val chatty = arrayOf("好的", "请稍等", "以下是", "这是一篇", "下面", "我将", "现在为您", "这是关于", "为您", "当然")
+        val head = lines.firstOrNull { looksLikeTitle(it) }
+            ?: lines.firstOrNull { ln ->
+                val c = ln.replace("**", "").trim()
+                chatty.none { c.startsWith(it) } && !c.endsWith("：") && !c.endsWith(":")
+            }
             ?: lines.firstOrNull()
         if (head != null) {
-            var t = head.trimStart('#').trim()
+            var t = head.replace("**", "").replace("__", "").trimStart('#').trim()
             if (t.startsWith("标题")) t = t.removePrefix("标题").trimStart('：', ':', ' ')
+            if (t.startsWith("题目")) t = t.removePrefix("题目").trimStart('：', ':', ' ')
             t = t.trim('*', '_', '「', '」', '“', '”', '《', '》', '"', ' ')
             t = t.trimEnd('。', '，', '.', '、', '：', ':')
             if (t.length >= 2) return if (t.length > 24) t.substring(0, 24) else t

@@ -100,14 +100,14 @@ object Skills {
                 1. 需要外部事实时先检索：web_research（一次）；不够再用 open_url / web_search 补，合计不超过 5 轮，够用就停。
                 2. 写完整正文（标题 + 分段正文），不要只给提纲。
                 3. 写完必须调用 save_artifact：title=标题，kind=article（翻译则 kind=translation），content=完整正文。正文写完但没调用 save_artifact = 没保存。
-                4. 给用户的回执必须原样带产物指针：已保存：<标题>（artifact:<id> #<hash8>）。只回执，不要把整篇正文再发一遍。
+                4. 给用户的回执必须原样带产物指针：已保存：<标题>（artifact:<id> #<hash8>）。artifact 编号只能来自 save_artifact 的真实返回，不能自己编。
                 5. 用户要修改/更新旧文章：先 read_artifact{id} 取原文 → 在原文上改 → 重新 save_artifact（新 id，旧件不覆盖）→ 回执给新指针。
                 6. 翻译场景：译文单独存一件（kind=translation，标题注明「译文」），不覆盖原文那件。
                 7. save_artifact 没真正成功之前，绝对不能说「已保存/已写好」。
                 ## 允许工具
                 web_research、open_url、web_search、save_artifact、read_artifact、list_artifacts
                 ## 输出格式
-                正文（或译文）与回执分开：先调 save_artifact，回执只写一行「已保存：<标题>（artifact:<id> #<hash8>）」。
+                直接写完整正文（或译文：标题+分段）。不要自己写「已保存…」回执行，也不要编 artifact 编号——真正落盘后系统会补上。
             """.trimIndent(),
         ),
     )
