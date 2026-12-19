@@ -583,9 +583,17 @@ class AgentChatService(
             if (skills.any { it.id == "write_article" }) { content ->
                 try {
                     val body = articleBody(content)
+                    val refusal = listOf(
+                        "i don't have access", "i cannot", "i can't", "cannot save",
+                        "无法保存", "没法保存", "不能保存", "抱歉",
+                    )
                     if (body.length < 80) {
                         // 只有一句回执/没有正文：不把回执本身当产物存（宁可如实说没保存）
                         d("auto-save skip: body too short (${body.length})")
+                        null
+                    } else if (refusal.any { it in body.take(200).lowercase() }) {
+                        // vc62：模型拒答/道歉（「I don't have access to save artifacts…」）不是文章，不落盘
+                        d("auto-save skip: refusal")
                         null
                     } else {
                         val title = articleTitle(body, lastUser)
@@ -815,6 +823,11 @@ class AgentChatService(
             if (t.startsWith("题目")) t = t.removePrefix("题目").trimStart('：', ':', ' ')
             t = t.trim('*', '_', '「', '」', '“', '”', '《', '》', '"', ' ')
             t = t.trimEnd('。', '，', '.', '、', '：', ':')
+            // vc62：首行是长句（4B 常把第一句当标题，如「杭州的秋天，仿佛是一幅…的水墨画」）→ 取第一个逗号前的短题
+            if (t.length > 12 && ('，' in t || ',' in t)) {
+                val head = t.substringBefore('，').substringBefore(',').trim()
+                if (head.length >= 2) t = head
+            }
             if (t.length >= 2) return if (t.length > 24) t.substring(0, 24) else t
         }
         val u = lastUser.trim()

@@ -14,11 +14,14 @@ class MemoryM4Test {
 
     @Test
     fun writeArticleSkillTriggersAndCarriesContract() {
-        for (q in listOf("帮我写一篇文章介绍杭州", "写一篇关于秋天的短文", "介绍一下杭州", "把这段话翻译成英文")) {
+        for (q in listOf("帮我写一篇文章介绍杭州", "写一篇关于秋天的短文", "介绍一下杭州")) {
             val s = Skills.match(q)
             assertNotNull(s, "应命中技能: $q")
             assertEquals("write_article", s.id, "应命中 write_article: $q")
         }
+        // vc62：翻译是聊天任务，不再命中 write_article（真机 4B 回「I don't have access to save artifacts…」并落盘垃圾产物）
+        assertNull(Skills.match("请把这句话翻译成英文：我每天早上六点去公园跑步。"))
+        assertNull(Skills.match("把这段话翻译成英文"))
         val s = Skills.all.first { it.id == "write_article" }
         val b = Skills.block(s)
         // 四段齐全
@@ -30,8 +33,6 @@ class MemoryM4Test {
         assertTrue(s.body.contains("未真正保存前") || s.body.contains("没真正成功之前"), "禁止未保存先宣称")
         // 改稿：read_artifact → 重新 save_artifact（新 id，旧件不覆盖）
         assertTrue(s.body.contains("read_artifact") && s.body.contains("新 id，旧件不覆盖"), "改稿流程合同")
-        // 翻译：另存 kind=translation，不覆盖原文
-        assertTrue(s.body.contains("kind=translation") && s.body.contains("不覆盖原文"), "译文另存合同")
         // 注入块前缀对 MemoLogic 可见
         assertTrue(b.startsWith(Skills.INJECT_PREFIX))
         assertTrue(b.contains("artifact 指针"), "块尾叮嘱也要提指针: $b")

@@ -27,14 +27,24 @@ object WebIntent {
         "最新", "新闻", "利率", "汇率", "财报", "股价", "比分", "天气", "价格", "多少钱", "发布",
     )
 
+    /**
+     * vc62：写作/翻译请求线索。句子里含时效词也只是被写的材料
+     * （「请把这段话翻译成英文：今天天气很好…」曾触发 TIME 检索，素材把译文任务带跑）。
+     * 写文章任务本身由 write_article 技能走工具检索，不依赖这条短路。
+     */
+    private val WRITE_CUES = listOf("翻译", "写一篇", "写篇", "帮我写", "撰写", "作文", "润色", "改写")
+
     /** 显式搜索动词命中（不问主题）。 */
     fun explicit(text: String): Boolean = SEARCH_VERBS.any { it in text }
 
     /** 时效词命中（不含显式动词也触发——「美联储最新利率」必须联网）。 */
     fun timely(text: String): Boolean = TIMELY_WORDS.any { it in text }
 
+    /** 写作/翻译请求（时效词不据此短路联网）。 */
+    fun writeLike(text: String): Boolean = WRITE_CUES.any { it in text }
+
     /** 该轮是否确定性短路联网。 */
-    fun hit(text: String): Boolean = explicit(text) || timely(text)
+    fun hit(text: String): Boolean = explicit(text) || (timely(text) && !writeLike(text))
 
     /**
      * 确定性 query：剥寒暄/动词/标点 → 复用 WebSearchTool.normalize（提问词黑名单/全角归一/

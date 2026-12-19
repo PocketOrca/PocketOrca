@@ -20,6 +20,26 @@ private val URL = Regex("""https?://[^\s，。；、）)】\]"'<>]+""")
 /** 正文角标：[1]..[99]。是否可点由调用方给的来源表决定（编造编号不可点，任务书红线）。 */
 private val REF = Regex("""\[(\d{1,2})]""")
 
+/** 正文里的一个可渲染记号（URL 或 [n] 角标）；[end] 是原文里该记号结束后的下标（不含）。 */
+internal data class CiteMark(val start: Int, val end: Int, val refNo: Int?, val url: String?)
+
+/**
+ * vc62：扫描正文里的 URL 与 [n] 记号（纯函数，供单测钉死 end 覆盖完整记号）。
+ * 旧实现用 `payload.length - 4` 算 [n] 的消耗长度（少算 2 个括号）→ 渲染成 `[1]1]`（真机实测）。
+ */
+internal fun scanCiteMarks(text: String): List<CiteMark> {
+    val marks = ArrayList<CiteMark>()
+    URL.findAll(text).forEach { m ->
+        val url = m.value.trimEnd('.', ',', '，', '。', '；', ';', '、')
+        if (url.isNotEmpty()) marks.add(CiteMark(m.range.first, m.range.first + url.length, null, url))
+    }
+    REF.findAll(text).forEach { m ->
+        val no = m.groupValues[1].toIntOrNull() ?: 0
+        marks.add(CiteMark(m.range.first, m.range.last + 1, no, null))
+    }
+    return marks.sortedBy { it.start }
+}
+
 /**
  * UI 批次 2（1218）§3：带引用来源表的助手正文渲染。
  * - [n] 命中来源表 → 可点角标（onCite 弹卡片）；超范围/无表 → 普通文本降级；
@@ -41,22 +61,14 @@ fun CitationText(
     val annotated = remember(text, color, sources) {
         val valid = sources.associateBy { it.no }
         buildAnnotatedString {
-            // 统一扫描 URL 与 [n]，谁先出现先处理谁
-            val marks = buildList {
-                URL.findAll(text).forEach { add(it.range.first to ("url:" + it.value)) }
-                REF.findAll(text).forEach { add(it.range.first to ("ref:" + it.groupValues[1])) }
-            }.sortedBy { (off, _) -> off }
+            // 统一扫描 URL 与 [n]，谁先出现先处理谁（vc62：用 scanCiteMarks 的 end 推进下标）
+            val marks = scanCiteMarks(text)
             var pos = 0
-            while (pos < text.length) {
-                val next = marks.firstOrNull { (off, _) -> off >= pos }
-                if (next == null) {
-                    append(text.substring(pos))
-                    break
-                }
-                val (start0, payload) = next
-                if (start0 > pos) append(text.substring(pos, start0))
-                if (payload.startsWith("url:")) {
-                    val url = payload.removePrefix("url:").trimEnd('.', ',', '，', '。', '；', ';', '、')
+            for (mk in marks) {
+                if (mk.start < pos) continue
+                if (mk.start > pos) append(text.substring(pos, mk.start))
+                val url = mk.url
+                if (url != null) {
                     withLink(
                         LinkAnnotation.Url(
                             url = url,
@@ -66,15 +78,12 @@ fun CitationText(
                             linkInteractionListener = { runCatching { uriHandler.openUri(url) } },
                         ),
                     ) { append(url) }
-                    pos = start0 + url.length
                 } else {
-                    val no = payload.removePrefix("ref:").toIntOrNull() ?: 0
+                    val no = mk.refNo ?: 0
                     val src = valid[no]
-                    val consumed = payload.length - 4
                     if (src == null) {
                         // 编造编号 / 超范围：按普通文本显示（任务书 §3 红线）
-                        append(text.substring(start0, start0 + consumed))
-                        pos = start0 + consumed
+                        append(text.substring(mk.start, mk.end))
                     } else {
                         withLink(
                             LinkAnnotation.Clickable(
@@ -85,10 +94,11 @@ fun CitationText(
                                 linkInteractionListener = { onCite(src) },
                             ),
                         ) { append("[$no]") }
-                        pos = start0 + consumed
                     }
                 }
+                pos = mk.end
             }
+            if (pos < text.length) append(text.substring(pos))
         }
     }
     Text(annotated, fontSize = fontSize, lineHeight = lineHeight, style = style, color = color)

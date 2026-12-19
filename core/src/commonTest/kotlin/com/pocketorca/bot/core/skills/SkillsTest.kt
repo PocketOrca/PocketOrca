@@ -82,7 +82,8 @@ class SkillsTest {
         // 正常写作请求不受影响（read 线索会误杀的才要小心）
         assertEquals("write_article", Skills.match("帮我写一篇介绍杭州的短文")?.id)
         assertEquals("write_article", Skills.match("介绍一下杭州")?.id)
-        assertEquals("write_article", Skills.match("把这段话翻译成英文")?.id)
+        // vc62：翻译不再命中 write_article（真机被自动落盘成垃圾产物）
+        assertNull(Skills.match("把这段话翻译成英文"))
     }
 
     /** vc60：simple_calc 输出格式里的「已记到便签」措辞让 4B 每次算完都谎称记了便签。 */

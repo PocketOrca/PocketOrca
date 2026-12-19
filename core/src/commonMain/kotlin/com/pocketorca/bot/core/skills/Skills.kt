@@ -89,25 +89,27 @@ object Skills {
         ),
         Skill(
             id = "write_article",
-            // M4（MEMORY-v2-1215）：写文章/翻译走产物层——save_artifact 是硬合同，回执必须带 artifact 指针
-            triggers = listOf("写文章", "写一篇", "介绍", "翻译"),
+            // M4（MEMORY-v2-1215）：写文章走产物层——save_artifact 是硬合同，回执必须带 artifact 指针
+            // vc62：v0.1.1 去掉「翻译」触发词——真机「请把这句话翻译成英文」被拉进写文章技能，4B 回
+            // 「I don't have access to save artifacts…」并把这句道歉自动落盘成垃圾产物（artifact:10）。
+            // 翻译是聊天任务，直接译文即可，不是写文章。
+            triggers = listOf("写文章", "写一篇", "介绍"),
             body = """
                 # 技能：写文章（write_article）
                 ## 触发条件
-                用户要写文章、写一篇东西、介绍某个主题，或要求翻译。
+                用户要写文章、写一篇东西、介绍某个主题。
                 （若用户只是想读/打开已保存的旧文章——说「读一下/打开/念给我听/那篇」——不是本技能：调 list_artifacts 或 read_artifact，不要重写。）
                 ## 步骤
                 1. 需要外部事实时先检索：web_research（一次）；不够再用 open_url / web_search 补，合计不超过 5 轮，够用就停。
                 2. 写完整正文（标题 + 分段正文），不要只给提纲。
-                3. 写完必须调用 save_artifact：title=标题，kind=article（翻译则 kind=translation），content=完整正文。正文写完但没调用 save_artifact = 没保存。
+                3. 写完必须调用 save_artifact：title=标题，kind=article，content=完整正文。正文写完但没调用 save_artifact = 没保存。
                 4. 给用户的回执必须原样带产物指针：已保存：<标题>（artifact:<id> #<hash8>）。artifact 编号只能来自 save_artifact 的真实返回，不能自己编。
                 5. 用户要修改/更新旧文章：先 read_artifact{id} 取原文 → 在原文上改 → 重新 save_artifact（新 id，旧件不覆盖）→ 回执给新指针。
-                6. 翻译场景：译文单独存一件（kind=translation，标题注明「译文」），不覆盖原文那件。
-                7. save_artifact 没真正成功之前，绝对不能说「已保存/已写好」。
+                6. save_artifact 没真正成功之前，绝对不能说「已保存/已写好」。
                 ## 允许工具
                 web_research、open_url、web_search、save_artifact、read_artifact、list_artifacts
                 ## 输出格式
-                直接写完整正文（或译文：标题+分段）。不要自己写「已保存…」回执行，也不要编 artifact 编号——真正落盘后系统会补上。
+                直接写完整正文（标题 + 分段正文）。不要自己写「已保存…」回执行，也不要编 artifact 编号——真正落盘后系统会补上。
             """.trimIndent(),
         ),
     )

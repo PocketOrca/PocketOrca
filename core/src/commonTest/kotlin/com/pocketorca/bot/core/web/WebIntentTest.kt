@@ -51,4 +51,25 @@ class WebIntentTest {
         val q = WebIntent.query("最新新闻")
         assertTrue(q.contains("最新") || q.contains("新闻"), q)
     }
+
+    /** vc62：翻译/写作句里的时效词只是被写的材料，不短路联网（真机「请把这段话逐句翻译成英文：今天天气很好…」被 TIME 检索带跑）。 */
+    @Test
+    fun writingOrTranslationRequestDoesNotTriggerTimelyShortcut() {
+        val samples = listOf(
+            "请把这句话翻译成英文：我每天早上六点去公园跑步。",
+            "请把下面这段话逐句翻译成英文：今天天气很好，我去公园散步，看到很多人在锻炼身体。",
+            "帮我写一篇关于今天天气的散文",
+            "写一篇关于最新款手机发布的短文",
+        )
+        for (t in samples) {
+            assertTrue(WebIntent.writeLike(t), "样例应判写作/翻译: $t")
+            assertFalse(WebIntent.hit(t), "写作/翻译句不应触发联网短路: $t")
+        }
+        // 带时效词的翻译句：旧逻辑会走 timely 短路（真机复现）
+        assertTrue(WebIntent.timely("请把下面这段话逐句翻译成英文：今天天气很好，我去公园散步。"))
+        assertTrue(WebIntent.timely("帮我写一篇关于今天天气的散文"))
+        // 显式搜索动词仍最优先
+        assertTrue(WebIntent.hit("帮我查一下最新汇率"))
+        assertTrue(WebIntent.hit("翻译一下「最新新闻」这个短语，并帮我查一下它的出处"))
+    }
 }
