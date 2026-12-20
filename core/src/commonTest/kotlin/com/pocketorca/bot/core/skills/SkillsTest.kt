@@ -40,6 +40,8 @@ class SkillsTest {
         assertEquals("simple_calc", Skills.match("算一下 23.5*4")?.id)
         assertEquals("simple_calc", Skills.match("总共花了多少钱")?.id)
         assertEquals("simple_calc", Skills.match("记账 午饭 18 块")?.id)
+        // vc66（1220 真机）：裸「多少钱」不再触发算账技能（无主语追问被拉去调 calc）
+        assertNull(Skills.match("多少钱"))
     }
 
     @Test

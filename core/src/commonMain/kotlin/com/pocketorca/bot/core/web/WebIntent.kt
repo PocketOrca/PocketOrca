@@ -11,6 +11,12 @@ package com.pocketorca.bot.core.web
  *  - 显式搜索动词（查一下/搜一下…）→ 任何主题都短路联网；
  *  - 时效词（最新/新闻/利率…）→ 时效问题网络优先于记忆（记忆里的旧数字是过期答案），
  *    纯寒暄里出现的「今天/现在」不触发（避免「今天好累」误联网）。
+ *
+ * vc66（1220 真机）：确定性短路只吃 lastUser 原文 → 省略/指代句「多少钱」被当成独立意图，
+ * 拿「多少钱」直接去搜（真机：上文问华为旗舰手机，接一句「多少钱」→ 答非所问）。
+ * 两道修：①「多少钱」从时效词表删掉；②[isEllipsis] 判省略句，调用方有上文时用
+ * [query] 的 prevUser 把主语补回去（「多少钱」+ 上轮 → 「华为最新旗舰手机 多少钱」），
+ * 没上文就不短路、交模型。
  */
 object WebIntent {
 
@@ -22,9 +28,10 @@ object WebIntent {
     /**
      * 时效词：意味着答案会过期、必须联网核实。刻意不含裸「今天/现在」（寒暄误触发），
      * 「几点/几号」由时间短路（ActionIntent）在更早层接管。
+     * vc66：删掉裸「多少钱」——它没有主语，是追问属性词，不能单独构成联网意图。
      */
     private val TIMELY_WORDS = listOf(
-        "最新", "新闻", "利率", "汇率", "财报", "股价", "比分", "天气", "价格", "多少钱", "发布",
+        "最新", "新闻", "利率", "汇率", "财报", "股价", "比分", "天气", "价格", "发布",
     )
 
     /**
@@ -33,6 +40,24 @@ object WebIntent {
      * 写文章任务本身由 write_article 技能走工具检索，不依赖这条短路。
      */
     private val WRITE_CUES = listOf("翻译", "写一篇", "写篇", "帮我写", "撰写", "作文", "润色", "改写")
+
+    /**
+     * vc66：query 清洗要剥的口语虚词/量词（normalize 只剥提问词，剥不掉「的/款/有」）。
+     * 实测「华为最新的旗舰手机有哪些」归一后剩「华为最新的旗舰手机有」→ 长句直接发给引擎。
+     */
+    private val QUERY_FILLERS = listOf(
+        "有哪些", "哪几款", "有没有", "什么", "这个", "那个", "这款", "那款",
+        "的", "地", "得", "了", "吗", "呢", "啊", "吧", "呀", "款", "有",
+    )
+
+    /**
+     * vc66：只能修饰别人、自己不能当检索主题的「裸属性词」。整句只剩这些 → 省略/指代句。
+     * 例：「多少钱」「价格」「怎么样」「贵不贵」。
+     */
+    private val ELLIPSIS_CORE = listOf(
+        "多少钱", "什么价格", "价格多少", "卖多少", "贵不贵", "怎么样", "如何",
+        "什么时候", "多大", "多重", "有几", "多少", "价格",
+    )
 
     /** 显式搜索动词命中（不问主题）。 */
     fun explicit(text: String): Boolean = SEARCH_VERBS.any { it in text }
@@ -46,11 +71,44 @@ object WebIntent {
     /** 该轮是否确定性短路联网。 */
     fun hit(text: String): Boolean = explicit(text) || (timely(text) && !writeLike(text))
 
+    /** 去掉口语虚词/量词后压空格（确定性，纯函数）。 */
+    private fun cleanQuery(q: String): String {
+        var s = q
+        for (w in QUERY_FILLERS) s = s.replace(w, "")
+        return s.split(' ', '\u3000', '\t', '\n').filter { it.isNotEmpty() }.joinToString(" ")
+    }
+
+    /**
+     * 省略/指代句：剥掉搜索动词、提问词、虚词后，只剩「裸属性词」或为空 → 没有主语，
+     * 必须靠上下文才能成立。「华为旗舰手机多少钱」不命中（剥完还剩「华为旗舰手机」）。
+     */
+    fun isEllipsis(text: String?): Boolean {
+        val t = text ?: return false
+        val base = cleanQuery(normalizeWithoutVerbs(t))
+        if (base.isEmpty()) return false
+        var rest = base
+        for (w in ELLIPSIS_CORE) rest = rest.replace(w, " ")
+        return rest.none { !it.isWhitespace() }
+    }
+
     /**
      * 确定性 query：剥寒暄/动词/标点 → 复用 WebSearchTool.normalize（提问词黑名单/全角归一/
-     * 截 200）；剥完不足 2 字退回原句归一结果（不猜）。empty = 无可检索内容。
+     * 截 200）→ 再剥虚词/量词（vc66）。剥完不足 2 字退回原句归一结果（不猜）。
+     * empty = 无可检索内容。
+     *
+     * vc66：句是省略/指代句且给了 [prevUser]（上一轮用户问题）→ 用上轮问题的主题词补回主语，
+     * 否则就拿「多少钱」这种无主语词去搜。没上文则原样返回（调用方据 isEllipsis 决定不短路）。
      */
-    fun query(text: String): String {
+    fun query(text: String, prevUser: String? = null): String {
+        val base = cleanQuery(normalizeWithoutVerbs(text))
+        if (!isEllipsis(text) || prevUser.isNullOrBlank()) return base
+        val topic = cleanQuery(normalizeWithoutVerbs(prevUser))
+        if (topic.isEmpty() || topic == base) return base
+        return (topic + " " + base).trim()
+    }
+
+    /** 剥搜索动词 → WebSearchTool.normalize（不含虚词清洗）。 */
+    private fun normalizeWithoutVerbs(text: String): String {
         var s = text
         for (w in SEARCH_VERBS) s = s.replace(w, " ")
         return WebSearchTool.normalize(s)

@@ -82,5 +82,7 @@ class FreshnessW1Test {
         assertEquals("美联储 2026 利率", WebSearchTool.addYearIfTimeSensitive("美联储 2026 利率", NOW))
         // 非时效型不补
         assertEquals("重庆 火锅 推荐", WebSearchTool.addYearIfTimeSensitive("重庆 火锅 推荐", NOW))
+        // vc66：长句（>3 段）不无脑补年份
+        assertEquals("华为最新旗舰手机 多少钱", WebSearchTool.addYearIfTimeSensitive("华为最新旗舰手机 多少钱", NOW))
     }
 }

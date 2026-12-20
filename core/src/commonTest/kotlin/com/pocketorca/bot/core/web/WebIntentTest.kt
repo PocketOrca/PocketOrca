@@ -52,6 +52,30 @@ class WebIntentTest {
         assertTrue(q.contains("最新") || q.contains("新闻"), q)
     }
 
+    /** vc66（1220 真机）：裸「多少钱」不是联网意图（无主语），且判为省略句；有上文时 query 回填主语。 */
+    @Test
+    fun barePriceFollowUpIsEllipsisAndBackfillsFromPreviousUserTurn() {
+        assertFalse(WebIntent.timely("多少钱"))
+        assertFalse(WebIntent.hit("多少钱"))
+        assertTrue(WebIntent.isEllipsis("多少钱"))
+        // 无上文：不猜，原样返回（调用方据 isEllipsis 放弃短路）
+        assertEquals("多少钱", WebIntent.query("多少钱"))
+        // 有上文：用上轮用户问题的主语补回
+        assertEquals(
+            "华为最新旗舰手机 多少钱",
+            WebIntent.query("多少钱", "华为最新的旗舰手机有哪些"),
+        )
+        // 句子自己带主语 → 不是省略句，不受影响
+        assertFalse(WebIntent.isEllipsis("华为旗舰手机多少钱"))
+        assertFalse(WebIntent.isEllipsis("最新新闻"))
+        assertFalse(WebIntent.isEllipsis("帮我查一下成都美食推荐"))
+    }
+
+    @Test
+    fun queryStripsFillerParticles() {
+        assertEquals("华为最新旗舰手机", WebIntent.query("帮我查一下华为最新的旗舰手机有哪些"))
+    }
+
     /** vc62：翻译/写作句里的时效词只是被写的材料，不短路联网（真机「请把这段话逐句翻译成英文：今天天气很好…」被 TIME 检索带跑）。 */
     @Test
     fun writingOrTranslationRequestDoesNotTriggerTimelyShortcut() {

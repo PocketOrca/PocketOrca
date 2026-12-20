@@ -57,6 +57,15 @@ class SearchRegistryRelevanceTest {
     }
 
     @Test
+    fun shortQueryNeedsMoreThanOneGram() {
+        // vc66：只命中一个泛词（含「华为」的无关页）不再放行——要求命中 ≥min(2, grams) 个 2-gram
+        val noise = hits("华为公司发展历程回顾" to "https://x.example.com")
+        assertFalse(SearchRegistry.relevant("华为 价格", noise))
+        val real = hits("华为旗舰手机价格表 - 官网" to "https://consumer.huawei.com")
+        assertTrue(SearchRegistry.relevant("华为 价格", real))
+    }
+
+    @Test
     fun knownTradeoffBrandMismatchGoesEmpty() {
         // 已知代价（vc51 注释钉死）：中文名查询命中英文站 → 判不相关 → 走完 failover 如实报空
         val en = hits("Hikvision USA - Leading" to "https://hikvision.example.com")

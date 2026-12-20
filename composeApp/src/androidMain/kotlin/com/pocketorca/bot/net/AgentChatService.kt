@@ -430,8 +430,15 @@ class AgentChatService(
         //    （1218 实锤：2B/4B 看 web_lookup 技能正文也不调 web_research → 无素材 → 编）。
         //    系统直接跑 web_research 管道，素材块注入后模型只做合成；检索失败如实收工不进模型。
         //    触发口径见 WebIntent：显式动词或时效词；「今天/现在」裸词不触发（防寒暄误联网）。
-        val webHit = settings.webSearch && com.pocketorca.bot.core.web.WebIntent.hit(lastUser)
-        val webQuery = if (webHit) com.pocketorca.bot.core.web.WebIntent.query(lastUser) else ""
+        //    vc66（1220 真机）：省略/指代句闸——只吃 lastUser 原文的短路会把「多少钱」当成独立
+        //    意图（上文问华为旗舰手机，接一句「多少钱」→ 拿「多少钱」去搜）。有上一轮用户问题
+        //    就按上下文回填主语（query(prevUser)），没有上文则不短路、交模型。
+        val webHit0 = settings.webSearch && com.pocketorca.bot.core.web.WebIntent.hit(lastUser)
+        val prevUser = history.filter { it.role == Role.USER }.dropLast(1).lastOrNull()?.text
+        val ellipsis = com.pocketorca.bot.core.web.WebIntent.isEllipsis(lastUser)
+        val webHit = webHit0 && !(ellipsis && prevUser.isNullOrBlank())
+        val webQuery = if (webHit) com.pocketorca.bot.core.web.WebIntent.query(lastUser, prevUser) else ""
+        if (webHit0) d("web-intent ellipsis=$ellipsis prev=${prevUser?.take(24)} q=$webQuery")
         var webShortCircuit = false
         if (webHit && webQuery.isNotEmpty()) {
             val out = try {

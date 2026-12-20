@@ -64,12 +64,21 @@ object WebSearchTool {
     fun addYearIfTimeSensitive(query: String, nowMs: Long): String {
         if (query.isEmpty() || !isTimeSensitive(query)) return query
         if (YEAR_IN_QUERY.containsMatchIn(query)) return query
+        // vc66（1220 真机）：长句不无脑补年份——「华为最新旗舰手机 多少钱」尾巴硬加 2026
+        // 只会把长句变得更怪。只给关键词型短查询补年份：段数 >3、或句里带裸属性追问词
+        //（多少钱/价格…）、或整体超过 16 字 → 原样发。
+        val tokens = query.trim().split(' ', '\u3000', '\t', '\n').filter { it.isNotEmpty() }
+        val bareAttr = BARE_ATTR_ANY.any { it in query }
+        if (tokens.size > 3 || bareAttr || query.replace(" ", "").length > 16) return query
         val year = Instant.fromEpochMilliseconds(nowMs)
             .toLocalDateTime(TimeZone.currentSystemDefault()).year
         return query.plus(" $year").take(WebLimit.MAX_QUERY_CHARS).trim()
     }
 
     private val YEAR_IN_QUERY = Regex("20\\d{2}")
+
+    /** vc66：裸属性追问词（无主语的价格类）——带这些的长查询不补年份。 */
+    private val BARE_ATTR_ANY = listOf("多少钱", "价格多少", "什么价格")
 
     /** W1 时效词表（任务书 §3①；扩充须重测并更新 SPEC）。 */
     private val TIME_WORDS = listOf(

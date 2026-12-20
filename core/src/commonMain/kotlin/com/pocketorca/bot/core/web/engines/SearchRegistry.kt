@@ -76,14 +76,21 @@ class SearchRegistry(
          * 误判为不相关 → 走完 failover 如实报「查不到」。两害相权：宁可查不到，不给垃圾。
          */
         fun relevant(query: String, hits: List<SearchHit>): Boolean {
-            val cjkGrams = Regex("[\\u4e00-\\u9fff]{3,}").findAll(query)
-                .flatMap { m -> (0..(m.value.length - 3)).map { m.value.substring(it, it + 3) } }
-                .toList()
+            // vc66（1220）：旧版只认「≥3 字连续片段」的 3-gram → 短词/短查询（2 字段）根本没词可查，
+            // 直接 return true（「重庆 火锅 推荐」以前是空检查）；且单 gram 命中即放行（含「华为」
+            // 的无关页也能过）。改成：全查询中文 2-gram + 至少命中 min(2, grams.size) 个。
+            val cjkChars = query.filter { it in '\u4e00'..'\u9fff' }
+            val cjkGrams = if (cjkChars.length >= 2) {
+                cjkChars.windowed(2).map { it.toString() }.distinct()
+            } else {
+                emptyList()
+            }
             val words = Regex("[A-Za-z]{2,}").findAll(query).map { it.value.lowercase() }.toList()
             if (cjkGrams.isEmpty() && words.isEmpty()) return true
+            val needGrams = minOf(2, cjkGrams.size)
             for (h in hits) {
                 val text = (h.title + " " + h.snippet + " " + h.url).lowercase()
-                if (cjkGrams.any { text.contains(it) }) return true
+                if (cjkGrams.isNotEmpty() && cjkGrams.count { text.contains(it) } >= needGrams) return true
                 // 英文：单一 ≥4 字母词命中即算（真实资料页常只含实体名），否则须 ≥2 个 ≥2 字母词
                 if (words.any { it.length >= 4 && text.contains(it) }) return true
                 if (words.count { text.contains(it) } >= 2) return true
