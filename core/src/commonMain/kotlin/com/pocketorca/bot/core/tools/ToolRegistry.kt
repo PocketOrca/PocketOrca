@@ -47,11 +47,17 @@ class ToolRegistry(specs: List<ToolSpec>, disabled: Set<String> = emptySet()) : 
         disabled = if (off) cur + name else cur - name
     }
 
-    /** OpenAI `tools` 字段的内容（数组 JSON）。 */
-    fun toolsJson(): JArr {
+    /**
+     * OpenAI `tools` 字段的内容（数组 JSON）。
+     *
+     * @param excluding 本次请求额外不提供给模型的工具（一次性、不改全局 disabled）。
+     *   vc67：联网确定性短路已注入素材块的轮次用它摘掉 web 工具——"不要再调工具"只写在 prompt
+     *   里挡不住 4B（1220 真机：短路后模型仍调 web_search 且 query 是无关旧词，结果盖掉素材）。
+     */
+    fun toolsJson(excluding: Set<String> = emptySet()): JArr {
         val arr = JArr()
         for (s in specs) {
-            if (s.name in disabled) continue
+            if (s.name in disabled || s.name in excluding) continue
             val fn = JObj()
                 .put("name", s.name)
                 .put("description", s.description)

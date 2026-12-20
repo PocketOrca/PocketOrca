@@ -523,11 +523,19 @@ class AgentChatService(
                 d("time-block -> ${out.take(80)}")
             }
         }
+        // vc67：已确定性检索并注入素材块的轮次，把 web 工具从本次 tools 列表摘掉。
+        // 1220 真机实锤：素材块里写了「不要再调用任何联网工具」但 4B 仍调 web_search（query 还是
+        // 无关旧词），其结果追加在素材块之后盖掉素材 → 回答串题。prompt 约束不可靠，改由工具表硬拦。
+        val toolsArr = parseJson(
+            registry.toolsJson(
+                excluding = if (webShortCircuit) com.pocketorca.bot.core.agent.AgentLoop.WEB_RESULT_TOOLS else emptySet(),
+            ).toString(),
+        ) as JArr
         val body = JObj()
             .put("model", settings.model)
             .put("stream", true)
             .put("messages", msgs)
-            .put("tools", parseJson(registry.toolsJson().toString()) as JArr)
+            .put("tools", toolsArr)
         log("agent", "POST $url model=${settings.model} msgs=${history.size} tools=${registry.names().size}")
         d("POST model=${settings.model} msgs=${history.size} url=$url")
 

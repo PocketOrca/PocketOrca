@@ -74,4 +74,26 @@ class WebSearchToolTest {
         assertTrue(reg.isEnabled(WebSearchTool.NAME))
         assertEquals("ok", reg.call(WebSearchTool.NAME, "{}"))
     }
+
+    /** vc67：联网短路轮次按请求摘掉 web 工具，且不改全局状态（其它轮次照常可见）。 */
+    @Test
+    fun excludingRemovesToolsOnlyForThatRequest() = runTest {
+        val web = ToolSpec(
+            name = WebSearchTool.NAME,
+            description = "d",
+            parameters = schema(emptyMap(), emptyList()),
+        ) { "ok" }
+        val now = ToolSpec(
+            name = "now",
+            description = "d",
+            parameters = schema(emptyMap(), emptyList()),
+        ) { "ok" }
+        val reg = ToolRegistry(listOf(web, now))
+        val filtered = reg.toolsJson(excluding = setOf(WebSearchTool.NAME)).toString()
+        assertFalse(filtered.contains(WebSearchTool.NAME))
+        assertTrue(filtered.contains("\"now\""))
+        // 全局 disabled 未被触碰：默认 toolsJson 仍含 web_search
+        assertTrue(reg.toolsJson().toString().contains(WebSearchTool.NAME))
+        assertTrue(reg.isEnabled(WebSearchTool.NAME))
+    }
 }
