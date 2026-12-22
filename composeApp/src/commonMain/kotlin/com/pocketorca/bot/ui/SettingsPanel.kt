@@ -107,7 +107,11 @@ fun SettingsPanel(
                     glass = settings.glass,
                     shape = RoundedCornerShape(topStart = 26.dp, bottomStart = 26.dp),
                     tint = MaterialTheme.colorScheme.surface,
-                )
+                ),
+        ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
                 .verticalScroll(scrollState)
                 .onGloballyPositioned { viewportTop = it.positionInWindow().y }
                 .padding(18.dp),
@@ -463,13 +467,15 @@ fun SettingsPanel(
                     )
                 }
             }
-            // ── vc70b：页脚（居中两行：官网 / 版本号） ──
-            Spacer(Modifier.height(4.dp))
+
+            // ── 页脚固定在面板底部，不随滚动出面板 ──
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
             Spacer(Modifier.height(6.dp))
             val uriHandler = LocalUriHandler.current
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 18.dp, bottom = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
