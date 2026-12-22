@@ -127,6 +127,44 @@ object Norm {
         return best
     }
 
+    // ---------- 句子剥值（vc74）----------
+
+    /**
+     * 从「X的生日是三月十八」类陈述句里剥出 实体/谓词/值。
+     *
+     * vc74 前的实锤：WriteIntent 写入路径把整句当 value —— (我,生日,我女儿的生日是三月十八)，
+     * ent 把「女儿」吞进值里、值带着整句。修法：谓词归一取 predicateIn，谓词原词定位取**最长键、
+     * 同长取最早**（「生日日期」优先于「生日」）；值=谓词后剥掉「是/为/在/叫」等系词；
+     * 实体=谓词前剥尾「的」再走 entity() 归一，剩余以「我」开头且不止一字再剥一层（我女儿→女儿）。
+     * 返回 null = 不构成可拆的三元组，调用方回落旧行为（ent=我、val=整句）。
+     */
+    fun splitSentence(sentence: String?): Triple<String, String, String>? {
+        val t = text(sentence)
+        if (t.isEmpty()) return null
+        val pred = predicateIn(t)
+        if (pred.isEmpty()) return null
+        var key: String? = null
+        var idx = -1
+        for (p in PRED) {
+            if (p[1] != pred) continue
+            val i = t.indexOf(p[0])
+            if (i < 0) continue
+            val k = key
+            if (k == null || p[0].length > k.length || (p[0].length == k.length && i < idx)) {
+                key = p[0]; idx = i
+            }
+        }
+        val kk = key ?: return null
+        var ent = entity(t.substring(0, idx).trimEnd('的'))
+        if (ent.length > 1 && ent.startsWith("我")) ent = ent.substring(1)
+        if (ent.isEmpty()) ent = "我"
+        var v = t.substring(idx + kk.length)
+        v = v.trimStart { it in "是为在叫:：的" }
+        v = v.trimEnd { it in "。．.！!？?，,；;" }.jtrim()
+        if (v.isEmpty()) return null
+        return Triple(ent, pred, v)
+    }
+
     // ---------- 时间绝对化 ----------
 
     /** ISO 日期 → 毫秒（解析失败返回 0）。语义同 SimpleDateFormat("yyyy-MM-dd")，按本地时区零点。 */

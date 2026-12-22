@@ -216,11 +216,8 @@ class AgentChatService(
 
     init {
         d("init tools=${registry.names()} body=${registry.toolsJson().toString().take(160)}")
-        // 自动抽取默认开（记忆页可关）：4B 只会显式「记住…」，陈述句要靠抽取落事实层。
-        try {
-            if (!memoPrefs.contains("memoExtract")) memoPrefs.edit().putBoolean("memoExtract", true).apply()
-        } catch (_: Throwable) {
-        }
+        // vc74：自动抽取默认关（1222 用户拍板）——S25 实测每轮白烧 389-685ms 且恒 0 产出。
+        // 旧版首启种 memoExtract=true 的逻辑删除；已装设备的旧 true 由用户在记忆页自行关。
     }
 
     /** 原文层同步：把一条会话消息写进 chat.db（幂等：同 cid/role/content/ts 只落一行）。 */

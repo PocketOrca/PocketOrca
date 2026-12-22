@@ -172,6 +172,23 @@ class ToolsTest {
     }
 
     @Test
+    fun rememberSplitsSentenceIntoEntPredVal() = runBlocking {
+        // vc74：无显式 ent/pred 时整句剥值 —— 旧行为落 (我,生日,我女儿的生日是三月十八)
+        val out = registry.call("remember", "{\"content\":\"我女儿的生日是三月十八\"}")
+        assertTrue(out.contains("女儿 · 生日 = 三月十八"), out)
+        val row = facts.active("女儿", "生日")
+        assertEquals("三月十八", row?.value, "val 未剥值")
+    }
+
+    @Test
+    fun rememberExplicitPredKeepsRawContent() = runBlocking {
+        // 显式 pred 时沿用旧行为：content 原样入值，不拆句
+        val out = registry.call("remember", "{\"content\":\"黑色途观\",\"ent\":\"车\",\"pred\":\"颜色\"}")
+        assertTrue(out.contains("车 · 颜色 = 黑色途观"), out)
+        assertEquals("黑色途观", facts.active("车", "颜色")?.value)
+    }
+
+    @Test
     fun recallChatSearchesHistory() = runBlocking {
         chat.append("c1", "user", "下周三去杭州出差", NOW)
         chat.append("c1", "assistant", "好的，要帮你查天气吗", NOW + 1000)

@@ -4,6 +4,7 @@ import com.pocketorca.bot.core.json.JObj
 import com.pocketorca.bot.core.json.parseJson
 import com.pocketorca.bot.core.memo.ChatStore
 import com.pocketorca.bot.core.memo.FactStore
+import com.pocketorca.bot.core.memo.Norm
 import com.pocketorca.bot.core.port.MemoFiles
 import com.pocketorca.bot.core.port.ReadStatus
 import kotlinx.datetime.Clock
@@ -148,11 +149,15 @@ object BuiltinTools {
             } else if (facts == null) {
                 "记忆功能不可用（数据库未就绪）。"
             } else {
-                val ent = args.optString("ent", "").trim().ifEmpty { "我" }
                 // P0-1(1214)：抽得到谓词走结构化 fact；抽不到走 note 容器（v2 索引按 kind 分流，不再互相吞）
                 val predRaw = args.optString("pred", "").trim()
                 // P0-1(1214)：显式 pred 直接用；没给才探测（探测不到走 note 容器，v2 索引按 kind 分流）
-                val pred = predRaw.ifEmpty { com.pocketorca.bot.core.memo.Norm.predicateIn(content) }
+                // vc74：探测到谓词时把整句剥成 ent/pred/val —— 旧行为 val=整句
+                //（实锤：(我,生日,我女儿的生日是三月十八)），拆不动（splitSentence=null）才回落旧行为。
+                val split = if (predRaw.isEmpty()) Norm.splitSentence(content) else null
+                val ent = split?.first ?: args.optString("ent", "").trim().ifEmpty { "我" }
+                val pred = predRaw.ifEmpty { split?.second ?: com.pocketorca.bot.core.memo.Norm.predicateIn(content) }
+                val valRaw = split?.third ?: content
                 val structured = pred.isNotEmpty() && pred != "备忘"
                 // M1(1215)：带时间词（今天/明天/下周/X月X日）→ episode；带时间但不带谓词的陈述句归情景层
                 val timeWord = if (structured) "" else com.pocketorca.bot.core.memo.Norm.timeWordIn(content)
@@ -180,7 +185,7 @@ object BuiltinTools {
                 val id = facts.put(
                     entRaw = ent,
                     predRaw = if (structured) pred else "",
-                    valRaw = content,
+                    valRaw = valRaw,
                     alias = content,
                     kind = kind,
                     src = "tool",
@@ -193,7 +198,7 @@ object BuiltinTools {
                 if (id.isEmpty()) {
                     "记住失败：" + facts.lastError().ifEmpty { "写入被拒绝" }
                 } else if (structured) {
-                    "已记住：$ent · $pred = $content$suffix"
+                    "已记住：$ent · $pred = $valRaw$suffix"
                 } else {
                     "已记住：$content$suffix"
                 }
@@ -205,7 +210,7 @@ object BuiltinTools {
 
     fun recallChatTool(chat: ChatStore?, tz: TimeZone = TimeZone.currentSystemDefault()): ToolSpec = ToolSpec(
         name = "recall_chat",
-        description = "在过去的聊天记录里按关键词搜索，用于回答「之前说过什么」。query 必须是具体实词：地点、人名或事情（如「出差」「杭州」「快递」），不要用「去」「哪」「之前」这类虚词，也不要填整句问题。",
+        description = "在过去的聊天记录里按关键词搜索，用于回答「之前说过什么」。query 必须是具体实词：地点、人名或事情（如「出差」「杭州」「快递」），不要用「去」「哪」「之前」这类虚词，也不要填整句问题。示例：{\"query\":\"出差 杭州\"} 对；{\"query\":\"之前去过哪里\"} 错（整句+虚词，查不到）。",
         parameters = schema(
             mapOf("query" to ("string" to "搜索关键词，例如 出差 或 车险")),
             listOf("query"),
