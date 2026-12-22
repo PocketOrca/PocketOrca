@@ -13,8 +13,12 @@ package com.pocketorca.bot.core.memo
  */
 object RouteLogic {
 
-    /** 直写阈值（边界：conf=0.7 恰在界上 → 直写）。 */
+    /** 直写阈值（边界：conf=0.7 恰在界上 → 直写）。golden 对拍等价用，勿改。 */
     const val AUTO_CONF = 0.7
+
+    /** vc68：线上抽取直写阈值（FactExtractor 经 routeSimilar 用）。模型自报 conf 偏宽松，收紧到 0.85，
+     *  0.7-0.85 段的行降级进 proposals 走记忆页人工采纳。 */
+    const val LIVE_AUTO_CONF = 0.85
 
     const val INSERT = "insert"
     const val TOUCH = "touch"
@@ -38,12 +42,13 @@ object RouteLogic {
     /** 判定用值归一：Norm.text（全半角/尾标点）+ 大小写折叠（仅判定，不改存储值）。 */
     internal fun cmpVal(v: String?): String = Norm.text(v).lowercase()
 
-    /** 单行判定（纯函数）。rows 已过 ExtractLogic.clean（ent/pred/val 已归一）。 */
-    fun actFor(row: ExtractLogic.Row?, hit: FactLogic.Row?): String {
+    /** 单行判定（纯函数）。rows 已过 ExtractLogic.clean（ent/pred/val 已归一）。
+     *  threshold 默认=旧 Java 对拍值；线上抽取直写（routeSimilar）传 LIVE_AUTO_CONF。 */
+    fun actFor(row: ExtractLogic.Row?, hit: FactLogic.Row?, threshold: Double = AUTO_CONF): String {
         if (row == null) return PROPOSAL
-        if (hit == null) return if (row.conf >= AUTO_CONF) INSERT else PROPOSAL
+        if (hit == null) return if (row.conf >= threshold) INSERT else PROPOSAL
         if (cmpVal(hit.value) == cmpVal(row.value)) return TOUCH
-        return if (row.conf >= AUTO_CONF) REPLACE else PROPOSAL
+        return if (row.conf >= threshold) REPLACE else PROPOSAL
     }
 
     /** 批量路由：rows=抽取行，actives=facts 当前 active 行（调用方过滤 superseded/pending/deleted）。 */
@@ -124,7 +129,7 @@ object RouteLogic {
         for (r in rows) {
             if (r == null) continue
             val hit = findSimilar(r, actives)
-            out.add(Action(actFor(r, hit), r, hit))
+            out.add(Action(actFor(r, hit, LIVE_AUTO_CONF), r, hit))
         }
         return out
     }

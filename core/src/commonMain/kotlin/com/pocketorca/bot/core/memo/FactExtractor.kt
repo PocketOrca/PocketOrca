@@ -93,7 +93,9 @@ class FactExtractor(
     private suspend fun doRun(userText: String, replyText: String): Stats {
         return try {
         val today = store.today()
-        val res = ExtractClient.run(client, baseUrl(), bearer(), userText, replyText, today, model())
+        // vc68：只喂 user 发言，reply 不进抽取（回答内容是模型的措辞，不是用户的事实；
+        // vc67 串扰事故的直接源头之一）。
+        val res = ExtractClient.run(client, baseUrl(), bearer(), userText, null, today, model())
         if (!res.ok) {
             store.setLastError("抽取失败：" + res.error)
             return Stats(error = "抽取失败：" + res.error, ms = res.ms)
