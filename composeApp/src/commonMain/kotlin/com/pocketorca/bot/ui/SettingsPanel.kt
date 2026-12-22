@@ -464,9 +464,9 @@ fun SettingsPanel(
                 }
             }
             // ── vc70b：页脚（居中两行：官网 / 版本号） ──
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
             val uriHandler = LocalUriHandler.current
             Column(
                 modifier = Modifier.fillMaxWidth(),
