@@ -68,8 +68,29 @@ object WebIntent {
     /** 写作/翻译请求（时效词不据此短路联网）。 */
     fun writeLike(text: String): Boolean = WRITE_CUES.any { it in text }
 
+    /**
+     * vc73：事实问句线索。1222 真机实锤：4B 对人名/年代类知识问句只会凭记忆编
+     * （1923年法国总统→编「阿尔芒·哈比希」），S0 写「先联网」也不调工具——prompt 路由
+     * 对小模型无效，与 vc56 同理必须确定性接管。两类触发：
+     *  ① 「\d{3,4}年」——带具体年份的问句，答案不易过期但极易记错；
+     *  ② 问源问句（是谁/哪一年/哪位/第几任/谁提出…）。
+     * 含「我/你」的一律不算（记忆/寒暄问句：「我爸爸是谁」「你是谁」），写作类仍由
+     * [writeLike] 拦（「写一篇1923年的故事」不联网）。
+     */
+    private val FACT_CUES = listOf(
+        "哪一年", "哪年", "哪位", "第几任", "谁发明", "谁提出", "谁写的", "谁画的", "谁担任",
+    )
+    private val YEAR_RE = Regex("""\d{3,4}年""")
+
+    /** 事实问句命中（人名/年代/归属类，先联网防编造）。 */
+    fun factLike(text: String): Boolean {
+        if (text.contains("我") || text.contains("你")) return false
+        return YEAR_RE.containsMatchIn(text) || FACT_CUES.any { it in text } || text.contains("是谁")
+    }
+
     /** 该轮是否确定性短路联网。 */
-    fun hit(text: String): Boolean = explicit(text) || (timely(text) && !writeLike(text))
+    fun hit(text: String): Boolean =
+        explicit(text) || ((timely(text) || factLike(text)) && !writeLike(text))
 
     /** 去掉口语虚词/量词后压空格（确定性，纯函数）。 */
     private fun cleanQuery(q: String): String {

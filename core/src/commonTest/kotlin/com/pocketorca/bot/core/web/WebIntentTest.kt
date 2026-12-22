@@ -96,4 +96,28 @@ class WebIntentTest {
         assertTrue(WebIntent.hit("帮我查一下最新汇率"))
         assertTrue(WebIntent.hit("翻译一下「最新新闻」这个短语，并帮我查一下它的出处"))
     }
+
+    /** vc73（1222 真机）：4B 对人名/年代类知识问句只会凭记忆编（1923年法国总统→编「阿尔芒·哈比希」），S0 写「先联网」也不调工具 → 路由确定性接管。 */
+    @Test
+    fun factQuestionsTriggerWebShortcut() {
+        // 年份问句
+        assertTrue(WebIntent.factLike("1923年法国总统是谁？"))
+        assertTrue(WebIntent.hit("1923年法国总统是谁？"))
+        assertTrue(WebIntent.hit("1949年中国发生了什么大事"))
+        // 问源问句
+        assertTrue(WebIntent.hit("法国现任总统是谁"))
+        assertTrue(WebIntent.hit("苹果是谁的公司"))
+        assertTrue(WebIntent.hit("相对论是谁提出的"))
+        assertTrue(WebIntent.hit("中国第一任总理是哪年上任的"))
+        assertTrue(WebIntent.hit("英国第一位女首相是哪位"))
+        assertTrue(WebIntent.hit("开国大典是哪一年"))
+        // 第一/二人称 → 记忆/寒暄问句，不联网
+        assertFalse(WebIntent.hit("我爸爸是谁"))
+        assertFalse(WebIntent.hit("你是谁"))
+        assertFalse(WebIntent.factLike("我的女儿生日是哪一年"))
+        // 写作类仍拦
+        assertFalse(WebIntent.hit("写一篇关于1923年历史的短文"))
+        // 原有时效行为不变
+        assertTrue(WebIntent.hit("美联储最新利率是多少"))
+    }
 }
