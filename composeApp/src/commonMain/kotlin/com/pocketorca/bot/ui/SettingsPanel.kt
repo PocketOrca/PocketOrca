@@ -96,7 +96,7 @@ fun SettingsPanel(
                 )
                 .verticalScroll(rememberScrollState())
                 .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("设置", fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
@@ -239,7 +239,7 @@ fun SettingsPanel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClickLabel = "高级选项") { advOpen = !advOpen }
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("高级选项", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
@@ -434,7 +434,7 @@ fun SettingsPanel(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onOpenMemory() }
-                            .padding(vertical = 14.dp),
+                            .padding(vertical = 10.dp),
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text("记忆", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
@@ -455,27 +455,25 @@ fun SettingsPanel(
                     )
                 }
             }
-            // ── vc70：设置页底部显性显示官网 + 主版本号 ──
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+            // ── vc70b：页脚（居中两行：官网 / 版本号） ──
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+            Spacer(Modifier.height(10.dp))
             val uriHandler = LocalUriHandler.current
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    "官网 pocketorca.com",
-                    fontSize = 13.sp,
+                    "www.pocketorca.com",
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable(onClickLabel = "官网") { uriHandler.openUri("https://pocketorca.com") },
+                    modifier = Modifier.clickable(onClickLabel = "官网") { uriHandler.openUri("https://pocketorca.com") },
                 )
                 Text(
-                    "v$AppVersionName",
-                    fontSize = 13.sp,
+                    "PocketOrca v$AppVersionName",
+                    fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
