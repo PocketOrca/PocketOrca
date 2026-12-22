@@ -478,11 +478,13 @@ private fun MessageRow(
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
+                // vc73b：4B 会把换行写成字面 HTML 实体（&#10;/&#xA;，训练残留），显示层兜底转回换行
+                val shownText = msg.text.replace(Regex("(?i)&#10;|&#x0?a;"), "\n")
                 Row(verticalAlignment = Alignment.Bottom) {
                     if (msg.text.isNotEmpty()) {
                         if (msg.streaming) {
                             Text(
-                                msg.text,
+                                shownText,
                                 fontSize = fontSp.sp,
                                 lineHeight = (fontSp * 1.5f).sp,
                                 color = textColor,
@@ -495,10 +497,10 @@ private fun MessageRow(
                             // 坑（vc8 实锤）：markdown 依赖锁 0.38.1，禁升 0.40.x+。
                             SelectionContainer {
                                 if (sources.isNullOrEmpty()) {
-                                    MarkdownBodyCompat(msg.text, fontSp, textColor)
+                                    MarkdownBodyCompat(shownText, fontSp, textColor)
                                 } else {
                                     CitationText(
-                                        msg.text,
+                                        shownText,
                                         fontSize = fontSp.sp,
                                         lineHeight = (fontSp * 1.5f).sp,
                                         color = textColor,
