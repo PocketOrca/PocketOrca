@@ -49,7 +49,7 @@ android {
         applicationId = "com.pocketorca.bot"
         minSdk = 29
         targetSdk = 36
-        versionCode = 71
+        versionCode = 72
         versionName = "0.1.0"
     }
 

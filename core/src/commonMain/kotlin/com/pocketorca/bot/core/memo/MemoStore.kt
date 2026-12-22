@@ -229,16 +229,26 @@ class MemoStore(
 
     /* ---------------- 组装注入 ---------------- */
 
-    /** 按查询组装注入块（开关关闭返回 null）。 */
-    fun buildFor(query: String?): MemoLogic.Block? {
+    /** 按查询组装注入块（开关关闭返回 null）。
+     *  vc71 relevanceGate=true 时对 [常驻]/[备忘]/[经历] 做查询实词门控（默认 false=旧行为，golden 字节等价）。 */
+    fun buildFor(query: String?, relevanceGate: Boolean = false): MemoLogic.Block? {
         if (!injectOn() || files == null) return null
         val setting = read(MemoNames.SETTING).jtrim()
-        val hits = hitLinesFor(query)
-        val resident = residentLines(hits)
-        val notes = noteLines()
-        val episodes = episodeLines()
+        val valHits = hitLinesFor(query)
+        var hits: List<String>? = valHits
+        val nowMs = now()
+        var resident = residentLines(hits)
+        var notes = noteLines()
+        var episodes = episodeLines()
+        if (relevanceGate && query != null) {
+            // 命中行也过同一道门：泛/宽词（如「日期」）会撞出无关行（1222 实据：老婆生日被《沙丘3》问题拽进 [相关记忆]）
+            hits = InjectGate.filterLines(hits, query, nowMs) ?: emptyList()
+            resident = InjectGate.filterLines(resident, query, nowMs) ?: emptyList()
+            notes = InjectGate.filterLines(notes, query, nowMs) ?: emptyList()
+            episodes = InjectGate.filterLines(episodes, query, nowMs) ?: emptyList()
+        }
         val ver = versionFor(setting)
-        val b = MemoLogic.build(setting, null, resident, hits, ver, InjectLogic.todayLine(now()), notes, episodes)
+        val b = MemoLogic.build(setting, null, resident, hits, ver, InjectLogic.todayLine(nowMs), notes, episodes)
         if (b != null && b.skipped) {
             lastError = "设定.md 超过 " + MemoLogic.BUDGET_TOKENS + " tok 预算，本次未注入（请精简 设定.md）"
         }

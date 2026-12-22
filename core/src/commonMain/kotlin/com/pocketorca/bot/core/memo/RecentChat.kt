@@ -161,8 +161,8 @@ object RecentChat {
         return if (MemoLogic.estTokens(body) <= WINDOW_TOKENS) body else null
     }
 
-    /** 泛词（不作为「相关旧会话」的命中依据，vc60）。 */
-    private val GENERIC_TERMS = setOf("历史", "新闻", "天气", "消息", "资料", "内容", "事情", "东西", "情况", "问题", "信息")
+    /** 泛词（不作为「相关旧会话」的命中依据，vc60；vc71 上收 InjectGate 单一事实源）。 */
+    private val GENERIC_TERMS = InjectGate.GENERIC_TERMS
 
     /** 相关性门控：问历史→全量最近；否则按实词过滤，无命中返回空。 */
     private fun pickByQuery(

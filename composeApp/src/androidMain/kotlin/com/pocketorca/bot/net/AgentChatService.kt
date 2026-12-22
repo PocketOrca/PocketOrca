@@ -189,7 +189,7 @@ class AgentChatService(
     private var webResultHook: ((String) -> Unit)? = null
 
     private val llm = KtorLlmPort(client) { tag, msg -> log(tag, msg) }
-    private val memoPort = MemoPort(memoStore)
+    private val memoPort = MemoPort(memoStore, relevanceGate = true)
     private val api = AgentApi(llm, LoggedTools(registry), memoPort)
 
     /** 记忆开关 prefs（与 MemoStore/PrefsFlagStore 同一个文件）。 */

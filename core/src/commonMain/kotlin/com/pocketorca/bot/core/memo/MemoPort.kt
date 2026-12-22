@@ -25,7 +25,7 @@ import kotlinx.coroutines.sync.withLock
  * 偏差（记 docs/BC-4-NOTE.md）：旧实现 synchronized 方法；新实现 suspend + Mutex
  * （commonMain 无 synchronized，且调用点本来就在挂起上下文里）。
  */
-class MemoPort(private val store: MemoStore?) : MemoryPort {
+class MemoPort(private val store: MemoStore?, private val relevanceGate: Boolean = false) : MemoryPort {
 
     private val lock = Mutex()
 
@@ -117,7 +117,7 @@ class MemoPort(private val store: MemoStore?) : MemoryPort {
             var block: String? = f?.block
             var ver: Int = f?.ver ?: 0
             if (refresh || block == null) {
-                val b = s.buildFor(query)
+                val b = s.buildFor(query, relevanceGate)
                 ver = 0
                 block = null
                 if (b == null || b.text.isEmpty()) {
