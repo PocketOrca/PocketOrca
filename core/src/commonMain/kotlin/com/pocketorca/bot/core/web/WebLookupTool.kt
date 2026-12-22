@@ -135,7 +135,10 @@ class WebLookupTool(
             val raw = item.text ?: item.hit.snippet
             if (raw.isBlank()) continue
             val cap = if (fromSnippet) WebLimit.SNIPPET_CHARS else WebLimit.EXCERPT_CHARS
-            val excerpt = raw.take(cap)
+            // vc73：HTML 实体解码——页面正文/摘要里可能残留字面 &#10;（news.cn 实测），
+            // 不解码会原样进模型再被抄进气泡。解码后再截断，保证预算字符是解码后的。
+            val rawDecoded = HtmlText.decode(raw)
+            val excerpt = rawDecoded.take(cap)
             val block = "[${sources.size + 1}] ${item.hit.title}（${if (fromSnippet) "摘要" else "正文"}）\n" +
                 "${item.hit.url}\n$excerpt"
             if (used + block.length > WebLimit.BLOCK_BUDGET) { truncated = true; break }
