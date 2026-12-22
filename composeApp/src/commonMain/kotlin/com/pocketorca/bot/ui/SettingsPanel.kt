@@ -467,6 +467,7 @@ fun SettingsPanel(
                     )
                 }
             }
+            }
 
             // ── 页脚固定在面板底部，不随滚动出面板 ──
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
