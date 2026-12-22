@@ -12,5 +12,8 @@ import androidx.compose.ui.unit.Dp
  */
 expect val BrandFont: FontFamily
 
+/** 主版本号（versionName，androidMain 从 BuildConfig 取；commonMain 只见接口）。 */
+expect val AppVersionName: String
+
 @Composable
 expect fun OrcaMark(size: Dp, modifier: Modifier = Modifier)

@@ -49,8 +49,8 @@ android {
         applicationId = "com.pocketorca.bot"
         minSdk = 29
         targetSdk = 36
-        versionCode = 68
-        versionName = "0.1.1"
+        versionCode = 70
+        versionName = "0.1.0"
     }
 
     buildTypes {
@@ -69,6 +69,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true // vc70：设置页显性显示 versionName 用（Brand.android.kt 读 BuildConfig.VERSION_NAME）
     }
 
     // lint-vital 在本机 AGP 上崩溃（"For input string: 37.2"，工具链 bug，非代码问题），
