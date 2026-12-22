@@ -43,10 +43,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -76,6 +79,17 @@ fun SettingsPanel(
 ) {
     var modelMenu by remember { mutableStateOf(false) }
     var advOpen by remember { mutableStateOf(false) }
+    // vc70b：展开高级选项时自动滚动，让「高级选项」行贴到面板顶部
+    val scrollState = rememberScrollState()
+    var viewportTop by remember { mutableFloatStateOf(0f) }
+    var advRowTop by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(advOpen) {
+        if (advOpen) {
+            withFrameNanos {} // 等一帧让布局/位置捕获就绪
+            val delta = (advRowTop - viewportTop) + scrollState.value
+            scrollState.animateScrollTo(delta.toInt().coerceAtLeast(0))
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -94,7 +108,8 @@ fun SettingsPanel(
                     shape = RoundedCornerShape(topStart = 26.dp, bottomStart = 26.dp),
                     tint = MaterialTheme.colorScheme.surface,
                 )
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
+                .onGloballyPositioned { viewportTop = it.positionInWindow().y }
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -216,7 +231,7 @@ fun SettingsPanel(
 
             Spacer(Modifier.height(6.dp))
             SwitchRow(
-                title = "联网搜索（查询词会发给 Bing）",
+                title = "联网搜索",
                 checked = settings.webSearch,
                 onCheckedChange = { onUpdate(settings.copy(webSearch = it)) },
             )
@@ -231,14 +246,15 @@ fun SettingsPanel(
                 onCheckedChange = { onUpdate(settings.copy(glass = it)) },
             )
 
-            Spacer(Modifier.height(8.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+            Spacer(Modifier.height(4.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
 
-            // ── 高级选项折叠组：模型地址 / 拉取模型 / 模型选择 / 上下文窗口 / 记忆 ──
+            // ── 高级选项折叠组：接口地址 / 模型 / Mock / 搜索端点 / 上下文窗口 / 记忆 ──
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClickLabel = "高级选项") { advOpen = !advOpen }
+                    .onGloballyPositioned { advRowTop = it.positionInWindow().y }
                     .padding(vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -247,52 +263,6 @@ fun SettingsPanel(
             }
             AnimatedVisibility(visible = advOpen) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SwitchRow(
-                        title = "Mock 模式（断网演示）",
-                        checked = settings.useMock,
-                        onCheckedChange = { onUpdate(settings.copy(useMock = it)) },
-                    )
-
-                    Label("自定义搜索端点（可空）")
-                    val epValue = settings.searchEndpoint.trim()
-                    val epError = if (epValue.isEmpty()) null else try {
-                        GenericEndpointEngine.validate(epValue)
-                        null
-                    } catch (e: WebLookupError) {
-                        e.message
-                    }
-                    OutlinedTextField(
-                        value = settings.searchEndpoint,
-                        onValueChange = { onUpdate(settings.copy(searchEndpoint = it)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        placeholder = { Text("https://api.bochaai.com/v1/web-search", fontSize = 13.sp) },
-                        shape = RoundedCornerShape(10.dp),
-                        isError = epError != null,
-                        supportingText = {
-                            if (epError != null) {
-                                Text(epError, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
-                            }
-                        },
-                    )
-                    Label("端点 Key（可空）")
-                    OutlinedTextField(
-                        value = settings.searchEndpointKey,
-                        onValueChange = { onUpdate(settings.copy(searchEndpointKey = it)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        shape = RoundedCornerShape(10.dp),
-                    )
-                    Text(
-                        "留空 = 只用免 key 搜索（Bing→百度→DDG 自动切换）。" +
-                            "填了 SearXNG / Bocha（博查）等兼容端点后，前三层失败会自动改用它：" +
-                            "SearXNG 填根地址（如 https://searx.example.com）；" +
-                            "Bocha 填 https://api.bochaai.com/v1/web-search 并在下方填 X-API-KEY。",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                     // ── vc56 三端点槽位：三选一切换，输入框只编辑当前活动槽 ──
                     Label("接口地址（三选一）")
@@ -396,6 +366,44 @@ fun SettingsPanel(
                             }
                         }
                     }
+
+                    SwitchRow(
+                        title = "Mock 模式（断网演示）",
+                        checked = settings.useMock,
+                        onCheckedChange = { onUpdate(settings.copy(useMock = it)) },
+                    )
+
+                    Label("自定义搜索端点（可空）")
+                    val epValue = settings.searchEndpoint.trim()
+                    val epError = if (epValue.isEmpty()) null else try {
+                        GenericEndpointEngine.validate(epValue)
+                        null
+                    } catch (e: WebLookupError) {
+                        e.message
+                    }
+                    OutlinedTextField(
+                        value = settings.searchEndpoint,
+                        onValueChange = { onUpdate(settings.copy(searchEndpoint = it)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("https://api.bochaai.com/v1/web-search", fontSize = 13.sp) },
+                        shape = RoundedCornerShape(10.dp),
+                        isError = epError != null,
+                        supportingText = {
+                            if (epError != null) {
+                                Text(epError, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                            }
+                        },
+                    )
+                    Label("端点 Key（可空）")
+                    OutlinedTextField(
+                        value = settings.searchEndpointKey,
+                        onValueChange = { onUpdate(settings.copy(searchEndpointKey = it)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        shape = RoundedCornerShape(10.dp),
+                    )
 
                     Label("上下文窗口（token）")
                     // 真机事故（1213）：value 直接绑 settings.contextWindow 且每次输入都 coerceIn，
