@@ -23,6 +23,8 @@ object WebIntent {
     /** 显式搜索动词（长词在前防「帮我查」被「查」吃掉——本表无单词根重叠，顺序仍保稳定）。 */
     private val SEARCH_VERBS = listOf(
         "帮我查", "帮我搜", "帮我看看", "查一下", "查查", "查下", "搜一下", "搜搜", "搜索",
+        // i18n Beta：英文搜索动词
+        "search for", "search", "look up", "google",
     )
 
     /**
@@ -32,6 +34,9 @@ object WebIntent {
      */
     private val TIMELY_WORDS = listOf(
         "最新", "新闻", "利率", "汇率", "财报", "股价", "比分", "天气", "价格", "发布",
+        // i18n Beta：英文时效词
+        "latest", "news", "interest rate", "exchange rate", "earnings", "stock price",
+        "score", "weather", "price of", "released", "today's", "right now",
     )
 
     /**
@@ -39,7 +44,7 @@ object WebIntent {
      * （「请把这段话翻译成英文：今天天气很好…」曾触发 TIME 检索，素材把译文任务带跑）。
      * 写文章任务本身由 write_article 技能走工具检索，不依赖这条短路。
      */
-    private val WRITE_CUES = listOf("翻译", "写一篇", "写篇", "帮我写", "撰写", "作文", "润色", "改写")
+    private val WRITE_CUES = listOf("翻译", "写一篇", "写篇", "帮我写", "撰写", "作文", "润色", "改写", "translate", "write an", "write a", "essay", "proofread", "rewrite")
 
     /**
      * vc66：query 清洗要剥的口语虚词/量词（normalize 只剥提问词，剥不掉「的/款/有」）。
@@ -60,13 +65,13 @@ object WebIntent {
     )
 
     /** 显式搜索动词命中（不问主题）。 */
-    fun explicit(text: String): Boolean = SEARCH_VERBS.any { it in text }
+    fun explicit(text: String): Boolean = SEARCH_VERBS.any { text.contains(it, ignoreCase = true) }
 
     /** 时效词命中（不含显式动词也触发——「美联储最新利率」必须联网）。 */
-    fun timely(text: String): Boolean = TIMELY_WORDS.any { it in text }
+    fun timely(text: String): Boolean = TIMELY_WORDS.any { text.contains(it, ignoreCase = true) }
 
     /** 写作/翻译请求（时效词不据此短路联网）。 */
-    fun writeLike(text: String): Boolean = WRITE_CUES.any { it in text }
+    fun writeLike(text: String): Boolean = WRITE_CUES.any { text.contains(it, ignoreCase = true) }
 
     /**
      * vc73：事实问句线索。1222 真机实锤：4B 对人名/年代类知识问句只会凭记忆编
@@ -79,13 +84,21 @@ object WebIntent {
      */
     private val FACT_CUES = listOf(
         "哪一年", "哪年", "哪位", "第几任", "谁发明", "谁提出", "谁写的", "谁画的", "谁担任",
+        // i18n Beta：英文问源线索
+        "which year", "what year", "who invented", "who discovered", "who proposed",
+        "who wrote", "who painted", "who was the", "who is the", "first president",
     )
     private val YEAR_RE = Regex("""\d{3,4}年""")
 
     /** 事实问句命中（人名/年代/归属类，先联网防编造）。 */
     fun factLike(text: String): Boolean {
-        if (text.contains("我") || text.contains("你")) return false
-        return YEAR_RE.containsMatchIn(text) || FACT_CUES.any { it in text } || text.contains("是谁")
+        if (text.contains("我") || text.contains("你") ||
+            text.contains("you", ignoreCase = true) || text.contains("my", ignoreCase = true) ||
+            text.contains(" am i", ignoreCase = true)
+        ) return false
+        return YEAR_RE.containsMatchIn(text) ||
+            FACT_CUES.any { text.contains(it, ignoreCase = true) } ||
+            text.contains("是谁")
     }
 
     /** 该轮是否确定性短路联网。 */

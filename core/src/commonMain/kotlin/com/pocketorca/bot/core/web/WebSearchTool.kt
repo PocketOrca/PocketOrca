@@ -1,5 +1,7 @@
 package com.pocketorca.bot.core.web
 
+import com.pocketorca.bot.core.L
+
 import com.pocketorca.bot.core.tools.ToolSpec
 import com.pocketorca.bot.core.tools.schema
 import kotlinx.datetime.Instant
@@ -27,12 +29,17 @@ object WebSearchTool {
         val tool = WebLookupTool(search, fetch, now)
         return ToolSpec(
             name = NAME,
-            description = "联网搜索。只用于需要实时或外部信息的问题（新闻、价格、天气、百科、评测）。" +
-                "query 必须是「实体 + 属性」的关键词，例如「重庆 火锅 推荐」「海康威视 2026 财报」；" +
-                "禁止传整句、禁止传问候语、不要带「帮我/请问」。查不到就如实说查不到，不要编。",
+            description = L(
+                "联网搜索。只用于需要实时或外部信息的问题（新闻、价格、天气、百科、评测）。" +
+                    "query 必须是「实体 + 属性」的关键词，例如「重庆 火锅 推荐」「海康威视 2026 财报」；" +
+                    "禁止传整句、禁止传问候语、不要带「帮我/请问」。查不到就如实说查不到，不要编。",
+                "Web search. Only for questions needing real-time or external info (news, prices, weather, encyclopedia, reviews). " +
+                    "query must be \"entity + attribute\" keywords, e.g. \"Chongqing hotpot recommended\"; " +
+                    "never pass a full sentence or a greeting, and never add \"please help me\". If nothing is found, say so honestly — do not invent.",
+            ),
             parameters = schema(
                 mapOf(
-                    "query" to ("string" to "搜索关键词（实体 + 属性），例如：重庆 火锅 推荐"),
+                    "query" to ("string" to L("搜索关键词（实体 + 属性），例如：重庆 火锅 推荐","Search keywords (entity + attribute), e.g. Chongqing hotpot recommended")),
                 ),
                 listOf("query"),
             ),

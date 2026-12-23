@@ -32,7 +32,7 @@ object Skills {
             id = "note_organize",
             // 注意：不含「记一下/帮我记」——那两句由 WriteIntent 确定性写入事实层（vc21），
             // 技能再让模型调 note 会双写、口径冲突。
-            triggers = listOf("便签", "待办", "清单", "整理笔记", "备忘", "记下来", "记到便签", "列一下待办"),
+            triggers = listOf("便签", "待办", "清单", "整理笔记", "备忘", "记下来", "记到便签", "列一下待办", "note", "to-do", "todo", "checklist", "my notes"),
             body = """
                 # 技能：便签整理（note_organize）
                 ## 触发条件
@@ -51,7 +51,7 @@ object Skills {
             id = "simple_calc",
             // vc66（1220 真机）：去掉裸「多少钱」——无主语追问（「华为旗舰手机」→「多少钱」）
             // 曾把整句拉进记账技能，模型去调 calc 算了个不相干的东西。算账类由「算一下/总共花了/合计」等承接触发。
-            triggers = listOf("算一下", "算算", "计算", "等于多少", "加减", "乘以", "除以", "记账", "总共花了", "合计"),
+            triggers = listOf("算一下", "算算", "计算", "等于多少", "加减", "乘以", "除以", "记账", "总共花了", "合计", "calculate", "equals", "total", "sum", "how much is"),
             body = """
                 # 技能：记账算账（simple_calc）
                 ## 触发条件
@@ -69,7 +69,7 @@ object Skills {
         Skill(
             id = "web_lookup",
             // W4（任务书 v3 §4）：时效词扩充——利率/汇率/财报/股价/比分/发布进 triggers
-            triggers = listOf("查一下", "查查", "搜一下", "搜索", "最新", "新闻", "多少钱一", "现在几点", "今天几号", "天气",
+            triggers = listOf("查一下", "查查", "搜一下", "搜索", "最新", "新闻", "多少钱一", "现在几点", "今天几号", "天气", "search", "latest", "news", "weather", "price of", "look up",
                 "利率", "汇率", "财报", "股价", "比分", "发布"),
             body = """
                 # 技能：联网研究（web_lookup）
@@ -95,7 +95,7 @@ object Skills {
             // vc62：v0.1.1 去掉「翻译」触发词——真机「请把这句话翻译成英文」被拉进写文章技能，4B 回
             // 「I don't have access to save artifacts…」并把这句道歉自动落盘成垃圾产物（artifact:10）。
             // 翻译是聊天任务，直接译文即可，不是写文章。
-            triggers = listOf("写文章", "写一篇", "介绍"),
+            triggers = listOf("写文章", "写一篇", "介绍", "write an article", "write an essay", "write about"),
             body = """
                 # 技能：写文章（write_article）
                 ## 触发条件
@@ -129,7 +129,7 @@ object Skills {
         // vc60：读/打开旧文章的话不是「写文章」——「把《PocketOrca-LLM 介绍》那篇读一下」曾被
         // 触发词「介绍」拉进 write_article，4B 重写并另存了重复产物（artifact:3）。
         val readMarker = READ_MARKER.containsMatchIn(t)
-        val scored = skills.map { s -> s to s.triggers.count { it.isNotEmpty() && t.contains(it) } }
+        val scored = skills.map { s -> s to s.triggers.count { it.isNotEmpty() && t.contains(it, ignoreCase = true) } }
             .filter { it.second > 0 }
             .filter { !(readMarker && it.first.id == "write_article") }
             .sortedWith(compareByDescending { it.second }) // sortedWith 稳定：同分保序

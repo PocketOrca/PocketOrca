@@ -1,5 +1,7 @@
 package com.pocketorca.bot.core
 
+import com.pocketorca.bot.ui.L
+
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -59,7 +61,7 @@ class MockChatService(
 
     override fun stream(history: List<ChatMessage>, settings: Settings, sessionId: String?): Flow<ChatEvent> = flow {
         val last = history.lastOrNull { it.role == Role.USER }?.text.orEmpty()
-        val reply = "（mock）收到：$last。这是离线演示回复，验证 UI 全流程。"
+        val reply = L("（mock）收到：$last。这是离线演示回复，验证 UI 全流程。","(mock) Received: $last. This is an offline demo reply to verify the UI.")
         delay(firstTokenDelayMs)
         val chunks = reply.chunked(2)
         chunks.forEach { piece ->
@@ -109,9 +111,9 @@ fun formatStats(chunks: Int, firstTokenMs: Long?, wallMs: Long, stopped: Boolean
     if (chunks == 0 && !stopped) return ""
     val parts = mutableListOf<String>()
     parts += "$chunks chunk"
-    if (firstTokenMs != null) parts += "首字 " + fmt2(firstTokenMs / 1000.0) + "s"
+    if (firstTokenMs != null) parts += L("首字 ","first tok ") + fmt2(firstTokenMs / 1000.0) + "s"
     parts += fmt1(wallMs / 1000.0) + "s"
-    if (stopped) parts += "已停止"
+    if (stopped) parts += L("已停止","Stopped")
     return parts.joinToString(" · ")
 }
 

@@ -1,5 +1,7 @@
 package com.pocketorca.bot.core.web
 
+import com.pocketorca.bot.core.L
+
 import com.pocketorca.bot.core.tools.ToolSpec
 import com.pocketorca.bot.core.tools.schema
 
@@ -18,11 +20,15 @@ object OpenUrlTool {
         diag: (String) -> Unit = {},
     ): ToolSpec = ToolSpec(
         name = NAME,
-        description = "打开一个网页链接并读取正文全文。用于：用户发来的链接；或 web_search/web_research " +
-            "结果里值得深挖的来源。url 必须是完整的 http/https 网页链接。打不开就如实说，不要编造内容。",
+        description = L(
+            "打开一个网页链接并读取正文全文。用于：用户发来的链接；或 web_search/web_research " +
+                "结果里值得深挖的来源。url 必须是完整的 http/https 网页链接。打不开就如实说，不要编造内容。",
+            "Open a web link and read the full page text. Use for: links the user sends, or sources from " +
+                "web_search/web_research worth a deep read. url must be a complete http/https page link. If it cannot be opened, say so — never fabricate content.",
+        ),
         parameters = schema(
             mapOf(
-                "url" to ("string" to "完整的网页链接，https:// 开头"),
+                "url" to ("string" to L("完整的网页链接，https:// 开头","Complete page link, starting with https://")),
             ),
             listOf("url"),
         ),

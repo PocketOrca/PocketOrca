@@ -1,5 +1,7 @@
 package com.pocketorca.bot.core.tools
 
+import com.pocketorca.bot.core.L
+
 import com.pocketorca.bot.core.json.JObj
 import com.pocketorca.bot.core.json.parseJson
 import com.pocketorca.bot.core.memo.ChatStore
@@ -52,7 +54,7 @@ object BuiltinTools {
 
     fun nowTool(now: () -> Long, tz: TimeZone = TimeZone.currentSystemDefault()): ToolSpec = ToolSpec(
         name = "now",
-        description = "获取当前日期、时间和星期。用户问今天几号/现在几点/今天星期几时必须调用，不要猜。",
+        description = L("获取当前日期、时间和星期。用户问今天几号/现在几点/今天星期几时必须调用，不要猜。","Get the current date, time and weekday. MUST call this when the user asks what date/time/day it is — never guess."),
         parameters = schema(emptyMap(), emptyList()),
         handler = {
             val dt = instantText(now(), tz)
@@ -64,9 +66,9 @@ object BuiltinTools {
 
     fun calcTool(): ToolSpec = ToolSpec(
         name = "calc",
-        description = "计算算术表达式，支持 + - * / % 括号和 ^ 乘方，可带百分号（如 15%）。涉及数字计算时必须调用，不要心算。",
+        description = L("计算算术表达式，支持 + - * / % 括号和 ^ 乘方，可带百分号（如 15%）。涉及数字计算时必须调用，不要心算。","Evaluate an arithmetic expression; supports + - * / % parentheses ^ and percent (e.g. 15%). MUST call for any numeric calculation — never do mental math."),
         parameters = schema(
-            mapOf("expr" to ("string" to "要计算的算式，例如 (1280+360)*0.8 或 5000*3%")),
+            mapOf("expr" to ("string" to L("要计算的算式，例如 (1280+360)*0.8 或 5000*3%","The expression, e.g. (1280+360)*0.8 or 5000*3%"))),
             listOf("expr"),
         ),
         handler = { args ->
@@ -95,11 +97,11 @@ object BuiltinTools {
         tz: TimeZone = TimeZone.currentSystemDefault(),
     ): ToolSpec = ToolSpec(
         name = "note",
-        description = "记便签：把用户要求记住的琐事、清单、购物项写进便签本。action=add 追加（需 text），action=list 查看已有便签。",
+        description = L("记便签：把用户要求记住的琐事、清单、购物项写进便签本。action=add 追加（需 text），action=list 查看已有便签。","Sticky notes: save small notes, lists or shopping items. action=add to append (needs text), action=list to view existing notes."),
         parameters = schema(
             mapOf(
-                "action" to ("string" to "add 追加 / list 查看，默认 add"),
-                "text" to ("string" to "要记的便签内容（action=add 时必填）"),
+                "action" to ("string" to L("add 追加 / list 查看，默认 add","add to append / list to view, default add")),
+                "text" to ("string" to L("要记的便签内容（action=add 时必填）","The note content (required when action=add)")),
             ),
             emptyList(),
         ),
@@ -132,13 +134,13 @@ object BuiltinTools {
 
     fun rememberTool(facts: FactStore?, now: () -> Long): ToolSpec = ToolSpec(
         name = "remember",
-        description = "长期记住一条事实（跨会话有效）。content 用一句完整的话，例如「我的生日是3月5日」。可选 ent（关于谁，默认我）和 pred（属性名）。",
+        description = L("长期记住一条事实（跨会话有效）。content 用一句完整的话，例如「我的生日是3月5日」。可选 ent（关于谁，默认我）和 pred（属性名）。","Remember a fact long-term (survives across sessions). content = one complete sentence, e.g. \"My birthday is March 5\". Optional ent (whom it is about, default me) and pred (attribute name)."),
         parameters = schema(
             mapOf(
-                "content" to ("string" to "要记住的事实，一句话，例如：我对花生过敏"),
-                "ent" to ("string" to "实体：这条事实关于谁/什么，默认「我」"),
-                "pred" to ("string" to "属性名，例如 生日/手机号/居住地，可省略"),
-                "until" to ("string" to "可选：便签有效期（如 周五 / 明天 / 2026-12-20），不填=不过期"),
+                "content" to ("string" to L("要记住的事实，一句话，例如：我对花生过敏","The fact to remember, one sentence, e.g. \"I am allergic to peanuts\"")),
+                "ent" to ("string" to L("实体：这条事实关于谁/什么，默认「我」","Entity: whom/what the fact is about, default \"me\"")),
+                "pred" to ("string" to L("属性名，例如 生日/手机号/居住地，可省略","Attribute name, e.g. birthday/phone/city (optional)")),
+                "until" to ("string" to L("可选：便签有效期（如 周五 / 明天 / 2026-12-20），不填=不过期","Optional: note expiry (e.g. Friday / tomorrow / 2026-12-20); empty = never expires")),
             ),
             listOf("content"),
         ),
@@ -210,9 +212,9 @@ object BuiltinTools {
 
     fun recallChatTool(chat: ChatStore?, tz: TimeZone = TimeZone.currentSystemDefault()): ToolSpec = ToolSpec(
         name = "recall_chat",
-        description = "在过去的聊天记录里按关键词搜索，用于回答「之前说过什么」。query 必须是具体实词：地点、人名或事情（如「出差」「杭州」「快递」），不要用「去」「哪」「之前」这类虚词，也不要填整句问题。示例：{\"query\":\"出差 杭州\"} 对；{\"query\":\"之前去过哪里\"} 错（整句+虚词，查不到）。",
+        description = L("在过去的聊天记录里按关键词搜索，用于回答「之前说过什么」。query 必须是具体实词：地点、人名或事情（如「出差」「杭州」「快递」），不要用「去」「哪」「之前」这类虚词，也不要填整句问题。示例：{\"query\":\"出差 杭州\"} 对；{\"query\":\"之前去过哪里\"} 错（整句+虚词，查不到）。","Search past chat history by keywords, to answer \"what was said before\". query must be concrete content words: a place, person or thing (e.g. \"business trip Hangzhou\"). No filler words (was/went/where/that), no full questions. Good: {\"query\":\"business trip Hangzhou\"}; bad: {\"query\":\"where did I go before\"}."),
         parameters = schema(
-            mapOf("query" to ("string" to "搜索关键词，例如 出差 或 车险")),
+            mapOf("query" to ("string" to L("搜索关键词，例如 出差 或 车险","Search keywords, e.g. business trip"))),
             listOf("query"),
         ),
         handler = { args ->
@@ -334,12 +336,12 @@ object BuiltinTools {
 
     fun saveArtifactTool(artifacts: com.pocketorca.bot.core.memo.ArtifactStore): ToolSpec = ToolSpec(
         name = "save_artifact",
-        description = "把写好的长文/清单/文档存成产物（跨会话可回读）。标题、类型（article 文章 / list 清单 / doc 文档 / translation 译文）、正文。",
+        description = L("把写好的长文/清单/文档存成产物（跨会话可回读）。标题、类型（article 文章 / list 清单 / doc 文档 / translation 译文）、正文。","Save a finished article/list/document as an artifact (re-read across sessions). Needs title, kind (article/list/doc/translation) and full content."),
         parameters = schema(
             mapOf(
-                "title" to ("string" to "产物标题，简短"),
-                "kind" to ("string" to "类型：article / list / doc / translation，可省略"),
-                "content" to ("string" to "完整正文"),
+                "title" to ("string" to L("产物标题，简短","Artifact title, short")),
+                "kind" to ("string" to L("类型：article / list / doc / translation，可省略","Kind: article / list / doc / translation (optional)")),
+                "content" to ("string" to L("完整正文","Full content")),
             ),
             listOf("title", "content"),
         ),
@@ -359,9 +361,9 @@ object BuiltinTools {
 
     fun listArtifactsTool(artifacts: com.pocketorca.bot.core.memo.ArtifactStore): ToolSpec = ToolSpec(
         name = "list_artifacts",
-        description = "列出已保存的产物（id + 标题 + 时间，最近的在前）。可选 query 按标题关键词过滤。",
+        description = L("列出已保存的产物（id + 标题 + 时间，最近的在前）。可选 query 按标题关键词过滤。","List saved artifacts (id + title + time, newest first). Optional query filters by title keyword."),
         parameters = schema(
-            mapOf("query" to ("string" to "标题关键词，可省略")),
+            mapOf("query" to ("string" to L("标题关键词，可省略","Title keyword (optional)"))),
             emptyList(),
         ),
         handler = { args ->
@@ -381,11 +383,11 @@ object BuiltinTools {
 
     fun readArtifactTool(artifacts: com.pocketorca.bot.core.memo.ArtifactStore): ToolSpec = ToolSpec(
         name = "read_artifact",
-        description = "读取已保存产物的原文。id 来自 save_artifact/list_artifacts；长文会截断，可用 offset（字符偏移）续读。",
+        description = L("读取已保存产物的原文。id 来自 save_artifact/list_artifacts；长文会截断，可用 offset（字符偏移）续读。","Read the full text of a saved artifact. id comes from save_artifact/list_artifacts; long texts are truncated — use offset (char offset) to continue reading."),
         parameters = schema(
             mapOf(
-                "id" to ("integer" to "产物 id"),
-                "offset" to ("integer" to "可选：从第几个字符开始读，默认 0"),
+                "id" to ("integer" to L("产物 id","Artifact id")),
+                "offset" to ("integer" to L("可选：从第几个字符开始读，默认 0","Optional: char offset to start reading from, default 0")),
             ),
             listOf("id"),
         ),
@@ -473,12 +475,12 @@ object BuiltinTools {
         tz: TimeZone = TimeZone.currentSystemDefault(),
     ): ToolSpec = ToolSpec(
         name = "read_chat",
-        description = "读取某条历史消息附近的完整原文。cid/msg_id 来自 recall_chat 的指针 chat/<cid>#<msg_id>；around 是前后各取几条（默认 4，最多 12）。",
+        description = L("读取某条历史消息附近的完整原文。cid/msg_id 来自 recall_chat 的指针 chat/<cid>#<msg_id>；around 是前后各取几条（默认 4，最多 12）。","Read the full text around a past message. cid/msg_id come from the recall_chat pointer chat/<cid>#<msg_id>; around = how many messages before/after (default 4, max 12)."),
         parameters = schema(
             mapOf(
-                "cid" to ("string" to "会话 id（指针 # 前那段），留空=main"),
-                "msg_id" to ("integer" to "消息 id（指针 # 后数字）"),
-                "around" to ("integer" to "前后各取几条，默认 4，最多 12"),
+                "cid" to ("string" to L("会话 id（指针 # 前那段），留空=main","Conversation id (part before # in the pointer); empty = main")),
+                "msg_id" to ("integer" to L("消息 id（指针 # 后数字）","Message id (number after # in the pointer)")),
+                "around" to ("integer" to L("前后各取几条，默认 4，最多 12","Messages to take before/after, default 4, max 12")),
             ),
             listOf("msg_id"),
         ),

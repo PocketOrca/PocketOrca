@@ -43,7 +43,7 @@ fun HistoryPanel(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.38f))
-                .clickable(onClickLabel = "关闭历史") { onDismiss() },
+                .clickable(onClickLabel = L("关闭历史","Close history")) { onDismiss() },
         )
         Column(
             modifier = Modifier
@@ -63,7 +63,7 @@ fun HistoryPanel(
                     .padding(start = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("历史对话", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                Text(L("历史对话","History"), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                 Box(
                     Modifier
                         .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
@@ -75,7 +75,7 @@ fun HistoryPanel(
             HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
             if (conversations.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("暂无对话", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(L("暂无对话","No conversations yet"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 LazyColumn(Modifier.fillMaxSize()) {

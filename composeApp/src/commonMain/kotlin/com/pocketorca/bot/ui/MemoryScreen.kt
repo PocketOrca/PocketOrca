@@ -71,10 +71,10 @@ fun MemoryScreen(admin: MemoryAdmin?, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("记忆", fontSize = 17.sp) },
-                navigationIcon = { TextButton(onClick = onBack) { Text("返回") } },
+                title = { Text(L("记忆","Memory"), fontSize = 17.sp) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(L("返回","Back")) } },
                 actions = {
-                    TextButton(onClick = { scope.launch { reload() } }) { Text("刷新") }
+                    TextButton(onClick = { scope.launch { reload() } }) { Text(L("刷新","Refresh")) }
                 },
             )
         },
@@ -88,7 +88,7 @@ fun MemoryScreen(admin: MemoryAdmin?, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (admin == null) {
-                Text("记忆服务未接入（演示模式）", fontSize = 12.sp)
+                Text(L("记忆服务未接入（演示模式）","Memory service not connected (demo)"), fontSize = 12.sp)
                 Spacer(Modifier.height(20.dp))
                 return@Scaffold
             }
@@ -96,13 +96,13 @@ fun MemoryScreen(admin: MemoryAdmin?, onBack: () -> Unit) {
             // ---- 开关 ----
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                    SwitchRow("注入记忆到对话", snap.injectOn) { toggle("inject", it) }
+                    SwitchRow(L("注入记忆到对话","Inject memory into chat"), snap.injectOn) { toggle("inject", it) }
                     HorizontalDivider()
-                    SwitchRow("事实层（三元组）", snap.factsOn) { toggle("facts", it) }
+                    SwitchRow(L("事实层（三元组）","Fact layer (triples)"), snap.factsOn) { toggle("facts", it) }
                     HorizontalDivider()
-                    SwitchRow("显式写入（记住…）", snap.writeOn) { toggle("write", it) }
+                    SwitchRow(L("显式写入（记住…）","Explicit write (\"remember…\")"), snap.writeOn) { toggle("write", it) }
                     HorizontalDivider()
-                    SwitchRow("自动抽取（每轮多一次模型调用）", snap.extractOn) { toggle("extract", it) }
+                    SwitchRow(L("自动抽取（每轮多一次模型调用）","Auto extraction (one extra model call per turn)"), snap.extractOn) { toggle("extract", it) }
                 }
             }
 
@@ -111,7 +111,7 @@ fun MemoryScreen(admin: MemoryAdmin?, onBack: () -> Unit) {
             LaunchedEffect(admin) {
                 runCatching { admin.systemPrompt() }.onSuccess { s0 = it }
             }
-            Section("系统提示词（S0）", "改完点保存，下一轮对话生效")
+            Section(L("系统提示词（S0）","System prompt (S0)"), L("改完点保存，下一轮对话生效","Tap save; takes effect next turn"))
             OutlinedTextField(
                 value = s0,
                 onValueChange = { s0 = it },
@@ -120,33 +120,33 @@ fun MemoryScreen(admin: MemoryAdmin?, onBack: () -> Unit) {
                     fontFamily = FontFamily.Monospace,
                     fontSize = 12.sp,
                 ),
-                placeholder = { Text("留空并保存 = 恢复内置默认提示词", fontSize = 12.sp) },
+                placeholder = { Text(L("留空并保存 = 恢复内置默认提示词","Save empty to restore the built-in default"), fontSize = 12.sp) },
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { scope.launch { msg = admin.saveSystemPrompt(s0) } }) { Text("保存") }
+                TextButton(onClick = { scope.launch { msg = admin.saveSystemPrompt(s0) } }) { Text(L("保存","Save")) }
                 TextButton(onClick = {
                     scope.launch {
                         msg = admin.saveSystemPrompt("")
                         runCatching { admin.systemPrompt() }.onSuccess { s0 = it }
                     }
-                }) { Text("恢复默认") }
-                Text("${s0.length} 字", fontSize = 11.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f))
+                }) { Text(L("恢复默认","Reset to default")) }
+                Text("${s0.length} " + L("字", "chars"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f))
             }
 
             if (snap.lastError.isNotEmpty()) {
                 Text(
-                    "最近错误：" + snap.lastError,
+                    L("最近错误：","Last error: ") + snap.lastError,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.error,
                 )
             }
 
             // ---- 事实层 ----
-            Section("事实层", "${snap.facts.size} 条生效事实")
+            Section(L("事实层","Facts"), "${snap.facts.size} " + L("条生效事实", "active facts"))
             if (snap.facts.isEmpty()) {
                 Text(
-                    "还没有记住任何事实。对助手说「记住：…」就会出现在这里。",
+                    L("还没有记住任何事实。对助手说「记住：…」就会出现在这里。","Nothing remembered yet. Tell the assistant \"remember: …\" and it appears here."),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                 )
@@ -163,7 +163,7 @@ fun MemoryScreen(admin: MemoryAdmin?, onBack: () -> Unit) {
 
             // ---- 候选 ----
             if (snap.proposals.isNotEmpty()) {
-                Section("待确认候选", "来自自动抽取，未达直写置信度")
+                Section(L("待确认候选","Pending candidates"), L("来自自动抽取，未达直写置信度","From auto extraction, below auto-write confidence"))
                 for (p in snap.proposals) ProposalRow(
                     p = p,
                     onAccept = { scope.launch { msg = admin.acceptProposal(p.index); reload() } },
@@ -172,7 +172,7 @@ fun MemoryScreen(admin: MemoryAdmin?, onBack: () -> Unit) {
             }
 
             // ---- 原文层 ----
-            Section("原文层", "会话消息 ${snap.chatCount} 条")
+            Section(L("原文层","Raw chat"), L("会话消息 ","Chat messages: ") + "${snap.chatCount}")
             for (l in snap.recent) {
                 Text(
                     l, fontSize = 11.sp,
@@ -180,24 +180,24 @@ fun MemoryScreen(admin: MemoryAdmin?, onBack: () -> Unit) {
                     modifier = Modifier.padding(vertical = 1.dp),
                 )
             }
-            if (snap.recent.isEmpty()) Text("（暂无）", fontSize = 11.sp)
+            if (snap.recent.isEmpty()) Text(L("（暂无）","(empty)"), fontSize = 11.sp)
 
             // ---- 导出与清空 ----
-            Section("导出与清空", "数据都在本机；导出后可自行备份")
+            Section(L("导出与清空","Export and clear"), L("数据都在本机；导出后可自行备份","All data stays on device; export to back up"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = {
                     scope.launch {
                         val r = admin.export()
                         clipboard.setText(AnnotatedString(r.text))
-                        msg = if (r.path.isNotEmpty()) "已复制到剪贴板，并写入：${r.path}" else "已复制到剪贴板"
+                        msg = if (r.path.isNotEmpty()) L("已复制到剪贴板，并写入：","Copied to clipboard and written to: ") + "${r.path}" else L("已复制到剪贴板","Copied to clipboard")
                     }
-                }) { Text("导出并复制") }
-                TextButton(onClick = { confirmClear = "facts" }) { Text("清空事实层") }
-                TextButton(onClick = { confirmClear = "chats" }) { Text("清空会话原文") }
+                }) { Text(L("导出并复制","Export and copy")) }
+                TextButton(onClick = { confirmClear = "facts" }) { Text(L("清空事实层","Clear facts")) }
+                TextButton(onClick = { confirmClear = "chats" }) { Text(L("清空会话原文","Clear raw chat")) }
             }
             if (confirmClear.isNotEmpty()) {
                 Text(
-                    if (confirmClear == "facts") "确认清空全部事实与候选？不可撤销。" else "确认清空会话原文？recall_chat 将搜不到历史。",
+                    if (confirmClear == "facts") L("确认清空全部事实与候选？不可撤销。","Clear all facts and candidates? Irreversible.") else L("确认清空会话原文？recall_chat 将搜不到历史。","Clear all raw chat? recall_chat will find nothing."),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -209,8 +209,8 @@ fun MemoryScreen(admin: MemoryAdmin?, onBack: () -> Unit) {
                             msg = if (which == "facts") admin.clearFacts() else admin.clearChats()
                             reload()
                         }
-                    }) { Text("确认清空") }
-                    TextButton(onClick = { confirmClear = "" }) { Text("取消") }
+                    }) { Text(L("确认清空","Clear")) }
+                    TextButton(onClick = { confirmClear = "" }) { Text(L("取消","Cancel")) }
                 }
             }
             if (msg.isNotEmpty()) {
@@ -248,7 +248,7 @@ private fun ProposalRow(p: MemoryProposal, onAccept: () -> Unit, onIgnore: () ->
             fontFamily = FontFamily.Monospace,
             modifier = Modifier.weight(1f).padding(end = 6.dp),
         )
-        TextButton(onClick = onAccept) { Text("采纳", fontSize = 11.sp) }
-        TextButton(onClick = onIgnore) { Text("忽略", fontSize = 11.sp) }
+        TextButton(onClick = onAccept) { Text(L("采纳","Accept"), fontSize = 11.sp) }
+        TextButton(onClick = onIgnore) { Text(L("忽略","Dismiss"), fontSize = 11.sp) }
     }
 }

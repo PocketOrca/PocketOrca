@@ -38,17 +38,21 @@ object ActionIntent {
         "记到便签", "记进便签", "记入便签", "记个便签", "记条便签",
         "写到便签", "写进便签", "写入便签", "加入便签", "加到便签",
         "便签里记", "便签记一下", "在便签里记", "便签帮我记",
+        // i18n Beta：英文写便签说法
+        "write a note", "add a note", "make a note", "note down", "add to my notes",
     )
 
     /** 查看型说法：不是写，直接不命中（交给模型/工具）。 */
     private val NOTE_READ = arrayOf(
         "看看便签", "查看便签", "看一看便签", "便签有什么", "便签里有什么",
         "列一下便签", "便签清单", "念一下便签", "便签里写了什么", "读一下便签",
+        // i18n Beta：英文查看便签说法（撇号两种写法都钉）
+        "show my notes", "my notes", "list my notes", "read my notes", "in my notes",
     )
 
     /** 疑问线索：命中即视为「不是纯写入」，交给正常问答链路。 */
     private val QUESTION_CUES = arrayOf(
-        "什么", "几", "多少", "哪", "吗", "呢", "怎么", "为什么", "是否", "?", "？",
+        "什么", "几", "多少", "哪", "吗", "呢", "怎么", "为什么", "是否", "?", "？", "what", "how", "when", "who", "why", "which"
     )
 
     private const val NOTE_LEAD = " \t\n:：,，、。;；"
@@ -63,24 +67,29 @@ object ActionIntent {
     /** 便签读取意图（vc60）：真机「便签里都记了什么？」4B 零工具调用，把 [备忘] 事实当便签列出。 */
     fun isNoteRead(text: String?): Boolean {
         val t = Norm.text(text ?: "").jtrim()
-        if (t.isEmpty() || !t.contains("便签")) return false
+        if (t.isEmpty() || (!t.contains("便签") && !t.contains("note", ignoreCase = true))) return false
         if (note(t) != null) return false
-        return NOTE_READ.any { t.contains(it) } || NOTE_READ_CUES.any { t.contains(it) }
+        return NOTE_READ.any { t.contains(it, ignoreCase = true) } || NOTE_READ_CUES.any { t.contains(it, ignoreCase = true) }
     }
 
     // ------------------------------------------------------- 产物列表（vc61）
 
     /** 产物名词：问的是这些对象的清单。 */
-    private val ARTIFACT_NOUNS = arrayOf("文章", "产物", "文档", "清单文件")
+    private val ARTIFACT_NOUNS = arrayOf(
+        "文章", "产物", "文档", "清单文件",
+        // i18n Beta：英文产物名词
+        "article", "artifact", "document", "essay",
+    )
 
     /** 列表线索词（足够具体，避免「写文章」「读那篇」误命中）。 */
     private val ARTIFACT_LIST_CUES = arrayOf(
+        "which articles", "my saved", "list my articles", "what did i save", "what did you save",
         "保存过", "存过", "保存了哪些", "保存过哪些", "有哪些", "写过哪些", "列一下", "列出",
         "列出来", "清单", "列表", "都有哪些", "都保存了", "存了哪些", "我保存", "我写过",
     )
 
     /** 读向线索：是读某篇原文，不是列清单。 */
-    private val ARTIFACT_READ_CUES = arrayOf("读一下", "念给", "打开", "那篇", "全文")
+    private val ARTIFACT_READ_CUES = arrayOf("读一下", "念给", "打开", "那篇", "全文", "read the article", "read that", "open the article")
 
     /**
      * 产物列表意图（vc61）：真机「我保存过哪些文章」4B 零工具调用，凭上下文答出旧列表（漏新存的）。
@@ -89,9 +98,9 @@ object ActionIntent {
     fun isArtifactList(text: String?): Boolean {
         val t = Norm.text(text ?: "").jtrim()
         if (t.isEmpty()) return false
-        if (ARTIFACT_NOUNS.none { t.contains(it) }) return false
-        if (ARTIFACT_READ_CUES.any { t.contains(it) }) return false
-        return ARTIFACT_LIST_CUES.any { t.contains(it) }
+        if (ARTIFACT_NOUNS.none { t.contains(it, ignoreCase = true) }) return false
+        if (ARTIFACT_READ_CUES.any { t.contains(it, ignoreCase = true) }) return false
+        return ARTIFACT_LIST_CUES.any { t.contains(it, ignoreCase = true) }
     }
 
     /** 倒装便签：「把明天要交电费记到便签」/「将X写到便签」（vc60）。 */
@@ -99,8 +108,8 @@ object ActionIntent {
 
     fun note(text: String?): NoteHit? {
         val t = Norm.text(text ?: "").jtrim()
-        if (t.isEmpty() || !t.contains("便签")) return null
-        if (NOTE_READ.any { t.contains(it) }) return null
+        if (t.isEmpty() || (!t.contains("便签") && !t.contains("note", ignoreCase = true))) return null
+        if (NOTE_READ.any { t.contains(it, ignoreCase = true) }) return null
         var rest: String? = null
         for (p in NOTE_WRITE_PREFIXES) {
             if (t.startsWith(p)) {
@@ -113,7 +122,7 @@ object ActionIntent {
             if (m != null) {
                 val tail = m.groupValues[2].trimStart { it in NOTE_LEAD }.jtrim()
                 // 便签后还跟着别的问题（「，几号截止？」）→ 交回模型，不当纯写入
-                if (tail.isNotEmpty() && QUESTION_CUES.any { tail.contains(it) }) return null
+                if (tail.isNotEmpty() && QUESTION_CUES.any { tail.contains(it, ignoreCase = true) }) return null
                 rest = m.groupValues[1]
             }
         }
@@ -123,21 +132,21 @@ object ActionIntent {
         content = content.trimEnd { it in NOTE_TAIL }.jtrim()
         if (content.length < 1 || content.length > 200) return null
         // 带问号的句子不当便签正文（说明这句话里有别的问题要答，交给模型）
-        if (QUESTION_CUES.any { content.contains(it) }) return null
+        if (QUESTION_CUES.any { content.contains(it, ignoreCase = true) }) return null
         return NoteHit(content)
     }
 
     // ---------------------------------------------------------------- calc
 
     /** 触发计算需要出现的线索词/符号（「-」刻意不列：日期 2026-12-13 会误命中）。 */
-    private val CALC_CUES = arrayOf("算", "计算", "等于", "多少", "乘", "加", "减", "除", "×", "÷", "*", "/", "+")
+    private val CALC_CUES = arrayOf("算", "计算", "等于", "多少", "乘", "加", "减", "除", "×", "÷", "*", "/", "+", "calculate", "equals", "times", "plus", "minus", "divided by", "how much")
 
     private const val EXPR_CHARS = "0123456789.+-*/%^() "
 
     fun calc(text: String?): CalcHit? {
         val raw = Norm.text(text ?: "").jtrim()
         if (raw.isEmpty()) return null
-        if (CALC_CUES.none { raw.contains(it) }) return null
+        if (CALC_CUES.none { raw.contains(it, ignoreCase = true) }) return null
 
         val t = raw
             .replace("乘以", "*").replace("乘上", "*").replace("乘", "*")
@@ -202,6 +211,9 @@ object ActionIntent {
     private val TIME_ASKS = arrayOf(
         "今天几号", "今天几月几号", "今天是几月几号", "今天日期", "今天是哪一天", "今天星期几",
         "几号了", "星期几", "现在几点", "现在时间", "现在是什么时间", "几点了",
+        // i18n Beta：英文时间问句（撇号两种写法都钉）
+        "what time is it", "what's the time", "whats the time", "what day is it",
+        "today's date", "todays date", "what's today", "whats today", "the date today",
     )
 
     /**
@@ -211,11 +223,11 @@ object ActionIntent {
      */
     fun isTimeQuestion(text: String?): Boolean {
         val t = Norm.text(text ?: "").jtrim()
-        if (t.isEmpty() || t.length > 14) return false
+        if (t.isEmpty() || t.length > 40) return false
         var rest = t
-        val hit = TIME_ASKS.firstOrNull { t.contains(it) } ?: return false
-        rest = rest.replace(hit, "")
-        for (p in TIME_NOISE) rest = rest.replace(p, "")
+        val hit = TIME_ASKS.firstOrNull { t.contains(it, ignoreCase = true) } ?: return false
+        rest = rest.replace(hit, "", ignoreCase = true)
+        for (p in TIME_NOISE) rest = rest.replace(p, "", ignoreCase = true)
         rest = rest.trim { it in " ,，。.？?！!~～" }
         // 去掉问时间的部分后还有实质内容（如「今天几号发工资」）→ 不是纯时间问题
         return rest.length < 2
@@ -225,19 +237,22 @@ object ActionIntent {
     private val TIME_NOISE = arrayOf(
         "帮我看看", "帮我看下", "帮我", "帮忙", "请问", "告诉", "看一下", "看看", "查一下",
         "现在", "今天", "是", "了", "呀", "呢", "啊", "嘛", "的", "请问一下",
+        // i18n Beta：英文寒暄/语气成分
+        "please", "tell me", "is", "the", "what", "whats", "what's", "day", "date", "time",
     )
 
     /** 句子里只要问到了时间（如「记住X，顺便告诉我今天几号」），就值得前置一条准确时间。 */
     fun hasTimeAsk(text: String?): Boolean {
         val t = Norm.text(text ?: "").jtrim()
         if (t.isEmpty()) return false
-        return TIME_ASKS.any { t.contains(it) }
+        return TIME_ASKS.any { t.contains(it, ignoreCase = true) }
     }
 
     // ---------------------------------------------------------- 日期上下文（vc60）
 
     /** 问日期的线索：哪天/几号/什么时候/还有几天/星期几… */
     private val DATE_ASKS = arrayOf(
+        "how many days", "how long until", "how long", "when is", "days until",
         "几号", "哪天", "哪一天", "什么时候", "还有几天", "还有多少天", "还有多久", "几天", "多久",
         "星期几", "周几", "几月几", "哪周", "几号前", "是周几",
     )
@@ -262,7 +277,7 @@ object ActionIntent {
     ): String? {
         val t = Norm.text(text ?: "").jtrim()
         if (t.isEmpty()) return null
-        if (DATE_ASKS.none { t.contains(it) }) return null
+        if (DATE_ASKS.none { t.contains(it, ignoreCase = true) }) return null
         val todayIso = Norm.msToIso(nowMs, tz)
         val todayMs = Norm.isoToMs(todayIso, tz)
         if (todayMs <= 0) return null

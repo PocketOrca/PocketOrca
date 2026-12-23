@@ -1,5 +1,7 @@
 package com.pocketorca.bot.core
 
+import com.pocketorca.bot.ui.L
+
 import kotlinx.serialization.Serializable
 
 /**
@@ -74,6 +76,11 @@ data class Settings(
     val endpoints: List<EndpointProfile> = emptyList(),
     /** 当前活动槽位下标（0..2）；越界会被 [syncActive] 钳制。 */
     val activeEndpoint: Int = 0,
+    /**
+     * i18n Beta（1223）：界面语言。system 跟随系统（默认）/ zh 简中 / en 英文。
+     * 只加字段不改名，旧 JSON 兼容（kotlinx 默认值回落）。
+     */
+    val language: String = LANG_SYSTEM,
 ) {
     /** 与 web 端 canSend 同口径：有模型名，或开了 mock。 */
     val canSend: Boolean get() = model.isNotBlank() || useMock
@@ -91,7 +98,7 @@ data class EndpointProfile(
 fun Settings.migrateEndpoints(): Settings =
     if (endpoints.isEmpty() && (baseUrl.isNotBlank() || apiKey.isNotBlank())) {
         copy(
-            endpoints = listOf(EndpointProfile(label = "地址1", baseUrl = baseUrl, apiKey = apiKey)),
+            endpoints = listOf(EndpointProfile(label = L("地址1","Endpoint 1"), baseUrl = baseUrl, apiKey = apiKey)),
             activeEndpoint = 0,
         )
     } else {
@@ -111,7 +118,7 @@ fun Settings.editActive(baseUrl: String? = null, apiKey: String? = null): Settin
     var s = migrateEndpoints()
     if (s.endpoints.isEmpty()) {
         // 全新用户（旧字段也空）：首个编辑动作直接种第 0 槽
-        s = s.copy(endpoints = listOf(EndpointProfile(label = "地址1")))
+        s = s.copy(endpoints = listOf(EndpointProfile(label = L("地址1","Endpoint 1"))))
     }
     val i = s.activeEndpoint.coerceIn(0, s.endpoints.lastIndex)
     val p = s.endpoints[i]
@@ -124,7 +131,7 @@ fun Settings.editActive(baseUrl: String? = null, apiKey: String? = null): Settin
 fun Settings.switchEndpoint(index: Int): Settings {
     val target = index.coerceIn(0, 2)
     var eps = endpoints
-    while (eps.size <= target) eps = eps + EndpointProfile(label = "地址${eps.size + 1}")
+    while (eps.size <= target) eps = eps + EndpointProfile(label = L("地址","Endpoint ") + "${eps.size + 1}")
     return copy(endpoints = eps, activeEndpoint = target).syncActive()
 }
 

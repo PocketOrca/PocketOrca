@@ -110,14 +110,14 @@ fun ChatRoute(
     var citeCard by remember { mutableStateOf<CitationSource?>(null) }
 
     // 反向列表（reverseLayout）：index 0 固定在底部，流式增长天然贴底，不再依赖逐帧补滚动。
-    // 用户上拖即离开 index 0，新内容不会把画面拽回；回到底部（或点「↓」）才恢复跟随。
+    // 用户上拖即离开 index 0，新内容不会把画面拽回；L("回到底部","Back to bottom")（或点「↓」）才恢复跟随。
     val atBottom by remember {
         derivedStateOf {
             listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 24
         }
     }
 
-    // 消息数量变化（发送 / 重新生成）或切换会话 → 回到底部。
+    // 消息数量变化（发送 / 重新生成）或切换会话 → L("回到底部","Back to bottom")。
     LaunchedEffect(state.currentId, messages.size) {
         if (messages.isEmpty()) return@LaunchedEffect
         listState.animateScrollToItem(0)
@@ -168,7 +168,7 @@ fun ChatRoute(
                             .size(38.dp)
                             .glassSurface(glass = settings.glass, shape = CircleShape)
                             .clip(CircleShape)
-                            .clickable(onClickLabel = "回到底部") {
+                            .clickable(onClickLabel = L("回到底部","Back to bottom")) {
                                 scope.launch {
                                     listState.animateScrollToItem(0)
                                 }
@@ -219,7 +219,7 @@ fun ChatRoute(
 
         TopBarRow(
             modifier = Modifier.align(Alignment.TopCenter),
-            modelLabel = if (settings.useMock) "Mock · 离线演示" else settings.model.ifBlank { "未连接" },
+            modelLabel = if (settings.useMock) L("Mock · 离线演示","Mock · offline demo") else settings.model.ifBlank { L("未连接","Not connected") },
             glass = settings.glass,
             models = models,
             onPickModel = onPickModel,
@@ -256,7 +256,7 @@ private fun CitationCard(src: CitationSource) {
         if (src.date.isNotBlank()) {
             Spacer(Modifier.height(4.dp))
             Text(
-                "页内日期：" + src.date + (if (src.fromSnippet) "（摘要）" else ""),
+                L("页内日期：","Page date: ") + src.date + (if (src.fromSnippet) L("（摘要）","(summary)") else ""),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -267,7 +267,7 @@ private fun CitationCard(src: CitationSource) {
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.primary,
             textDecoration = TextDecoration.Underline,
-            modifier = Modifier.clickable(onClickLabel = "打开来源") {
+            modifier = Modifier.clickable(onClickLabel = L("打开来源","Open source")) {
                 runCatching { uriHandler.openUri(src.url) }
             },
         )
@@ -307,7 +307,7 @@ private fun TopBarRow(
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(
                         enabled = models.isNotEmpty(),
-                        onClickLabel = "切换模型",
+                        onClickLabel = L("切换模型","Switch model"),
                     ) { modelMenu = true }
                     .padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -337,9 +337,9 @@ private fun TopBarRow(
             }
         }
         Spacer(Modifier.weight(1f))
-        TopIcon(TopIcons.History, "历史对话", onOpenHistory)
-        TopIcon(TopIcons.NewChat, "新对话", onNewChat)
-        TopIcon(TopIcons.Settings, "设置", onOpenSettings)
+        TopIcon(TopIcons.History, L("历史对话","History"), onOpenHistory)
+        TopIcon(TopIcons.NewChat, L("新对话","New chat"), onNewChat)
+        TopIcon(TopIcons.Settings, L("设置","Settings"), onOpenSettings)
     }
 }
 
@@ -400,7 +400,7 @@ private fun QuoteBlock(text: String, fontSp: Int, textColor: Color) {
         Spacer(Modifier.width(8.dp))
         Column(Modifier.padding(vertical = 6.dp, horizontal = 0.dp).weight(1f)) {
             Text(
-                "引用",
+                L("引用","Quote"),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.primary,
@@ -458,10 +458,10 @@ private fun MessageRow(
             if (msg.done && msg.text.isNotBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onQuote, modifier = Modifier.height(38.dp)) {
-                        Text("引用", fontSize = 12.sp)
+                        Text(L("引用","Quote"), fontSize = 12.sp)
                     }
                     TextButton(onClick = onResend, modifier = Modifier.height(38.dp)) {
-                        Text("重新发送", fontSize = 12.sp)
+                        Text(L("重新发送","Resend"), fontSize = 12.sp)
                     }
                 }
             }
@@ -520,14 +520,14 @@ private fun MessageRow(
                 if (msg.done && msg.text.isNotBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = onCopy, modifier = Modifier.height(38.dp)) {
-                            Text(if (copied) "已复制" else "复制", fontSize = 12.sp)
+                            Text(if (copied) L("已复制","Copied") else L("复制","Copy"), fontSize = 12.sp)
                         }
                         // vc59：引用整段（整条消息全文）
                         TextButton(onClick = onQuote, modifier = Modifier.height(38.dp)) {
-                            Text("引用", fontSize = 12.sp)
+                            Text(L("引用","Quote"), fontSize = 12.sp)
                         }
                         TextButton(onClick = onRegen, modifier = Modifier.height(38.dp)) {
-                            Text("重新生成", fontSize = 12.sp)
+                            Text(L("重新生成","Regenerate"), fontSize = 12.sp)
                         }
                     }
                 }
@@ -621,7 +621,7 @@ private fun InputArea(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "↩ 引用：" + quote.take(40).replace('\n', ' ') + if (quote.length > 40) "…" else "",
+                    L("↩ 引用：","↩ Quote: ") + quote.take(40).replace('\n', ' ') + if (quote.length > 40) "…" else "",
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -632,7 +632,7 @@ private fun InputArea(
                     modifier = Modifier
                         .defaultMinSize(minWidth = 34.dp, minHeight = 34.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable(onClickLabel = "取消引用") { onClearQuote() },
+                        .clickable(onClickLabel = L("取消引用","Cancel quote")) { onClearQuote() },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("×", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -650,7 +650,7 @@ private fun InputArea(
                 value = input,
                 onValueChange = onInput,
                 modifier = Modifier.weight(1f).focusRequester(focusRequester),
-                placeholder = { Text("输入消息…", fontSize = 15.sp) },
+                placeholder = { Text(L("输入消息…","Type a message…"), fontSize = 15.sp) },
                 maxLines = 5,
                 shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -669,7 +669,7 @@ private fun InputArea(
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             ) {
-                Text(if (streaming) "停止" else "发送", fontSize = 14.sp)
+                Text(if (streaming) L("停止","Stop") else L("发送","Send"), fontSize = 14.sp)
             }
         }
     }

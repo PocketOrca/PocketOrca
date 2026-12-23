@@ -96,7 +96,7 @@ fun SettingsPanel(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.38f))
-                .clickable(onClickLabel = "关闭设置") { onDismiss() },
+                .clickable(onClickLabel = L("关闭设置","Close settings")) { onDismiss() },
         )
         Column(
             modifier = Modifier
@@ -118,7 +118,7 @@ fun SettingsPanel(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("设置", fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                Text(L("设置","Settings"), fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                 Box(
                     Modifier
                         .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
@@ -129,7 +129,7 @@ fun SettingsPanel(
             }
 
             // ── 常用：主题色 ──
-            Label("主题色（左右滑动）")
+            Label(L("主题色（左右滑动）","Accent color (swipe)"))
             val accents = AccentPalette.all
             val selIndex = accents.indexOfFirst { it.id == settings.accent }.coerceAtLeast(0)
             val accentRow = rememberLazyListState()
@@ -149,7 +149,7 @@ fun SettingsPanel(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(CircleShape)
-                            .clickable(onClickLabel = "主题色 ${accent.label}") {
+                            .clickable(onClickLabel = L("主题色 ","Accent ") + "${accent.label}") {
                                 onUpdate(settings.copy(accent = accent.id))
                             },
                         contentAlignment = Alignment.Center,
@@ -174,13 +174,13 @@ fun SettingsPanel(
                 }
             }
             Text(
-                "${accents[selIndex].label} · 共 ${accents.size} 套",
+                "${accents[selIndex].label} · " + L("共 ${accents.size} 套", "${accents.size} themes"),
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             // ── 常用：文字大小 ──
-            Label("文字大小")
+            Label(L("文字大小","Text size"))
             var dragSize by remember(settings.fontSize) { mutableFloatStateOf(settings.fontSize.toFloat()) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("A", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -203,7 +203,7 @@ fun SettingsPanel(
             )
 
             // ── 常用：文字颜色 ──
-            Label("文字颜色")
+            Label(L("文字颜色","Text color"))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -219,7 +219,7 @@ fun SettingsPanel(
             }
 
             // ── 常用：背景样式（vc55 补遗：重排清单原漏此项，随迁保留） ──
-            Label("背景")
+            Label(L("背景","Background"))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -235,20 +235,32 @@ fun SettingsPanel(
 
             Spacer(Modifier.height(6.dp))
             SwitchRow(
-                title = "联网搜索",
+                title = L("联网搜索","Web search"),
                 checked = settings.webSearch,
                 onCheckedChange = { onUpdate(settings.copy(webSearch = it)) },
             )
             SwitchRow(
-                title = "深色模式",
+                title = L("深色模式","Dark mode"),
                 checked = settings.dark,
                 onCheckedChange = { onUpdate(settings.copy(dark = it)) },
             )
             SwitchRow(
-                title = "毛玻璃特效",
+                title = L("毛玻璃特效","Glass effect"),
                 checked = settings.glass,
                 onCheckedChange = { onUpdate(settings.copy(glass = it)) },
             )
+
+            Spacer(Modifier.height(6.dp))
+            Label(L("语言 / Language", "Language / 语言"))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LanguageOptions.forEach { opt ->
+                    ChoiceChip(
+                        label = opt.label,
+                        selected = settings.language == opt.id,
+                        onClick = { onUpdate(settings.copy(language = opt.id)) },
+                    )
+                }
+            }
 
             Spacer(Modifier.height(4.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
@@ -257,24 +269,24 @@ fun SettingsPanel(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClickLabel = "高级选项") { advOpen = !advOpen }
+                    .clickable(onClickLabel = L("高级选项","Advanced")) { advOpen = !advOpen }
                     .onGloballyPositioned { advRowTop = it.positionInWindow().y }
                     .padding(vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("高级选项", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                Text(L("高级选项","Advanced"), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                 Text(if (advOpen) "▾" else "▸", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             AnimatedVisibility(visible = advOpen) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                     // ── vc56 三端点槽位：三选一切换，输入框只编辑当前活动槽 ──
-                    Label("接口地址（三选一）")
+                    Label(L("接口地址（三选一）","Endpoints (up to 3)"))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (i in 0 until 3) {
                             val active = i == settings.activeEndpoint
                             val ep = settings.endpoints.getOrNull(i)
-                            val label = ep?.label?.ifBlank { "地址${i + 1}" } ?: "地址${i + 1}"
+                            val label = ep?.label?.ifBlank { L("地址","Endpoint ") + "${i + 1}" } ?: L("地址","Endpoint ") + "${i + 1}"
                             Box(
                                 Modifier
                                     .weight(1f)
@@ -288,7 +300,7 @@ fun SettingsPanel(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    if (ep == null) "$label（空）" else label,
+                                    if (ep == null) label + L("（空）"," (empty)") else label,
                                     fontSize = 12.sp,
                                     maxLines = 1,
                                     color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
@@ -297,11 +309,11 @@ fun SettingsPanel(
                         }
                     }
                     Text(
-                        "点槽位切换接口；下方 Base URL / Key 只改当前选中的槽。未配置的槽先填地址并拉取模型后才能选用。",
+                        L("点槽位切换接口；下方 Base URL / Key 只改当前选中的槽。未配置的槽先填地址并拉取模型后才能选用。","Tap a slot to switch; Base URL / Key below edit the selected slot. Fill in an endpoint and fetch models before using an empty slot."),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Label("Base URL（OpenAI 兼容）")
+                    Label(L("Base URL（OpenAI 兼容）","Base URL (OpenAI-compatible)"))
                     OutlinedTextField(
                         value = settings.baseUrl,
                         onValueChange = { onUpdate(settings.editActive(baseUrl = it)) },
@@ -311,7 +323,7 @@ fun SettingsPanel(
                         shape = RoundedCornerShape(10.dp),
                     )
 
-                    Label("API Key（可空）")
+                    Label(L("API Key（可空）","API Key (optional)"))
                     OutlinedTextField(
                         value = settings.apiKey,
                         onValueChange = { onUpdate(settings.editActive(apiKey = it)) },
@@ -330,13 +342,13 @@ fun SettingsPanel(
                             contentColor = MaterialTheme.colorScheme.onSurface,
                         ),
                     ) {
-                        Text(if (fetching) "拉取中…" else "拉取模型列表", fontSize = 13.sp)
+                        Text(if (fetching) L("拉取中…","Fetching…") else L("拉取模型列表","Fetch models"), fontSize = 13.sp)
                     }
                     if (fetchError.isNotBlank()) {
                         Text(fetchError, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                     }
 
-                    Label("模型")
+                    Label(L("模型","Model"))
                     Box {
                         Row(
                             modifier = Modifier
@@ -348,7 +360,7 @@ fun SettingsPanel(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                settings.model.ifBlank { if (models.isEmpty()) "未选择（先拉取）" else "未选择" },
+                                settings.model.ifBlank { if (models.isEmpty()) L("未选择（先拉取）","None (fetch first)") else L("未选择","None") },
                                 fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f),
@@ -357,7 +369,7 @@ fun SettingsPanel(
                         }
                         DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
                             if (models.isEmpty()) {
-                                DropdownMenuItem(text = { Text("暂无模型，先拉取", fontSize = 13.sp) }, onClick = { modelMenu = false })
+                                DropdownMenuItem(text = { Text(L("暂无模型，先拉取","No models — fetch first"), fontSize = 13.sp) }, onClick = { modelMenu = false })
                             }
                             models.forEach { id ->
                                 DropdownMenuItem(
@@ -372,12 +384,12 @@ fun SettingsPanel(
                     }
 
                     SwitchRow(
-                        title = "Mock 模式（断网演示）",
+                        title = L("Mock 模式（断网演示）","Mock mode (offline demo)"),
                         checked = settings.useMock,
                         onCheckedChange = { onUpdate(settings.copy(useMock = it)) },
                     )
 
-                    Label("自定义搜索端点（可空）")
+                    Label(L("自定义搜索端点（可空）","Custom search endpoint (optional)"))
                     val epValue = settings.searchEndpoint.trim()
                     val epError = if (epValue.isEmpty()) null else try {
                         GenericEndpointEngine.validate(epValue)
@@ -399,7 +411,7 @@ fun SettingsPanel(
                             }
                         },
                     )
-                    Label("端点 Key（可空）")
+                    Label(L("端点 Key（可空）","Endpoint key (optional)"))
                     OutlinedTextField(
                         value = settings.searchEndpointKey,
                         onValueChange = { onUpdate(settings.copy(searchEndpointKey = it)) },
@@ -409,7 +421,7 @@ fun SettingsPanel(
                         shape = RoundedCornerShape(10.dp),
                     )
 
-                    Label("上下文窗口（token）")
+                    Label(L("上下文窗口（token）","Context window (tokens)"))
                     // 真机事故（1213）：value 直接绑 settings.contextWindow 且每次输入都 coerceIn，
                     // 删一个字符 → 空 → 0 → 立刻被拉回 2048，等于输入框没法编辑。改为本地草稿 + 只在合法时落库。
                     var ctxText by remember { mutableStateOf(settings.contextWindow.toString()) }
@@ -430,14 +442,14 @@ fun SettingsPanel(
                         supportingText = {
                             Text(
                                 when {
-                                    !ctxValid -> "填 0 = 自动，或 2048–131072 的具体值"
-                                    settings.contextWindow == 0 -> "当前生效：自动（跟随模型窗口；解析不到就不裁剪）"
-                                    else -> "当前生效：${settings.contextWindow}（手动，超出会裁剪旧对话）"
+                                    !ctxValid -> L("填 0 = 自动，或 2048–131072 的具体值","0 = auto, or 2048–131072")
+                                    settings.contextWindow == 0 -> L("当前生效：自动（跟随模型窗口；解析不到就不裁剪）","Active: auto (model window; no trimming if unknown)")
+                                    else -> L("当前生效：","Active: ") + "${settings.contextWindow}" + L("（手动，超出会裁剪旧对话）"," (manual, older turns trimmed)")
                                 },
                                 fontSize = 11.sp,
                             )
                         },
-                        placeholder = { Text("0 = 自动（推荐）", fontSize = 13.sp) },
+                        placeholder = { Text(L("0 = 自动（推荐）","0 = auto (recommended)"), fontSize = 13.sp) },
                         shape = RoundedCornerShape(10.dp),
                     )
 
@@ -449,9 +461,9 @@ fun SettingsPanel(
                             .padding(vertical = 10.dp),
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("记忆", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text(L("记忆","Memory"), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
                             Text(
-                                "事实 / 原文 / 技能三层，BC 模块接入",
+                                L("事实 / 原文 / 技能三层，BC 模块接入","Facts / raw chat / skills"),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -461,7 +473,7 @@ fun SettingsPanel(
 
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "设置保存在本机。默认端点指向 VM .213:8080（35B）。",
+                        L("设置保存在本机。默认端点指向 VM .213:8080（35B）。","Settings are stored locally."),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -484,7 +496,7 @@ fun SettingsPanel(
                     "www.pocketorca.com",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clickable(onClickLabel = "官网") { uriHandler.openUri("https://pocketorca.com") },
+                    modifier = Modifier.clickable(onClickLabel = L("官网","Website")) { uriHandler.openUri("https://pocketorca.com") },
                 )
                 Text(
                     "PocketOrca v$AppVersionName",

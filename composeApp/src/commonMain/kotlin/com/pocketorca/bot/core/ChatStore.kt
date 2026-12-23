@@ -1,5 +1,7 @@
 package com.pocketorca.bot.core
 
+import com.pocketorca.bot.ui.L
+
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -93,7 +95,7 @@ class ChatStore(
         val now = nowMillis()
         val conv = Conversation(
             id = "conv_${now}_${(nextId++).toString(36)}",
-            title = "新对话",
+            title = L("新对话","New chat"),
             messages = emptyList(),
             createdAt = now,
             updatedAt = now,
@@ -116,7 +118,7 @@ class ChatStore(
         if (text.isEmpty() || st.streaming) return
         val conv = st.current ?: return
         if (!settings.canSend) {
-            _state.update { it.copy(error = "未配置模型：请在设置里拉取模型，或打开 Mock 模式") }
+            _state.update { it.copy(error = L("未配置模型：请在设置里拉取模型，或打开 Mock 模式","No model configured: fetch a model in Settings, or enable Mock mode")) }
             return
         }
         val quote = st.quote
@@ -253,7 +255,7 @@ class ChatStore(
             } catch (e: Throwable) {
                 // Catch Throwable 而非 Exception：NoClassDefFoundError / OOM 等 Error 不接住就是闪退
                 AppLog.mark("send: FAILED ${e::class.simpleName}: ${e.message}")
-                failed = "调用失败：${e.message ?: e::class.simpleName ?: "未知错误"}"
+                failed = L("调用失败：","Call failed: ") + "${e.message ?: e::class.simpleName ?: L("未知错误","unknown")}"
             } finally {
                 feed.close()
                 if (failed == null) {

@@ -30,10 +30,14 @@ object WriteIntent {
         "帮我记住", "帮忙记住", "帮我记一下", "帮我记下", "帮我记",
         "你要记住", "你记住", "记一下", "记下来", "记下", "记住",
         "别忘了", "别忘记", "不要忘记", "记得提醒我", "提醒我",
+        // i18n Beta（1223）：英文触发词。startsWith 大小写不敏感（中文档行为逐字节不变）。
+        "remember that", "remember this", "remember,", "remember:", "remember",
+        "keep in mind", "note that", "make a note", "don't forget", "do not forget",
+        "remind me",
     )
 
     /** 命中后不写事实、由 App 回固定文案的动作。 */
-    private val UNSUPPORTED = arrayOf("提醒我", "记得提醒我", "到点叫我", "叫我起床")
+    private val UNSUPPORTED = arrayOf("提醒我", "记得提醒我", "到点叫我", "叫我起床", "remind me", "wake me up")
 
     private const val LEAD = " \t\n:：,，、。;；"
     private const val TAIL = "。.！!？?~～ \t\n"
@@ -41,6 +45,8 @@ object WriteIntent {
     /** 疑问线索：出现则说明这句话是提问，不是（或不只是）写入。 */
     private val QUESTION_CUES = arrayOf(
         "什么", "几", "多少", "哪", "吗", "呢", "怎么", "为什么", "是否", "?", "？",
+        // i18n Beta：英文疑问线索
+        "what", "how", "when", "who", "why", "which",
     )
 
     /** 句界（用于切出「写入内容」与「剩余问题」）。 */
@@ -58,7 +64,7 @@ object WriteIntent {
         if (t.isEmpty()) return null
         var verb: String? = null
         for (v in VERBS) {
-            if (v.isNotEmpty() && t.startsWith(v)) {
+            if (v.isNotEmpty() && t.startsWith(v, ignoreCase = true)) {
                 verb = v
                 break
             }
@@ -100,5 +106,5 @@ object WriteIntent {
         return Write(content, rest)
     }
 
-    private fun isQuestion(s: String): Boolean = QUESTION_CUES.any { s.contains(it) }
+    private fun isQuestion(s: String): Boolean = QUESTION_CUES.any { s.contains(it, ignoreCase = true) }
 }

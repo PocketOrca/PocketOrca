@@ -1,5 +1,7 @@
 package com.pocketorca.bot.core.web
 
+import com.pocketorca.bot.core.L
+
 import com.pocketorca.bot.core.tools.ToolSpec
 import com.pocketorca.bot.core.tools.schema
 import kotlinx.coroutines.withTimeoutOrNull
@@ -96,13 +98,19 @@ object WebResearchTool {
         val timeLookup = timeSearch?.let { WebLookupTool(it, fetch, now) }
         return ToolSpec(
             name = NAME,
-            description = "深度联网调研（新闻、利率、价格、对比评测等需要多来源的问题）。" +
-                "一次调用会自动多路搜索、抓取正文并交叉汇总。query 用「实体 + 属性」关键词，" +
-                "例如「美联储 最新 利率」「A 和 B 哪个好」。结果带来源编号，回答时按来源引用；" +
-                "查不到就如实说查不到，不要编。",
+            description = L(
+                "深度联网调研（新闻、利率、价格、对比评测等需要多来源的问题）。" +
+                    "一次调用会自动多路搜索、抓取正文并交叉汇总。query 用「实体 + 属性」关键词，" +
+                    "例如「美联储 最新 利率」「A 和 B 哪个好」。结果带来源编号，回答时按来源引用；" +
+                    "查不到就如实说查不到，不要编。",
+                "Deep web research (news, interest rates, prices, comparisons — anything needing multiple sources). " +
+                    "One call automatically fans out searches, fetches pages and cross-summarizes. query = \"entity + attribute\" keywords, " +
+                    "e.g. \"Fed latest interest rate\" or \"A vs B which is better\". Results carry source numbers — cite them in the answer; " +
+                    "if nothing is found, say so honestly — do not invent.",
+            ),
             parameters = schema(
                 mapOf(
-                    "query" to ("string" to "调研主题（实体 + 属性），例如：美联储 最新 利率"),
+                    "query" to ("string" to L("调研主题（实体 + 属性），例如：美联储 最新 利率","Research topic (entity + attribute), e.g. Fed latest interest rate")),
                 ),
                 listOf("query"),
             ),

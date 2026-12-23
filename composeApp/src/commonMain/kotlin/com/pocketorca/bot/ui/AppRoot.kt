@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pocketorca.bot.core.AppLang
 import com.pocketorca.bot.core.ChatService
 import com.pocketorca.bot.core.ChatStore
 import com.pocketorca.bot.core.MemoryAdmin
@@ -52,8 +53,10 @@ import com.pocketorca.bot.core.Conversation
 import com.pocketorca.bot.core.Persistence
 import com.pocketorca.bot.core.Settings
 import com.pocketorca.bot.core.migrateEndpoints
+import com.pocketorca.bot.core.resolveEnglish
 import com.pocketorca.bot.core.switchEndpoint
 import com.pocketorca.bot.core.syncActive
+import com.pocketorca.bot.core.systemPrefersEnglish
 import kotlinx.coroutines.launch
 
 private enum class Page { CHAT, MEMORY }
@@ -90,6 +93,11 @@ fun AppRoot(
     val store = remember {
         ChatStore(scope, serviceFor, { list -> persistence.saveConversations(list) }, onMessage, onSessionChange)
     }
+    // i18n Beta：settings 装载/变更的唯一语言写入点（core 触发词与 UI 文案都吃这一个开关）
+    fun applyLang(s: Settings) {
+        AppLang.english = resolveEnglish(s.language, systemPrefersEnglish())
+    }
+    applyLang(settings)
     LaunchedEffect(Unit) {
         val saved = persistence.loadConversations()
         store.load(saved)
@@ -113,6 +121,7 @@ fun AppRoot(
         val synced = next.migrateEndpoints().syncActive()
         settings = synced
         persistence.saveSettings(synced)
+        applyLang(synced)
     }
 
     fun fetchModels() {
@@ -129,9 +138,9 @@ fun AppRoot(
                     updateSettings(snapshot.copy(model = ids.first()))
                 }
             } catch (e: Exception) {
-                fetchError = "拉取模型列表失败：${e.message ?: e::class.simpleName ?: "未知错误"}"
+                fetchError = L("拉取模型列表失败：", "Failed to fetch models: ") + "${e.message ?: e::class.simpleName ?: L("未知错误", "unknown error")}"
             } catch (e: Throwable) {
-                fetchError = "拉取模型列表失败（${e::class.simpleName}）：${e.message ?: ""}"
+                fetchError = L("拉取模型列表失败（", "Failed to fetch models (") + "${e::class.simpleName}" + L("）：", "): ") + "${e.message ?: ""}"
             } finally {
                 fetching = false
             }
@@ -246,7 +255,7 @@ private fun CrashCard(text: String, onDismiss: () -> Unit) {
                 .padding(14.dp),
         ) {
             Text(
-                "上次闪退记录（诊断版，请复制发我）",
+                L("上次闪退记录（诊断版，请复制发我）", "Last crash record (diagnostics — please copy and send)"),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.error,
@@ -268,10 +277,10 @@ private fun CrashCard(text: String, onDismiss: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Button(onClick = { clipboard.setText(AnnotatedString(text)) }) {
-                    Text("复制全部", fontSize = 13.sp)
+                    Text(L("复制全部", "Copy all"), fontSize = 13.sp)
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("清除并关闭", fontSize = 13.sp)
+                    Text(L("清除并关闭", "Clear and close"), fontSize = 13.sp)
                 }
             }
         }
