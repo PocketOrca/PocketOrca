@@ -12,30 +12,30 @@ import com.pocketorca.bot.core.LANG_SYSTEM
 import com.pocketorca.bot.core.LANG_ZH
 
 /** 主题色板：多套配色，设置页可切（持久化在 Settings.accent）。 */
-data class Accent(val id: String, val label: String, val seed: Color)
+data class Accent(val id: String, val label: String, val en: String, val seed: Color)
 
 object AccentPalette {
     val all: List<Accent> = listOf(
-        Accent("orange", L("橙","Orange"), Color(0xFFEA580C)),
-        Accent("amber", L("琥珀","Amber"), Color(0xFFF59E0B)),
-        Accent("gold", L("金","Gold"), Color(0xFFC9A227)),
-        Accent("yellow", L("黄","Yellow"), Color(0xFFEAB308)),
-        Accent("lime", L("青柠","Lime"), Color(0xFF84CC16)),
-        Accent("emerald", L("绿","Green"), Color(0xFF059669)),
-        Accent("teal", L("青绿","Teal"), Color(0xFF0D9488)),
-        Accent("cyan", L("青","Cyan"), Color(0xFF0891B2)),
-        Accent("sky", L("天蓝","Sky"), Color(0xFF0EA5E9)),
-        Accent("blue", L("蓝","Blue"), Color(0xFF2563EB)),
-        Accent("indigo", L("靛","Indigo"), Color(0xFF4F46E5)),
-        Accent("violet", L("紫","Violet"), Color(0xFF7C3AED)),
-        Accent("purple", L("罗兰","Lavender"), Color(0xFF9333EA)),
-        Accent("fuchsia", L("品红","Magenta"), Color(0xFFC026D3)),
-        Accent("pink", L("粉","Pink"), Color(0xFFDB2777)),
-        Accent("rose", L("玫","Rose"), Color(0xFFE11D48)),
-        Accent("red", L("红","Red"), Color(0xFFDC2626)),
-        Accent("coral", L("珊瑚","Coral"), Color(0xFFF4511E)),
-        Accent("wine", L("酒红","Wine"), Color(0xFF9F1239)),
-        Accent("graphite", L("石墨","Graphite"), Color(0xFF475569)),
+        Accent("orange", "橙", "Orange", Color(0xFFEA580C)),
+        Accent("amber", "琥珀", "Amber", Color(0xFFF59E0B)),
+        Accent("gold", "金", "Gold", Color(0xFFC9A227)),
+        Accent("yellow", "黄", "Yellow", Color(0xFFEAB308)),
+        Accent("lime", "青柠", "Lime", Color(0xFF84CC16)),
+        Accent("emerald", "绿", "Green", Color(0xFF059669)),
+        Accent("teal", "青绿", "Teal", Color(0xFF0D9488)),
+        Accent("cyan", "青", "Cyan", Color(0xFF0891B2)),
+        Accent("sky", "天蓝", "Sky", Color(0xFF0EA5E9)),
+        Accent("blue", "蓝", "Blue", Color(0xFF2563EB)),
+        Accent("indigo", "靛", "Indigo", Color(0xFF4F46E5)),
+        Accent("violet", "紫", "Violet", Color(0xFF7C3AED)),
+        Accent("purple", "罗兰", "Lavender", Color(0xFF9333EA)),
+        Accent("fuchsia", "品红", "Magenta", Color(0xFFC026D3)),
+        Accent("pink", "粉", "Pink", Color(0xFFDB2777)),
+        Accent("rose", "玫", "Rose", Color(0xFFE11D48)),
+        Accent("red", "红", "Red", Color(0xFFDC2626)),
+        Accent("coral", "珊瑚", "Coral", Color(0xFFF4511E)),
+        Accent("wine", "酒红", "Wine", Color(0xFF9F1239)),
+        Accent("graphite", "石墨", "Graphite", Color(0xFF475569)),
     )
 
     fun byId(id: String): Accent = all.firstOrNull { it.id == id } ?: all[0]
@@ -80,14 +80,23 @@ fun PocketOrcaTheme(dark: Boolean, accentId: String, content: @Composable () -> 
     )
 }
 
+/**
+ * i18n Beta（1224 修正）：顶层 val 只在进程启动求值一次，运行中切语言不会重组，
+ * 所以预设项不能在字段里直接 L()——存 zh+en 两个字段，展示时经 display() 现取。
+ */
+fun Accent.display(): String = L(label, en)
+fun FontColorOption.display(): String = L(label, en)
+fun BgStyleOption.display(): String = L(label, en)
+fun LanguageOption.display(): String = label
+
 /** 正文字色预设（设置页可切，持久化在 Settings.fontColor）。 */
-data class FontColorOption(val id: String, val label: String)
+data class FontColorOption(val id: String, val label: String, val en: String)
 
 val FontColorOptions: List<FontColorOption> = listOf(
-    FontColorOption("default", L("默认","Default")),
-    FontColorOption("accent", L("主题","Theme")),
-    FontColorOption("soft", L("柔和","Soft")),
-    FontColorOption("contrast", L("高对比","Contrast")),
+    FontColorOption("default", "默认", "Default"),
+    FontColorOption("accent", "主题", "Theme"),
+    FontColorOption("soft", "柔和", "Soft"),
+    FontColorOption("contrast", "高对比", "Contrast"),
 )
 
 /** 把 fontColor id 解析成实际颜色；未知 id 回退默认（onBackground）。 */
@@ -100,22 +109,28 @@ fun messageTextColor(id: String): Color = when (id) {
 }
 
 /** 字号预设（sp）。 */
-val FontSizeOptions: List<Pair<Int, String>> = listOf(13 to L("小","S"), 15 to L("标准","M"), 17 to L("大","L"), 20 to L("特大","XL"))
+/** 字号预设（sp）——设置页现用滑杆，此项留作扩展；同样存 zh+en 防顶层求值冻结。 */
+data class FontSizeOption(val sp: Int, val label: String, val en: String)
+fun FontSizeOption.display(): String = L(label, en)
+val FontSizeOptions: List<FontSizeOption> = listOf(
+    FontSizeOption(13, "小", "S"), FontSizeOption(15, "标准", "M"),
+    FontSizeOption(17, "大", "L"), FontSizeOption(20, "特大", "XL"),
+)
 
 /** 背景风格预设。 */
-data class BgStyleOption(val id: String, val label: String)
+data class BgStyleOption(val id: String, val label: String, val en: String)
 
 val BgStyleOptions: List<BgStyleOption> = listOf(
-    BgStyleOption("solid", L("纯色","Solid")),
-    BgStyleOption("effect", L("纯色+特效","Solid+FX")),
-    BgStyleOption("aurora", L("极光","Aurora")),
+    BgStyleOption("solid", "纯色", "Solid"),
+    BgStyleOption("effect", "纯色+特效", "Solid+FX"),
+    BgStyleOption("aurora", "极光", "Aurora"),
 )
 
 /** 语言预设（Settings.language；system=跟随系统）。 */
-data class LanguageOption(val id: String, val label: String)
+data class LanguageOption(val id: String, val label: String, val en: String)
 
 val LanguageOptions: List<LanguageOption> = listOf(
-    LanguageOption(LANG_SYSTEM, L("跟随系统","System")),
-    LanguageOption(LANG_ZH, "中文"),
-    LanguageOption(LANG_EN, "English"),
+    LanguageOption(LANG_SYSTEM, "跟随系统", "System"),
+    LanguageOption(LANG_ZH, "中文", "中文"),
+    LanguageOption(LANG_EN, "English", "English"),
 )

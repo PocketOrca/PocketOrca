@@ -149,7 +149,7 @@ fun SettingsPanel(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(CircleShape)
-                            .clickable(onClickLabel = L("主题色 ","Accent ") + "${accent.label}") {
+                            .clickable(onClickLabel = L("主题色 ","Accent ") + accent.display()) {
                                 onUpdate(settings.copy(accent = accent.id))
                             },
                         contentAlignment = Alignment.Center,
@@ -174,7 +174,7 @@ fun SettingsPanel(
                 }
             }
             Text(
-                "${accents[selIndex].label} · " + L("共 ${accents.size} 套", "${accents.size} themes"),
+                "${accents[selIndex].display()} · " + L("共 ${accents.size} 套", "${accents.size} themes"),
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -210,7 +210,7 @@ fun SettingsPanel(
             ) {
                 FontColorOptions.forEach { opt ->
                     ChoiceChip(
-                        label = opt.label,
+                        label = opt.display(),
                         selected = settings.fontColor == opt.id,
                         dot = messageTextColor(opt.id),
                         onClick = { onUpdate(settings.copy(fontColor = opt.id)) },
@@ -226,7 +226,7 @@ fun SettingsPanel(
             ) {
                 BgStyleOptions.forEach { opt ->
                     ChoiceChip(
-                        label = opt.label,
+                        label = opt.display(),
                         selected = settings.bgStyle == opt.id,
                         onClick = { onUpdate(settings.copy(bgStyle = opt.id)) },
                     )
@@ -255,7 +255,7 @@ fun SettingsPanel(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LanguageOptions.forEach { opt ->
                     ChoiceChip(
-                        label = opt.label,
+                        label = opt.display(),
                         selected = settings.language == opt.id,
                         onClick = { onUpdate(settings.copy(language = opt.id)) },
                     )
