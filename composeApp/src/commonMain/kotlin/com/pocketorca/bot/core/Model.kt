@@ -81,6 +81,11 @@ data class Settings(
      * 只加字段不改名，旧 JSON 兼容（kotlinx 默认值回落）。
      */
     val language: String = LANG_SYSTEM,
+    /**
+     * vc76 欢迎引导（首启 onboarding）：false = 首启显示欢迎页+API 配置页。
+     * 旧用户兼容：AppRoot 侧用 baseUrl 非空判「已配置」跳过引导，不靠此字段。
+     */
+    val onboarded: Boolean = false,
 ) {
     /** 与 web 端 canSend 同口径：有模型名，或开了 mock。 */
     val canSend: Boolean get() = model.isNotBlank() || useMock

@@ -87,6 +87,8 @@ fun AppRoot(
     var showSettings by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(Page.CHAT) }
+    // vc76 首启引导：新用户（未 onboarded 且从未配过端点）先走欢迎页；老用户（baseUrl 已配置）无感跳过
+    var showOnboarding by remember { mutableStateOf(!settings.onboarded && settings.baseUrl.isBlank() && !settings.useMock) }
     // 诊断版：上次未捕获崩溃的现场（堆栈 + 埋点），选中可复制
     var crashText by remember { mutableStateOf(persistence.lastCrash()) }
 
@@ -163,7 +165,22 @@ fun AppRoot(
                 .safeDrawingPadding()
                 .consumeWindowInsets(WindowInsets.safeDrawing)
         ) {
-            when (page) {
+            if (showOnboarding) {
+                OnboardingRoute(
+                    settings = settings,
+                    models = models,
+                    fetching = fetching,
+                    fetchError = fetchError,
+                    onUpdate = ::updateSettings,
+                    onFetchModels = ::fetchModels,
+                    // 完成/跳过统一收口：落 onboarded + 进主页 + 重拉模型（草稿已在 Onboarding 内落库）
+                    onFinish = {
+                        updateSettings(settings.copy(onboarded = true))
+                        showOnboarding = false
+                        fetchModels()
+                    },
+                )
+            } else when (page) {
                 Page.MEMORY -> MemoryScreen(admin = memoryAdmin, onBack = { page = Page.CHAT })
                 Page.CHAT -> ChatRoute(
                     state = state,
