@@ -60,10 +60,10 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // v0.1.0 正式签名（用户 1224 拍板换正式 keystore）：密码在 ~/keystores/pocketorca-sign.properties（chmod 600，不入库）
-            signingConfig = if (File("/home/user/keystores/pocketorca-sign.properties").exists())
+            signingConfig = if (File(System.getProperty("user.home") + "/keystores/pocketorca-sign.properties").exists())
                 signingConfigs.create("release") {
                     val p = Properties()
-                    File("/home/user/keystores/pocketorca-sign.properties").inputStream().use { p.load(it) }
+                    File(System.getProperty("user.home") + "/keystores/pocketorca-sign.properties").inputStream().use { p.load(it) }
                     storeFile = File(p.getProperty("storeFile"))
                     storePassword = p.getProperty("storePassword")
                     keyAlias = p.getProperty("keyAlias")

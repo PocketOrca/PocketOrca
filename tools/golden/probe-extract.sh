@@ -4,7 +4,7 @@
 # 时区钉死 Asia/Shanghai：absolutize 走 Norm.date（系统时区）。
 set -euo pipefail
 export LC_ALL=${GOLDEN_LC_ALL:-C.UTF-8}
-ROOT=/home/user/npu-llm-apk
+ROOT=${NPULLM_ROOT:-$HOME/npu-llm-apk}
 HERE=$(cd "$(dirname "$0")" && pwd)
 JDK=$HOME/llama-apk/sdk/jdk21/bin
 JSON=$ROOT/test-libs/org-json.jar

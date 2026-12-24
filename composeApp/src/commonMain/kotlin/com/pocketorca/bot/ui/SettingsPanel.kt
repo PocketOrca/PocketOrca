@@ -319,7 +319,7 @@ fun SettingsPanel(
                         onValueChange = { onUpdate(settings.editActive(baseUrl = it)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        placeholder = { Text("http://192.168.1.213:8080/v1", fontSize = 13.sp) },
+                        placeholder = { Text("http://192.168.1.x:8080/v1", fontSize = 13.sp) },
                         shape = RoundedCornerShape(10.dp),
                     )
 

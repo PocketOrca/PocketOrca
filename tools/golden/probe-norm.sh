@@ -2,7 +2,7 @@
 # BC-2：旧实现对拍探针（Norm 先跑通，后续每个平移类照此扩）。
 # 输出 tools/golden/out/norm.json，并复制为 core 的测试资源。
 set -euo pipefail
-ROOT=/home/user/npu-llm-apk
+ROOT=${NPULLM_ROOT:-$HOME/npu-llm-apk}
 HERE=$(cd "$(dirname "$0")" && pwd)
 JDK=$HOME/llama-apk/sdk/jdk21/bin
 JSON=$ROOT/test-libs/org-json.jar
