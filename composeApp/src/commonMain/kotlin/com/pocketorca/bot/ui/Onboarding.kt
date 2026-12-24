@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -401,30 +402,32 @@ private fun ApiConfigPage(
         // ── 段三独立卡：拉取模型 + 模型选择（此段将来随连接方式复用，独立成框） ──
         Column(
             Modifier.fillMaxWidth().glassSurface(glass = settings.glass, shape = RoundedCornerShape(22.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Label(L("模型", "Model"))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = {
-                        // 拉模型前先把草稿落库（fetchModels 读的是 settings 快照）
-                        onUpdate(settings.editActive(baseUrl = baseText.trim(), apiKey = keyText))
-                        onFetchModels()
-                    },
-                    enabled = !fetching && baseText.isNotBlank(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
-                ) {
-                    Text(if (fetching) L("拉取中…", "Fetching…") else L("拉取模型列表", "Fetch models"), fontSize = 13.sp)
-                }
+            Button(
+                onClick = {
+                    // 拉模型前先把草稿落库（fetchModels 读的是 settings 快照）
+                    onUpdate(settings.editActive(baseUrl = baseText.trim(), apiKey = keyText))
+                    onFetchModels()
+                },
+                enabled = !fetching && baseText.isNotBlank(),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            ) {
+                Text(if (fetching) L("获取中…", "Fetching…") else L("获取模型列表", "Fetch models"), fontSize = 13.sp)
+            }
+            if (fetchError.isNotBlank()) {
                 Text(
-                    if (fetchError.isNotBlank()) fetchError else "",
+                    fetchError,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             Box {
@@ -485,7 +488,13 @@ private fun ApiConfigPage(
 
 @Composable
 private fun Label(text: String) {
-    Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+    Text(
+        text,
+        fontSize = 13.sp,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /** 引导页轻量 chip（与设置页 ChoiceChip 同观感，独立实现避免私有依赖）。 */
