@@ -219,7 +219,9 @@ fun ChatRoute(
 
         TopBarRow(
             modifier = Modifier.align(Alignment.TopCenter),
-            modelLabel = if (settings.useMock) L("Mock · 离线演示","Mock · offline demo") else settings.model.ifBlank { L("未连接","Not connected") },
+            // 顶栏只显示模型名：本地 .gguf 路径（/storage/.../xxx.gguf）截取文件名（vc78f 用户要求）
+            modelLabel = if (settings.useMock) L("Mock · 离线演示","Mock · offline demo")
+                else settings.model.substringAfterLast('/').substringAfterLast('\\').ifBlank { L("未连接","Not connected") },
             glass = settings.glass,
             models = models,
             onPickModel = onPickModel,
@@ -327,7 +329,8 @@ private fun TopBarRow(
             DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
                 models.forEach { id ->
                     DropdownMenuItem(
-                        text = { Text(id, fontSize = 13.sp) },
+                        // 显示文件名，选中仍回传完整 id（本地 gguf 路径不进 UI）
+                        text = { Text(id.substringAfterLast('/').substringAfterLast('\\'), fontSize = 13.sp) },
                         onClick = {
                             onPickModel(id)
                             modelMenu = false
