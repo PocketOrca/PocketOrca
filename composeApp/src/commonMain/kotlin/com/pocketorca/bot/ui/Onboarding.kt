@@ -322,13 +322,6 @@ private fun ApiConfigPage(
                     OrcaLlmMark(52.dp)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "PocketOrca-LLM",
-                        fontFamily = BrandFont,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
                         L("✓ 已安装 · 点击打开", "✓ Installed · tap to open"),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.primary,
@@ -363,13 +356,6 @@ private fun ApiConfigPage(
                 ) {
                     OrcaLlmMark(52.dp)
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        "PocketOrca-LLM",
-                        fontFamily = BrandFont,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
                     val uriHandler = LocalUriHandler.current
                     Text(
                         L("未检测到，请到 pocketorca.com 下载最新版", "Not detected — get the latest from pocketorca.com"),
@@ -408,8 +394,15 @@ private fun ApiConfigPage(
                 shape = RoundedCornerShape(10.dp),
             )
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+        }
 
+        Spacer(Modifier.height(10.dp))
+
+        // ── 段三独立卡：拉取模型 + 模型选择（此段将来随连接方式复用，独立成框） ──
+        Column(
+            Modifier.fillMaxWidth().glassSurface(glass = settings.glass, shape = RoundedCornerShape(22.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Label(L("模型", "Model"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
