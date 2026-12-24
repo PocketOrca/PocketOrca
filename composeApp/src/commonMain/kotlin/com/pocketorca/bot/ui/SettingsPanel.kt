@@ -473,7 +473,7 @@ fun SettingsPanel(
 
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        L("设置保存在本机。默认端点指向 VM .213:8080（35B）。","Settings are stored locally."),
+                        L("设置保存在本机。", "Settings are stored locally."),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
