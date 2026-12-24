@@ -4,13 +4,13 @@
 
 # PocketOrca
 
-**随身的贴心小助手——拥有“好记性”的 Agent。**
+**Your pocket companion — the Agent with a "good memory."**
 
-[English](#english) | [中文](#中文)
+[中文](#中文)
 
 `Android · Kotlin Multiplatform · Apache-2.0`
 
-[下载](#获取应用) · [报告问题](../../issues) · [讨论区](../../discussions)
+[Download](#get-the-app) · [Report an issue](../../issues) · [Discussions](../../discussions)
 
 </div>
 
