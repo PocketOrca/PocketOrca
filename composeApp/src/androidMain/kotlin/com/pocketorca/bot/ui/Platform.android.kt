@@ -5,13 +5,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 
-/** PocketOrca-LLM 的 applicationId（llama-apk 树 build.gradle.kts 实据）。 */
-private const val LLM_PACKAGE = "com.example.llama.aichat"
+/**
+ * PocketOrca-LLM 的 applicationId（S25 真机 pm list packages 实据：com.dawoer.npullm）。
+ * 坑：llama-apk 树 build.gradle 写的 com.example.llama.aichat 不是真机包名，勿照抄。
+ */
+private const val LLM_PACKAGE = "com.dawoer.npullm"
 
 @Composable
-actual fun rememberCanLaunchLlmApp(): Boolean {
+actual fun rememberLlmAppStatus(): LlmAppStatus {
     val ctx = LocalContext.current
-    return remember { ctx.packageManager.getLaunchIntentForPackage(LLM_PACKAGE) != null }
+    return remember {
+        if (ctx.packageManager.getLaunchIntentForPackage(LLM_PACKAGE) != null) {
+            LlmAppStatus.INSTALLED
+        } else {
+            LlmAppStatus.NOT_INSTALLED
+        }
+    }
 }
 
 @Composable

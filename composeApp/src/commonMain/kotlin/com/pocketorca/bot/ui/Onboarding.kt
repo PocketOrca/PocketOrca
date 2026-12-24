@@ -1,7 +1,7 @@
 package com.pocketorca.bot.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -15,8 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +24,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,7 +52,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketorca.bot.core.editActive
@@ -78,7 +82,7 @@ fun OnboardingRoute(
     onFinish: () -> Unit,
 ) {
     var step by remember { mutableStateOf(0) }
-    val canLaunchLlm = rememberCanLaunchLlmApp()
+    val canLaunchLlm = rememberLlmAppStatus()
     val launchLlm = rememberLaunchOrcaLlmApp()
 
     // 返回键：API 配置页回欢迎页；欢迎页交系统退出
@@ -120,7 +124,6 @@ fun OnboardingRoute(
 
 // ── 页 1：欢迎 ─────────────────────────────────────────────────────────────
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WelcomePage(
     settings: Settings,
@@ -157,7 +160,7 @@ private fun WelcomePage(
             modifier = Modifier.alpha(logoAlpha),
         )
         Text(
-            L("你的掌上智能助手，记得你、替你把事做对。", "Your pocket AI agent — remembers you, gets things done."),
+            L("您的智能随身小助手", "Your smart pocket companion"),
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.alpha(logoAlpha).padding(top = 4.dp),
@@ -169,41 +172,74 @@ private fun WelcomePage(
                 .alpha(formAlpha)
                 .glassSurface(glass = settings.glass, shape = RoundedCornerShape(22.dp))
                 .padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Label(L("语言 / Language", "语言 / Language"))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 LanguageOptions.forEach { opt ->
-                    ChoiceChipLite(
-                        label = opt.display(),
-                        selected = settings.language == opt.id,
-                        onClick = { onUpdate(settings.copy(language = opt.id)) },
-                    )
+                    Box(Modifier.padding(horizontal = 4.dp)) {
+                        ChoiceChipLite(
+                            label = opt.display(),
+                            selected = settings.language == opt.id,
+                            onClick = { onUpdate(settings.copy(language = opt.id)) },
+                        )
+                    }
                 }
             }
 
-            Label(L("主题色", "Theme color"))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Label(L("主题色（左右滑动）", "Accent color (swipe)"))
+            // 复用设置页的横拉选择器（LazyRow + 选中点放大 + ✓ + 自动滚到选中项）
+            val accents = AccentPalette.all
+            val selIndex = accents.indexOfFirst { it.id == settings.accent }.coerceAtLeast(0)
+            val accentRow = rememberLazyListState()
+            LaunchedEffect(settings.accent) {
+                accentRow.animateScrollToItem((selIndex - 1).coerceAtLeast(0))
+            }
+            LazyRow(
+                state = accentRow,
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp),
             ) {
-                AccentPalette.all.forEach { accent ->
+                itemsIndexed(accents) { _, accent ->
                     val selected = settings.accent == accent.id
+                    val dot by animateDpAsState(if (selected) 36.dp else 26.dp, label = "obDot")
                     Box(
-                        Modifier
-                            .size(34.dp)
+                        modifier = Modifier
+                            .size(42.dp)
                             .clip(CircleShape)
-                            .background(accent.seed)
-                            .border(
-                                if (selected) 2.5.dp else 1.dp,
-                                if (selected) MaterialTheme.colorScheme.onBackground
-                                else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.15f),
-                                CircleShape,
-                            )
-                            .clickable { onUpdate(settings.copy(accent = accent.id)) }
-                            .padding(3.dp),
-                    )
+                            .clickable { onUpdate(settings.copy(accent = accent.id)) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(dot)
+                                .clip(CircleShape)
+                                .border(
+                                    2.dp,
+                                    if (selected) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f) else Color.Transparent,
+                                    CircleShape,
+                                )
+                                .padding(3.dp)
+                                .clip(CircleShape)
+                                .background(accent.seed),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) Text("✓", fontSize = 12.sp, color = Color.White)
+                        }
+                    }
                 }
             }
+            Text(
+                "${accents[selIndex].display()} · " + L("共 ${accents.size} 套", "${accents.size} themes"),
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         Spacer(Modifier.weight(1f))
@@ -240,7 +276,7 @@ private fun ApiConfigPage(
     models: List<String>,
     fetching: Boolean,
     fetchError: String,
-    canLaunchLlm: Boolean,
+    canLaunchLlm: LlmAppStatus,
     launchLlm: () -> Boolean,
     onUpdate: (Settings) -> Unit,
     onFetchModels: () -> Unit,
@@ -268,51 +304,83 @@ private fun ApiConfigPage(
         )
         Spacer(Modifier.height(18.dp))
 
-        // ── 上：PocketOrca-LLM 入口（能力位；iOS/无 LLM = 隐藏整块） ──
-        if (canLaunchLlm) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .glassSurface(glass = settings.glass, shape = RoundedCornerShape(22.dp))
-                    .clickable {
-                        if (!launchLlm()) launchHint = L("未能打开 PocketOrca-LLM，请手动填 API。", "Couldn't open PocketOrca-LLM — fill in the API manually.")
-                    }
-                    .padding(vertical = 18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                OrcaMark(64.dp)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "PocketOrca-LLM",
-                    fontFamily = BrandFont,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    L("点击打开，直接使用本机模型", "Tap to open and use the on-device model"),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (launchHint.isNotBlank()) {
-                Text(launchHint, fontSize = 12.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp))
-            }
+        // ── 上：PocketOrca-LLM 入口（三态：已安装→打开 / 未安装→官网下载 / iOS→隐藏整块） ──
+        when (canLaunchLlm) {
+            LlmAppStatus.INSTALLED -> {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .glassSurface(glass = settings.glass, shape = RoundedCornerShape(22.dp))
+                        .clickable {
+                            if (!launchLlm()) launchHint = L("未能打开 PocketOrca-LLM，请手动填 API。", "Couldn't open PocketOrca-LLM — fill in the API manually.")
+                        }
+                        .padding(vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    OrcaMark(64.dp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "PocketOrca-LLM",
+                        fontFamily = BrandFont,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        L("✓ 已安装 · 点击打开", "✓ Installed · tap to open"),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                if (launchHint.isNotBlank()) {
+                    Text(launchHint, fontSize = 12.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp))
+                }
 
-            // ── 中：「或」分隔 ──
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.weight(1f).height(1.dp).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)))
-                Text(
-                    L("或", "or"),
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
-                Box(Modifier.weight(1f).height(1.dp).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)))
+                // ── 中：「或」分隔 ──
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.weight(1f).height(1.dp).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)))
+                    Text(
+                        L("或", "or"),
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                    Box(Modifier.weight(1f).height(1.dp).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)))
+                }
             }
+            LlmAppStatus.NOT_INSTALLED -> {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .glassSurface(glass = settings.glass, shape = RoundedCornerShape(22.dp))
+                        .padding(vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    OrcaMark(64.dp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "PocketOrca-LLM",
+                        fontFamily = BrandFont,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    val uriHandler = LocalUriHandler.current
+                    Text(
+                        L("未检测到，请到 pocketorca.com 下载最新版", "Not detected — get the latest from pocketorca.com"),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                        textDecoration = TextDecoration.Underline,
+                        modifier = Modifier.clickable {
+                            runCatching { uriHandler.openUri("https://www.pocketorca.com") }
+                        },
+                    )
+                }
+            }
+            LlmAppStatus.NOT_SUPPORTED -> { /* iOS：无 LLM app，整块隐藏直接手填 */ }
         }
 
         // ── 下：手填 API ──
