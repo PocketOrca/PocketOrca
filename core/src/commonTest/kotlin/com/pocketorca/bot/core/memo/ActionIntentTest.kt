@@ -43,6 +43,45 @@ class ActionIntentTest {
         assertNull(ActionIntent.note(null))
     }
 
+    // NF-1224：裸「便签」引导式（便签后紧跟标点）
+    @Test
+    fun noteBareLeadWithComma() {
+        assertEquals("明天买牛奶", ActionIntent.note("便签，明天买牛奶")?.text)
+        assertEquals("明天买牛奶", ActionIntent.note("便签,明天买牛奶")?.text)
+    }
+
+    @Test
+    fun noteBareLeadWithColon() {
+        assertEquals("周五交物业费", ActionIntent.note("便签：周五交物业费")?.text)
+        assertEquals("周五交物业费", ActionIntent.note("便签:周五交物业费")?.text)
+    }
+
+    @Test
+    fun noteBareLeadRejectsReadAndNouns() {
+        // 读取/名词不误写
+        assertNull(ActionIntent.note("便签里有什么"))
+        assertNull(ActionIntent.note("便签本"))
+        assertNull(ActionIntent.note("便签清单有哪些"))
+        // 空格式不做
+        assertNull(ActionIntent.note("便签 明天买牛奶"))
+        // 引导后为空不写
+        assertNull(ActionIntent.note("便签，"))
+    }
+
+    @Test
+    fun noteBareLeadRejectsQuestions() {
+        assertNull(ActionIntent.note("便签，明天几号"))
+        assertNull(ActionIntent.note("便签：今天多少钱"))
+    }
+
+    @Test
+    fun noteBareLeadKeepsExistingPrefixes() {
+        // 既有前缀行为逐字节不变
+        assertEquals("明天买牛奶", ActionIntent.note("便签记一下明天买牛奶")?.text)
+        assertEquals("明天买牛奶", ActionIntent.note("便签帮我记明天买牛奶")?.text)
+        assertEquals("交水电费", ActionIntent.note("记到便签：交水电费")?.text)
+    }
+
     // ------------------------------------------------------------ calc
 
     @Test

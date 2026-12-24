@@ -117,6 +117,15 @@ object ActionIntent {
                 break
             }
         }
+        // 裸「便签」引导式（NF-1224）：「便签，X」/「便签：X」等，标点后剥引导直接写入。
+        // 空格式「便签 X」不做（「便签本」「便签清单」会误命中）；读取/问句由上方 NOTE_READ
+        // 与下方 QUESTION_CUES 闸门照常否决。
+        if (rest == null && t.startsWith("便签")) {
+            val c = t.getOrNull(2)
+            if (c == '，' || c == '：' || c == ',' || c == ':') {
+                rest = t.substring(3)
+            }
+        }
         if (rest == null) {
             val m = NOTE_INVERT.find(t)
             if (m != null) {
