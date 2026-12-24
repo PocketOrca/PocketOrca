@@ -148,9 +148,9 @@ private fun WelcomePage(
     ) {
         Spacer(Modifier.height(26.dp))
         Box(Modifier.alpha(logoAlpha).scale(logoScale)) {
-            OrcaMark(112.dp)
+            OrcaMark(132.dp)
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             "PocketOrca",
             fontFamily = BrandFont,
@@ -295,7 +295,7 @@ private fun ApiConfigPage(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 26.dp)
-            .padding(top = 36.dp, bottom = 24.dp),
+            .padding(top = 24.dp, bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -304,7 +304,7 @@ private fun ApiConfigPage(
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
         )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(10.dp))
 
         // ── 上：PocketOrca-LLM 入口（三态：已安装→打开 / 未安装→官网下载 / iOS→隐藏整块） ──
         when (canLaunchLlm) {
@@ -316,10 +316,10 @@ private fun ApiConfigPage(
                         .clickable {
                             if (!launchLlm()) launchHint = L("未能打开 PocketOrca-LLM，请手动填 API。", "Couldn't open PocketOrca-LLM — fill in the API manually.")
                         }
-                        .padding(vertical = 18.dp),
+                        .padding(vertical = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    OrcaLlmMark(64.dp)
+                    OrcaLlmMark(52.dp)
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "PocketOrca-LLM",
@@ -358,10 +358,10 @@ private fun ApiConfigPage(
                     Modifier
                         .fillMaxWidth()
                         .glassSurface(glass = settings.glass, shape = RoundedCornerShape(22.dp))
-                        .padding(vertical = 18.dp),
+                        .padding(vertical = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    OrcaLlmMark(64.dp)
+                    OrcaLlmMark(52.dp)
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "PocketOrca-LLM",
@@ -385,10 +385,10 @@ private fun ApiConfigPage(
             LlmAppStatus.NOT_SUPPORTED -> { /* iOS：无 LLM app，整块隐藏直接手填 */ }
         }
 
-        // ── 下：手填 API ──
+        // ── 下：三段式单卡（段2 API 凭据 ── 横线 ── 段3 模型），vc78 压缩到一屏内 ──
         Column(
-            Modifier.fillMaxWidth().glassSurface(glass = settings.glass, shape = RoundedCornerShape(22.dp)).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxWidth().glassSurface(glass = settings.glass, shape = RoundedCornerShape(22.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Label(L("API 地址（OpenAI 兼容）", "API URL (OpenAI-compatible)"))
             OutlinedTextField(
@@ -408,6 +408,9 @@ private fun ApiConfigPage(
                 shape = RoundedCornerShape(10.dp),
             )
 
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+
+            Label(L("模型", "Model"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
                     onClick = {
@@ -424,12 +427,13 @@ private fun ApiConfigPage(
                 ) {
                     Text(if (fetching) L("拉取中…", "Fetching…") else L("拉取模型列表", "Fetch models"), fontSize = 13.sp)
                 }
+                Text(
+                    if (fetchError.isNotBlank()) fetchError else "",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f),
+                )
             }
-            if (fetchError.isNotBlank()) {
-                Text(fetchError, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
-            }
-
-            Label(L("模型", "Model"))
             Box {
                 Row(
                     Modifier
@@ -437,7 +441,7 @@ private fun ApiConfigPage(
                         .clip(RoundedCornerShape(10.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                         .clickable(enabled = models.isNotEmpty()) { modelMenu = true }
-                        .padding(vertical = 12.dp, horizontal = 12.dp),
+                        .padding(vertical = 10.dp, horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -463,15 +467,10 @@ private fun ApiConfigPage(
                     }
                 }
             }
-            Text(
-                L("拉不到列表？直接在上面填模型名也能用。", "No list? Type the model name above and continue."),
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
 
-        Spacer(Modifier.weight(1f))
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Spacer(Modifier.height(14.dp))
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Button(
                 onClick = {
                     // 继续：草稿一次性落库（trim 后空地址=保持原样，不写坏端点）
