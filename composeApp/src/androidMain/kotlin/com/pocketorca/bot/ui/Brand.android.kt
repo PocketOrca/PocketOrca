@@ -32,3 +32,14 @@ actual fun OrcaMark(size: Dp, modifier: Modifier) {
         modifier = modifier.size(size),
     )
 }
+
+/** PocketOrca-LLM 图标（vc77：从真机安装包 base.apk 提取的 ic_launcher）。 */
+@Composable
+actual fun OrcaLlmMark(size: Dp, modifier: Modifier) {
+    Image(
+        painter = painterResource(R.drawable.pocketorca_llm_icon),
+        contentDescription = "PocketOrca-LLM",
+        contentScale = ContentScale.Fit,
+        modifier = modifier.size(size),
+    )
+}

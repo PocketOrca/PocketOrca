@@ -17,3 +17,7 @@ expect val AppVersionName: String
 
 @Composable
 expect fun OrcaMark(size: Dp, modifier: Modifier = Modifier)
+
+/** PocketOrca-LLM 应用图标（从真机安装包提取；第二页 LLM 入口用，非虎鲸主 logo）。 */
+@Composable
+expect fun OrcaLlmMark(size: Dp, modifier: Modifier = Modifier)

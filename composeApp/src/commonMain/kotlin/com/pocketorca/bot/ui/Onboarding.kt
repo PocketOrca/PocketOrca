@@ -165,6 +165,8 @@ private fun WelcomePage(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.alpha(logoAlpha).padding(top = 4.dp),
         )
+        // 与字标保持统一行距的间隔（vc77：面板不再贴着标语）
+        Spacer(Modifier.height(26.dp).alpha(logoAlpha))
 
         Column(
             Modifier
@@ -317,7 +319,7 @@ private fun ApiConfigPage(
                         .padding(vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    OrcaMark(64.dp)
+                    OrcaLlmMark(64.dp)
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "PocketOrca-LLM",
@@ -359,7 +361,7 @@ private fun ApiConfigPage(
                         .padding(vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    OrcaMark(64.dp)
+                    OrcaLlmMark(64.dp)
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "PocketOrca-LLM",
