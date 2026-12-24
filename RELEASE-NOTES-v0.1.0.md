@@ -1,4 +1,4 @@
-# PocketOrca Bot v0.1.0
+# PocketOrca v0.1.0
 
 您的智能随身小助手 —— 记得你、替你做对事的手机 agent。
 
