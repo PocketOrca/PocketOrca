@@ -44,7 +44,7 @@ class LlmCall(
     val url: String,
     val body: String,
     val bearer: String?,
-    /** 读超时：纯聊 960000ms（覆盖 bmoe stall 墙 900s）；工具循环 60000ms。 */
+    /** 读超时：纯聊 960000ms（覆盖 bmoe stall 墙 900s）；工具循环 300000ms（vc78g 用户定 5min）。 */
     val readTimeoutMs: Int,
     /** 非 200 错误体保留字符数：纯聊 400；工具循环 1200。 */
     val errClip: Int,

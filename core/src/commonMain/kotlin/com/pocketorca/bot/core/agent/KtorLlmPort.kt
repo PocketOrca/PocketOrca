@@ -26,7 +26,7 @@ internal expect fun nowMs(): Long
  * D 组：唯一的 SSE 流式实现（旧 HttpLlmPort.java 248 行，HTTP 换 Ktor）。
  *
  * 口径逐条对齐 vc221（纯聊与工具循环共用，差异只在 [LlmCall] 的参数）：
- * - connectTimeout 5s；读超时由调用方给（纯聊 960s，工具循环 60s）；
+ * - connectTimeout 5s；读超时由调用方给（纯聊 960s，工具循环 300s）；
  * - 非 200：error = "HTTP n · <错误体折叠空白后截断>"；工具循环额外 log 2000 字；
  * - 200 携带 error.message 且本轮零正文零工具：error = 该 message，status = 400；
  * - finish_reason=tool_calls 但无 tool_calls：error = 解析失败话术；
@@ -53,7 +53,7 @@ class KtorLlmPort(
                     header(HttpHeaders.Authorization, "Bearer " + call.bearer)
                 }
                 setBody(call.body)
-                // 单次请求覆盖超时：读超时由调用方给（纯聊 960s / 工具循环 60s），
+                // 单次请求覆盖超时：读超时由调用方给（纯聊 960s / 工具循环 300s），
                 // 总超时给读超时留 30s 余量（旧实现只有 connect+read 两个超时）
                 timeout {
                     connectTimeoutMillis = 5000

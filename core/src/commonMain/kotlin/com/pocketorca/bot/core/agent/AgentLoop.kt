@@ -59,8 +59,8 @@ object AgentLoop {
     const val WEB_TOOL_RESULT_CHARS = 6000
     val WEB_RESULT_TOOLS = setOf("web_search", "web_research", "open_url")
 
-    /** 工具循环的读超时（纯聊是 960s，见 PlainChatRunner）。 */
-    const val READ_MS = 60000
+    /** 工具循环的读超时（vc78g：60s→300s=5min，总超时 330s；纯聊是 960s，见 PlainChatRunner）。 */
+    const val READ_MS = 300000
 
     /** 多轮工具历史瘦身（就地改写 messages 里的 tool 消息）。 */
     fun compactToolHistory(messages: JArr?) {
