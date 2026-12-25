@@ -9,10 +9,11 @@
 [中文](#中文)
 
 <table align="center"><tr>
-  <td align="center" width="300"><img src="img/demo-memory.gif" width="240" alt="Memory: tell it once, force-stop, it still remembers"/></td>
-  <td align="center" width="300"><img src="img/demo-citations.gif" width="240" alt="Web research with numbered, dated citations"/></td>
-  <td align="center" width="300"><img src="img/demo-first-run.gif" width="240" alt="Zero-config first run"/></td>
-  <td align="center" width="300"><img src="img/demo-tools.gif" width="240" alt="Deterministic tools: notes, calc, artifacts"/></td>
+  <td align="center" width="280"><img src="img/demo-memory.gif" width="240" alt="Memory: tell it once, force-stop, it still remembers"/></td>
+  <td align="center" width="280"><img src="img/demo-citations.gif" width="240" alt="Web research with numbered, dated citations"/></td>
+</tr><tr>
+  <td align="center" width="280"><img src="img/demo-first-run.gif" width="240" alt="Zero-config first run"/></td>
+  <td align="center" width="280"><img src="img/demo-tools.gif" width="240" alt="Deterministic tools: notes, calc, artifacts"/></td>
 </tr></table>
 
 `Android · Kotlin Multiplatform · Apache-2.0`
