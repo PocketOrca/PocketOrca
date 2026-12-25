@@ -75,12 +75,12 @@ up and use it — with zero configuration.**
 > v0.1.0 runs models via your own API key (BYOK). A built-in local inference engine is the
 > v0.2 goal — see [Roadmap](#roadmap).
 
-<p align="center">
-  <img src="img/demo-memory.gif" width="260" style="border:1px solid #d0d7de; border-radius:12px; margin:4px;" alt="Memory: tell it once, force-stop, it still remembers"/>
-  <img src="img/demo-citations.gif" width="260" style="border:1px solid #d0d7de; border-radius:12px; margin:4px;" alt="Web research with numbered, dated citations"/>
-  <img src="img/demo-first-run.gif" width="260" style="border:1px solid #d0d7de; border-radius:12px; margin:4px;" alt="Zero-config first run"/>
-  <img src="img/demo-tools.gif" width="260" style="border:1px solid #d0d7de; border-radius:12px; margin:4px;" alt="Deterministic tools: notes, calc, artifacts"/>
-</p>
+<table align="center"><tr>
+  <td align="center" width="270"><img src="img/demo-memory.gif" width="256" alt="Memory: tell it once, force-stop, it still remembers"/></td>
+  <td align="center" width="270"><img src="img/demo-citations.gif" width="256" alt="Web research with numbered, dated citations"/></td>
+  <td align="center" width="270"><img src="img/demo-first-run.gif" width="256" alt="Zero-config first run"/></td>
+  <td align="center" width="270"><img src="img/demo-tools.gif" width="256" alt="Deterministic tools: notes, calc, artifacts"/></td>
+</tr></table>
 
 ## Under the hood (for the curious)
 
@@ -109,12 +109,12 @@ Code: Apache-2.0. The name and orca logo are PocketOrca trademarks — forks wel
 大多数 AI 聊天应用在你关掉它的那一刻就忘光了你——还会一本正经地说"已经帮你记下了"，实际什么都没存。**PocketOrca 反着做：一个有真实记忆、对自己的行为负责的 Agent，希望让 70 岁的母亲和 6 岁的孩子都能用起来，零配置。**
 
 
-<p align="center">
-  <img src="img/demo-memory.gif" width="260" style="border:1px solid #d0d7de; border-radius:12px; margin:4px;" alt="记忆：说一次，强停后仍记得"/>
-  <img src="img/demo-citations.gif" width="260" style="border:1px solid #d0d7de; border-radius:12px; margin:4px;" alt="联网研究：带编号与日期的引用"/>
-  <img src="img/demo-first-run.gif" width="260" style="border:1px solid #d0d7de; border-radius:12px; margin:4px;" alt="零配置首次引导"/>
-  <img src="img/demo-tools.gif" width="260" style="border:1px solid #d0d7de; border-radius:12px; margin:4px;" alt="确定性工具：便签、计算、产物"/>
-</p>
+<table align="center"><tr>
+  <td align="center" width="270"><img src="img/demo-memory.gif" width="256" alt="记忆：说一次，强停后仍记得"/></td>
+  <td align="center" width="270"><img src="img/demo-citations.gif" width="256" alt="联网研究：带编号与日期的引用"/></td>
+  <td align="center" width="270"><img src="img/demo-first-run.gif" width="256" alt="零配置首次引导"/></td>
+  <td align="center" width="270"><img src="img/demo-tools.gif" width="256" alt="确定性工具：便签、计算、产物"/></td>
+</tr></table>
 ## 我们的不同
 
 - 🧠 **真的记得你。** 三层记忆——结构化事实、跨会话的原文召回、技能层。说一次"我的车是黑色途观"：强制停止 App、开一个全新对话、问"我的车是什么"——它答对。多数聊天客户端跨会话什么都不存；有存的也只是一个文本文件。
