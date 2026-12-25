@@ -12,6 +12,13 @@
 
 [Download](#get-the-app) · [Report an issue](../../issues) · [Discussions](../../discussions)
 
+<p align="center">
+  <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/PocketOrca/PocketOrca" alt="Release"/></a>
+  <a href="#get-the-app"><img src="https://img.shields.io/badge/platform-Android-3DDC84" alt="Android"/></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/PocketOrca/PocketOrca" alt="License"/></a>
+  <a href="../../discussions"><img src="https://img.shields.io/badge/discussions-welcome-2ea44f" alt="Discussions"/></a>
+</p>
+
 </div>
 
 ---
