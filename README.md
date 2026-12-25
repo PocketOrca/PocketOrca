@@ -76,10 +76,10 @@ up and use it — with zero configuration.**
 > v0.2 goal — see [Roadmap](#roadmap).
 
 <p align="center">
-  <img src="img/demo-memory.gif" width="260" alt="Memory: tell it once, force-stop, it still remembers"/>
-  &nbsp;&nbsp;<img src="img/demo-citations.gif" width="260" alt="Web research with numbered, dated citations"/>
-  &nbsp;&nbsp;<img src="img/demo-first-run.gif" width="260" alt="Zero-config first run"/>
-  &nbsp;&nbsp;<img src="img/demo-tools.gif" width="260" alt="Deterministic tools: notes, calc, artifacts"/>
+  <img src="img/demo-memory.gif" width="260" style="border:1px solid #d0d7de; border-radius:12px; margin:4px;" alt="Memory: tell it once, force-stop, it still remembers"/>
+  <img src="img/demo-citations.gif" width="260" style="border:1px solid #d0d7de; border-radius:12px; margin:4px;" alt="Web research with numbered, dated citations"/>
+  <img src="img/demo-first-run.gif" width="260" style="border:1px solid #d0d7de; border-radius:12px; margin:4px;" alt="Zero-config first run"/>
+  <img src="img/demo-tools.gif" width="260" style="border:1px solid #d0d7de; border-radius:12px; margin:4px;" alt="Deterministic tools: notes, calc, artifacts"/>
 </p>
 
 ## Under the hood (for the curious)
@@ -110,10 +110,10 @@ Code: Apache-2.0. The name and orca logo are PocketOrca trademarks — forks wel
 
 
 <p align="center">
-  <img src="img/demo-memory.gif" width="260" alt="记忆：说一次，强停后仍记得"/>
-  &nbsp;&nbsp;<img src="img/demo-citations.gif" width="260" alt="联网研究：带编号与日期的引用"/>
-  &nbsp;&nbsp;<img src="img/demo-first-run.gif" width="260" alt="零配置首次引导"/>
-  &nbsp;&nbsp;<img src="img/demo-tools.gif" width="260" alt="确定性工具：便签、计算、产物"/>
+  <img src="img/demo-memory.gif" width="260" style="border:1px solid #d0d7de; border-radius:12px; margin:4px;" alt="记忆：说一次，强停后仍记得"/>
+  <img src="img/demo-citations.gif" width="260" style="border:1px solid #d0d7de; border-radius:12px; margin:4px;" alt="联网研究：带编号与日期的引用"/>
+  <img src="img/demo-first-run.gif" width="260" style="border:1px solid #d0d7de; border-radius:12px; margin:4px;" alt="零配置首次引导"/>
+  <img src="img/demo-tools.gif" width="260" style="border:1px solid #d0d7de; border-radius:12px; margin:4px;" alt="确定性工具：便签、计算、产物"/>
 </p>
 ## 我们的不同
 
