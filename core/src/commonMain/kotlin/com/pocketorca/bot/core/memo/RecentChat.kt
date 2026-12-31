@@ -24,8 +24,8 @@ import kotlinx.datetime.toLocalDateTime
  */
 object RecentChat {
 
-    const val MAX_MSGS = 8
-    const val MAX_CHARS = 80
+    const val MAX_MSGS = 12
+    const val MAX_CHARS = 120
 
     /** 注入块正文前缀，与 [MemoLogic.INJECT_HEAD] 同源（检索侧据此跳过本块）。 */
     const val HEAD = "【系统注入·历史对话】"
@@ -84,14 +84,14 @@ object RecentChat {
     /* ---------------- M3：wantRaw 原文窗口（问历史类问句时用） ---------------- */
 
     /** 原文窗口总预算（tok，含首尾说明）。 */
-    const val WINDOW_TOKENS = 250
+    const val WINDOW_TOKENS = 500
 
     /** 窗口半径（前后各几条）。 */
     const val WINDOW_AROUND = 3
 
     /**
      * 吸收 wantRaw 语义：问历史类问句时，从 recall 命中取 top1（最新）那组，
-     * 组一个 ≤250 tok 的原文窗口块（替代 8×80 碎片块）。
+     * 组一个 ≤500 tok 的原文窗口块（替代 12×120 碎片块）。
      * 非问历史问句 / 拆不出实词 / 无命中 → null（调用方回落 [build]）。
      */
     fun buildRawWindow(

@@ -8,6 +8,7 @@ import com.pocketorca.bot.core.ChatMessage
 import com.pocketorca.bot.core.ChatService
 import com.pocketorca.bot.core.MemoryAdmin
 import com.pocketorca.bot.core.MemoryExport
+import com.pocketorca.bot.core.MemoryFact
 import com.pocketorca.bot.core.MemoryProposal
 import com.pocketorca.bot.core.MemorySnapshot
 import com.pocketorca.bot.core.Role
@@ -289,11 +290,16 @@ class AgentChatService(
             return@callbackFlow
         }
         val msgs = JArr()
-        for (m in history) {
-            msgs.put(
-                JObj().put("role", if (m.role == Role.USER) "user" else "assistant")
-                    .put("content", m.text),
-            )
+        // vc82 语言镜像：英文输入 → 双向 wrapper 只挂请求体本轮 user 消息（不落库不进历史；
+        // 1224 实测 prompt 路由对 4B 无效，代码层判定是唯一有效杠杆）。中文零改动。
+        val mirrored = com.pocketorca.bot.core.agent.ReplyLang.applyToMessages(
+            history.map { (if (it.role == Role.USER) "user" else "assistant") to it.text },
+        )
+        if (history.isNotEmpty()) {
+            d("reply-lang wrapped=${mirrored != history.map { (if (it.role == Role.USER) "user" else "assistant") to it.text }}")
+        }
+        for ((role, content) in mirrored) {
+            msgs.put(JObj().put("role", role).put("content", content))
         }
         val lastUser = history.lastOrNull { it.role == Role.USER }?.text ?: ""
         // 上下文窗口：0 = 自动（以模型自己给出的窗口为准）；解析不到具体值就传 0 → 不裁剪。
@@ -328,6 +334,68 @@ class AgentChatService(
             }
             d("time-intent -> ${out.take(120)}")
             trySend(ChatEvent.Delta(out))
+            close()
+            return@callbackFlow
+        }
+
+        // ⓪a2 v0.1.1 #1 到期便签查询：「到期/过期」+ 便签名词 → 查 until<=今天，零模型。
+        //   必须排在 isNoteRead 之前：「看看过期便签」同时命中读取闸，到期查询口径更窄优先。
+        if (com.pocketorca.bot.core.memo.ActionIntent.isDueNotes(lastUser)) {
+            val rows = try {
+                memoStore.facts().dueNotes(8)
+            } catch (t: Throwable) {
+                d("due-notes THROW ${t.message ?: t::class.simpleName}")
+                emptyList()
+            }
+            val reply = if (rows.isEmpty()) {
+                "目前没有到期的便签。"
+            } else {
+                val sb = StringBuilder("⏰ 到期便签（").append(rows.size).append(" 条）：\n")
+                for (r in rows) {
+                    val untilTxt = com.pocketorca.bot.core.memo.Norm.mmdd(r.until - 86_400_000L)
+                    sb.append("- ").append(r.value ?: "").append(if (untilTxt.isEmpty()) "" else "（至 $untilTxt）").append('\n')
+                }
+                sb.toString().trimEnd('\n')
+            }
+            d("due-notes rows=${rows.size}")
+            trySend(ChatEvent.Delta(reply))
+            close()
+            return@callbackFlow
+        }
+
+        // ⓪a3 v0.1.1 #3 记忆盘点：「你都知道我什么」→ 列事实层全部生效条目，确定性直答。
+        //   信任卖点：答案来自库不是模型，编不了。排除 episode（聊天残句不算「记住的事」）。
+        if (com.pocketorca.bot.core.memo.ActionIntent.isMemoryInventory(lastUser)) {
+            val reply = try {
+                val rows = memoStore.facts().activeRows()
+                    .filter { it.kind != "episode" }
+                    .take(40)
+                if (rows.isEmpty()) {
+                    "我还没有记住你的任何信息。你可以说「帮我记住：…」，我会一直记得。"
+                } else {
+                    val lines = rows.joinToString("\n") { com.pocketorca.bot.core.memo.FactLogic.line(it) }
+                    val lj = runCatching { memoStore.listJson() }.getOrDefault(JObj())
+                    val prop = lj.optJSONArray("proposals")?.length() ?: 0
+                    val head = "我记住了 ${rows.size} 条："
+                    val tail = if (prop > 0) "\n（另有 $prop 条待确认候选，可在记忆页查看。）" else ""
+                    head + "\n" + lines + tail
+                }
+            } catch (t: Throwable) {
+                d("inventory THROW ${t.message ?: t::class.simpleName}")
+                "读取记忆失败：" + (t.message ?: t::class.simpleName)
+            }
+            d("inventory -> ${reply.take(120)}")
+            trySend(ChatEvent.Delta(reply))
+            close()
+            return@callbackFlow
+        }
+
+        // ⓪a4 v0.1.1 #2 单位换算：「5公斤等于多少斤」→ 换算表确定性直答（不进模型）。
+        //   排在 calc 注入块之前：换算句含「等于多少」线索，calc 抽不出算式但语义必须按换算走。
+        val unitHit = com.pocketorca.bot.core.memo.ActionIntent.unit(lastUser)
+        if (unitHit != null) {
+            d("unit-intent ${unitHit.value} ${unitHit.from} -> ${unitHit.result} ${unitHit.to}")
+            trySend(ChatEvent.Delta(unitHit.reply))
             close()
             return@callbackFlow
         }
@@ -367,6 +435,21 @@ class AgentChatService(
             } catch (t: Throwable) {
                 "便签写入失败：" + (t.message ?: t::class.simpleName)
             }
+            // vc90：同写入事实层 kind=note + until（v0.1.1 #1 到期查询的数据源；此前只写
+            // 便签.md 产物层，dueNotes 查 facts 表永远空——真机 1231 实锤半接线）。
+            if (!com.pocketorca.bot.core.agent.AgentLoop.isToolFailure(out)) {
+                try {
+                    val nowMs = System.currentTimeMillis()
+                    memoStore.facts().put(
+                        null, null, noteHit.text, null, "note", "user", "", 1.0, 0L, nowMs,
+                        com.pocketorca.bot.core.memo.ActionIntent.noteUntilMs(noteHit.text, nowMs),
+                    )
+                    val until = com.pocketorca.bot.core.memo.ActionIntent.noteUntilMs(noteHit.text, nowMs)
+                    d("due-note-sync until=$until")
+                } catch (t: Throwable) {
+                    d("due-note-sync THROW ${t.message ?: t::class.simpleName}")
+                }
+            }
             d("note-intent content=${noteHit.text} -> ${out.take(160)}")
             trySend(ChatEvent.Delta(if (com.pocketorca.bot.core.agent.AgentLoop.isToolFailure(out)) out else "已记到便签：${noteHit.text}"))
             close()
@@ -394,7 +477,9 @@ class AgentChatService(
             d("write-intent content=${write.content} rest=${write.rest} -> ${out.take(160)}")
             val failed = com.pocketorca.bot.core.agent.AgentLoop.isToolFailure(out) || out.contains("写入失败")
             if (write.rest.isEmpty()) {
-                val reply = if (failed) "没记住，写入出错了：$out" else "已记住：${write.content}"
+                // vc84（真机实锤）：回执须用工具产出 out（structured 时为「已记住：我 · 车 = 黑色途观」拆键形态）；
+                // 旧码写死「已记住：${write.content}」→ 气泡与 diag 分叉，supersede/拆键成果不显示。
+                val reply = if (failed) "没记住，写入出错了：$out" else out
                 trySend(ChatEvent.Delta(reply))
                 close()
                 return@callbackFlow
@@ -468,6 +553,8 @@ class AgentChatService(
                     "【系统注入·网络检索素材】以下是系统刚联网检索并交叉整理的素材：\n$out\n\n" +
                         "回答要求：只能使用上面素材块与记忆注入里的信息；素材里没有的就如实说「没查到」，绝对不要编。" +
                         "数字类信息以素材里带日期的来源为准，来源有分歧要明示。" +
+                        "人物/归属类问题（谁担任/谁提出/哪一年）：只按素材回答，素材没写答案就说没查到，" +
+                        "多来源说法不一致时必须明示「来源不一致」，不要自行取舍；素材标注「仅单一来源」时要如实转述这一限制。" +
                         "正文里引用素材的句子在句末标 [编号]（如 [1]，编号取素材块的 [正文 N]/[摘要 N] 的 N，不要编编号）。" +
                         "回答末尾另起一行写「来源：」并把实际用到的链接逐条附上。" +
                         "不要再调用任何联网工具。",
@@ -657,10 +744,11 @@ class AgentChatService(
                 proposals.add(MemoryProposal(it.optInt("i", i), it.optString("text")))
             }
         }
-        val factLines = mutableListOf<String>()
+        val factRows = mutableListOf<MemoryFact>()
         runCatching {
-            val arr = parseJson(memoStore.facts().rowsJson(200)) as JArr
-            for (i in 0 until arr.length()) factLines.add(arr.optString(i))
+            for (r in memoStore.facts().activeRows().take(200)) {
+                factRows.add(MemoryFact(id = r.id, text = com.pocketorca.bot.core.memo.FactLogic.line(r)))
+            }
         }
         val recent = mutableListOf<String>()
         runCatching {
@@ -675,7 +763,7 @@ class AgentChatService(
             writeOn = memoStore.writeOn(),
             extractOn = memoStore.extractOn(),
             factsOn = memoStore.factsOn(),
-            facts = factLines,
+            facts = factRows,
             entries = entries,
             proposals = proposals,
             chatCount = runCatching { chatStore.count() }.getOrDefault(0L),
@@ -754,6 +842,18 @@ class AgentChatService(
         memoPort.requestRefresh()
         d("clear-facts n=$n")
         if (memoStore.facts().lastError().isNotEmpty()) "清空失败：" + memoStore.facts().lastError() else "已清空事实层（$n 条）"
+    }
+
+    override suspend fun deleteFact(id: String): String = withContext(Dispatchers.IO) {
+        val fs = memoStore.facts()
+        val ok = fs.tombstone(id)
+        if (ok) {
+            memoPort.requestRefresh()
+            d("delete-fact id=$id")
+            "已删除"
+        } else {
+            "删除失败：" + fs.lastError().ifEmpty { "条目不存在或已删除" }
+        }
     }
 
     override suspend fun clearChats(): String = withContext(Dispatchers.IO) {

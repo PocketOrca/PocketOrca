@@ -94,7 +94,25 @@ class WebIntentTest {
         assertTrue(WebIntent.timely("帮我写一篇关于今天天气的散文"))
         // 显式搜索动词仍最优先
         assertTrue(WebIntent.hit("帮我查一下最新汇率"))
-        assertTrue(WebIntent.hit("翻译一下「最新新闻」这个短语，并帮我查一下它的出处"))
+        // vc88 口径：写作/翻译线索优先，explicit 不再越过 writeLike（vc87 真机：chips 翻译
+        // 粘贴的材料里含「提供的搜索结果中」→ explicit 劫持整轮去联网）。
+        assertFalse(WebIntent.hit("翻译一下「最新新闻」这个短语，并帮我查一下它的出处"))
+    }
+
+    /** vc88（vc87 真机实锤）：chips 点填「模板+粘贴材料」被联网短路劫持——材料里带
+     *  「搜索」二字（助手回复「提供的搜索结果中」）或时效词时，翻译/总结任务必须照常
+     *  交给模型，不得短路联网。 */
+    @Test
+    fun chipTemplatesWithPastedMaterialNeverWebShortcut() {
+        val material = "根据提供的素材，没查到1923年法国总统是谁。\n提供的搜索结果中：摘要1主要涉及维希政府；" +
+            "摘要2提到1923年12月21日孙中山在怀士堂演讲；摘要3提到戴高乐侄子出生于1923年。最新报道可查。"
+        val chips = listOf("翻译成英文：$material", "总结下面的内容：$material", "改写得更通顺：$material")
+        for (t in chips) {
+            assertTrue(WebIntent.writeLike(t), "chips 模板句应判写作类: $t")
+            assertFalse(WebIntent.hit(t), "chips 任务不得被联网短路劫持: $t")
+        }
+        // 写作类拦网不殃及纯搜索句
+        assertTrue(WebIntent.hit("帮我查一下词典软件哪个好用"))
     }
 
     /** vc73（1222 真机）：4B 对人名/年代类知识问句只会凭记忆编（1923年法国总统→编「阿尔芒·哈比希」），S0 写「先联网」也不调工具 → 路由确定性接管。 */

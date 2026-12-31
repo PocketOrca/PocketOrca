@@ -3,6 +3,7 @@ package com.pocketorca.bot.core.memo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -194,5 +195,68 @@ class ActionIntentTest {
         // 明天：距今天 1 天
         val ctx3 = ActionIntent.dateContext("明天要交电费，还有几天？", NOW, TZ)!!
         assertTrue(ctx3.contains("「明天」= 2026-12-20 周日") && ctx3.contains("还有 1 天"), ctx3)
+    }
+
+    // ---------------------------------------------- v0.1.1 四新技能判定
+
+    @Test
+    fun dueNotesIntentNeedsNounAndCue() {
+        // 名词+线索双闸
+        assertTrue(ActionIntent.isDueNotes("有什么到期的便签吗"))
+        assertTrue(ActionIntent.isDueNotes("看看过期的待办"))
+        assertTrue(ActionIntent.isDueNotes("到期便签有哪些"))
+        // 只有线索没名词（宽带到期）→ 不触发
+        assertFalse(ActionIntent.isDueNotes("宽带什么时候到期"))
+        assertFalse(ActionIntent.isDueNotes("会员快过期了"))
+        // 只有名词没线索 → 不触发（归 isNoteRead/模型）
+        assertFalse(ActionIntent.isDueNotes("便签里有什么"))
+        assertFalse(ActionIntent.isDueNotes(""))
+    }
+
+    @Test
+    fun noteUntilMsParsesDueDate() {
+        // vc90：便签正文里的时间词 → until（所指日结束=次日零点）
+        // 2026-12-30 12:00 CST（真值校正，见 DueNotesTest）
+        val now = 1798603200000L
+        val day = 86_400_000L
+        // 今天 → 今天末（明天零点）
+        assertEquals(now + 12 * 3600_000L, ActionIntent.noteUntilMs("今天买牛奶", now))
+        // 明天 → 明天末
+        assertEquals(now + 36 * 3600_000L, ActionIntent.noteUntilMs("明天交电费", now))
+        // 无时间词 → 0（不进到期清单）
+        assertEquals(0L, ActionIntent.noteUntilMs("给妈妈打电话", now))
+        // 「12月31日」具体日期（timeWordIn 只回「月日」，回落整句 date）
+        assertTrue(ActionIntent.noteUntilMs("12月31日交报告", now) > 0L)
+        assertTrue(ActionIntent.noteUntilMs("12月31日交报告", now) < now + 2 * day)
+    }
+
+    @Test
+    fun inventoryIntentTriggersAndGates() {
+        assertTrue(ActionIntent.isMemoryInventory("你都知道我什么"))
+        assertTrue(ActionIntent.isMemoryInventory("都知道我什么呀"))
+        assertTrue(ActionIntent.isMemoryInventory("你记住了什么"))
+        assertTrue(ActionIntent.isMemoryInventory("记忆盘点"))
+        assertTrue(ActionIntent.isMemoryInventory("What do you know about me?"))
+        // 写入/修改句不盘点
+        assertFalse(ActionIntent.isMemoryInventory("帮我记住我的车是黑色途观"))
+        assertFalse(ActionIntent.isMemoryInventory("把生日改到五月初二"))
+        assertFalse(ActionIntent.isMemoryInventory(""))
+    }
+
+    @Test
+    fun unitIntentRoutesViaActionIntent() {
+        val h = ActionIntent.unit("5公斤等于多少斤")!!
+        assertEquals("10", h.result)
+        assertNotNull(ActionIntent.unit("72华氏度是多少摄氏度"))
+        assertNull(ActionIntent.unit("23乘45等于多少"))
+        assertNull(ActionIntent.unit("你好"))
+    }
+
+    @Test
+    fun unitSentencesDoNotHijackCalc() {
+        // 换算句不得被 calc 吃掉（「等于多少」是 CALC_CUES 但抽不出二元算式）
+        assertNull(ActionIntent.calc("5公斤等于多少斤"))
+        // 纯算式照常
+        assertEquals("120", ActionIntent.calc("12*10等于多少")?.value)
     }
 }

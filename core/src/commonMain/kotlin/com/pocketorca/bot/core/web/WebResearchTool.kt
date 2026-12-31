@@ -226,8 +226,14 @@ object WebResearchTool {
                 }.joinToString("\n\n"),
             )
             if (failures > 0) append("\n\n[$failures 个来源拒绝访问或无法读取]")
+            if (failures >= kept.size) {
+                append("\n\n[素材可信度低：可访问来源少于被拒来源，素材很可能没有答案；" +
+                    "没有明确答案就如实说没查到，绝对不要凭已有知识补答案。]")
+            }
             // W3 ⑤：数字交叉验证——分歧数字+各自来源都写进块，禁模型擅自取一
             append(NumberCross.annotate(kept.map { it.title to it.excerpt }))
+            // P2-1：人物/归属类事实交叉验证（1923 法国总统题实锤：素材无答案时模型硬编）
+            append(EntityCross.annotate(query, kept.map { it.title to it.excerpt }))
             if (filtered > 0) append("\n[$filtered 个来源被安全过滤剔除]")
             if (truncated) append("\n[内容超长已截断]")
         }

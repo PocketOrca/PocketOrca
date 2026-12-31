@@ -24,8 +24,16 @@ object InjectGate {
     fun terms(query: String?, nowMs: Long): List<String> {
         val q = Norm.text(query ?: "").jtrim()
         if (q.isEmpty()) return emptyList()
-        val ts = Recall.parse(q, nowMs).terms
-        return ts.filter { it.length >= 2 && GENERIC_TERMS.none { g -> it.contains(g) } }
+        val ts = Recall.parse(q, nowMs).terms.toMutableList()
+        // vc81：单字谓词键放行。「我的车是什么？」的「车」被两道 ≥2 字规则滤掉（Recall 切词
+        // t.length<2 丢弃 + 本函数 length>=2 过滤）→ 实词为空 → 三段整段不注入，答错/答不出
+        // （1对3错实锤）。修法：PRED 字典里的单字键（当前仅「车」）若原句含它则补进词元，
+        // 再走统一泛词过滤。不放大 ENT/任意单字（「我」会全量放行，门控等于没有）。
+        for (i in 0 until Norm.predCount) {
+            val k = Norm.predKey(i)
+            if (k.length == 1 && q.contains(k) && !ts.contains(k)) ts.add(k)
+        }
+        return ts.filter { GENERIC_TERMS.none { g -> it.contains(g) } }
     }
 
     /**

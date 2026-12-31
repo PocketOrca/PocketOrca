@@ -6,7 +6,7 @@ set -euo pipefail
 # 会被映射成同一个 "??.md"，五个记忆文件互相覆盖 → golden 块内容语义错误（BC-2b 实测）。
 export LC_ALL=${GOLDEN_LC_ALL:-C.UTF-8}
 export TZ=${GOLDEN_TZ:-Asia/Shanghai}
-ROOT=/home/user/npu-llm-apk
+ROOT=${NPULLM_ROOT:-$HOME/npu-llm-apk}
 HERE=$(cd "$(dirname "$0")" && pwd)
 JDK=$HOME/llama-apk/sdk/jdk21/bin
 JSON=$ROOT/test-libs/org-json.jar

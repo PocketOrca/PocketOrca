@@ -48,7 +48,7 @@ kotlin {
 tasks.withType<Test>().configureEach {
     environment("LC_ALL", "C.UTF-8")
     environment("TZ", "Asia/Shanghai")
-    jvmArgs("-Dfile.encoding=UTF-8")
+    jvmArgs("-Dfile.encoding=UTF-8", "-Duser.timezone=Asia/Shanghai")
 }
 
 android {

@@ -642,6 +642,8 @@ private fun InputArea(
                 }
             }
         }
+        // v0.1.1 #4 快捷指令 chips 已删（vc89，用户裁决：模板只是固定前缀一句话，无实际价值，
+        // 反占输入区一行）。vc88 的 WebIntent writeLike 修复保留——那是真缺陷的回归护栏。
         Row(
             modifier = Modifier
                 .fillMaxWidth()

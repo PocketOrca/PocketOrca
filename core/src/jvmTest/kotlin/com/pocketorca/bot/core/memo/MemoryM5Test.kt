@@ -12,7 +12,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * MEMORY-v2-1215 M5：注入预算统一（合计 ≤950 tok，按优先级裁）+ 便签过期过滤开关。
+ * MEMORY-v2-1215 M5：注入预算统一（合计 ≤INJECT_BUDGET tok，按优先级裁）+ 便签过期过滤开关。
  */
 class MemoryM5Test {
 
@@ -51,10 +51,10 @@ class MemoryM5Test {
         return arr
     }
 
-    /** vc46：真实工具结果（web_search 等）豁免 950 注入预算；回读类（read_artifact/read_chat）仍计入。 */
+    /** vc46：真实工具结果（web_search 等）豁免注入预算（2000）；回读类（read_artifact/read_chat）仍计入。 */
     @Test
     fun realToolResultsExemptFromInjectBudget() {
-        val big = "搜索结果正文".repeat(400) // 远超 950 tok
+        val big = "搜索结果正文".repeat(800) // 远超注入预算（2000）
         val arr = JArr()
         arr.put(msg("system", "S0"))
         arr.put(msg("user", "PS5 上有什么好玩的足球游戏"))
@@ -109,18 +109,18 @@ class MemoryM5Test {
         ContextBudget.injectTokens(JArr().put(JObj().put("role", "tool").put("tool_call_id", "x").put("content", s)))
 
     @Test
-    fun injectionsFitWithin950ByCuttingSkillTailFirst() {
+    fun injectionsFitWithinBudgetByCuttingSkillTailFirst() {
         val arr = injectable(
-            skillFiller = "步骤补充说明".repeat(60),
-            histFiller = "原文细节".repeat(80),
-            toolText = "▶ [12-14 10:00] 用户：" + "回读原文".repeat(200),
+            skillFiller = "步骤补充说明".repeat(150),
+            histFiller = "原文细节".repeat(200),
+            toolText = "▶ [12-14 10:00] 用户：" + "回读原文".repeat(500),
         )
         val before = ContextBudget.injectTokens(arr)
-        assertTrue(before > ContextBudget.INJECT_BUDGET, "构造应超 950：$before")
+        assertTrue(before > ContextBudget.INJECT_BUDGET, "构造应超预算：$before")
         val freed = ContextBudget.fitInjections(arr)
         assertTrue(freed > 0)
         val after = ContextBudget.injectTokens(arr)
-        assertTrue(after <= ContextBudget.INJECT_BUDGET, "裁后合计应 ≤950：$after")
+        assertTrue(after <= ContextBudget.INJECT_BUDGET, "裁后合计应 ≤预算：$after")
         val skill = arr.optJSONObject(2)!!.optString("content")
         assertTrue(skill.contains("技能正文已按注入预算截断"), "先裁技能正文尾巴：${skill.takeLast(60)}")
         assertTrue(skill.startsWith(Skills.INJECT_PREFIX), "技能前缀保留")

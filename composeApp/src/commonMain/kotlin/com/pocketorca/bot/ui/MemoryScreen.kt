@@ -152,11 +152,33 @@ fun MemoryScreen(admin: MemoryAdmin?, onBack: () -> Unit) {
                 )
             } else {
                 Column(Modifier.fillMaxWidth()) {
-                    for (l in snap.facts.take(120)) {
-                        Text(
-                            l, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
-                            modifier = Modifier.padding(vertical = 1.dp),
-                        )
+                    var confirmDelete by remember { mutableStateOf("") } // 待确认删除的 fact id
+                    for (f in snap.facts.take(120)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                f.text, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.weight(1f).padding(vertical = 1.dp),
+                            )
+                            TextButton(onClick = { confirmDelete = if (confirmDelete == f.id) "" else f.id }) {
+                                Text(L("删", "Del"), fontSize = 11.sp)
+                            }
+                        }
+                        if (confirmDelete == f.id) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    L("确认删除这条记忆？不可撤销。", "Delete this memory? Irreversible."),
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = {
+                                    val id = f.id
+                                    confirmDelete = ""
+                                    scope.launch { msg = admin.deleteFact(id); reload() }
+                                }) { Text(L("确认删除", "Delete"), fontSize = 11.sp) }
+                                TextButton(onClick = { confirmDelete = "" }) { Text(L("取消", "Cancel"), fontSize = 11.sp) }
+                            }
+                        }
                     }
                 }
             }

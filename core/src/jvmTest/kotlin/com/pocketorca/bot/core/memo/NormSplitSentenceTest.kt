@@ -11,6 +11,14 @@ import kotlin.test.assertNull
 class NormSplitSentenceTest {
 
     @Test
+    fun splitsCarSentenceWithSingleCharPredicate() {
+        // vc81：PRED 补「车」键。「我的车是黑色途观」此前无键可拆 → 整句落 note 永不取代
+        assertEquals(Triple("我", "车", "黑色途观"), Norm.splitSentence("我的车是黑色途观"))
+        assertEquals(Triple("女儿", "车", "白色"), Norm.splitSentence("我女儿的车是白色"))
+        assertEquals(Triple("我", "车", "小米SU7"), Norm.splitSentence("我的车型是小米SU7"))
+    }
+
+    @Test
     fun splitsSubjectPredicateValue() {
         // 实锤原句：ent 应剥出「女儿」，val 应剥出「三月十八」
         assertEquals(Triple("女儿", "生日", "三月十八"), Norm.splitSentence("我女儿的生日是三月十八"))

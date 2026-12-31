@@ -3,13 +3,16 @@ package com.pocketorca.bot.core
 /** 候选事实（proposals.md 中的一条；index 供采纳/忽略用）。 */
 data class MemoryProposal(val index: Int, val text: String)
 
+/** 生效事实（带 id，供记忆页单项删除）。 */
+data class MemoryFact(val id: String, val text: String)
+
 /** 记忆页快照（事实层 + 原文层 + 开关 + 候选）。 */
 data class MemorySnapshot(
     val injectOn: Boolean = true,
     val writeOn: Boolean = true,
     val extractOn: Boolean = false,
     val factsOn: Boolean = true,
-    val facts: List<String> = emptyList(),
+    val facts: List<MemoryFact> = emptyList(),
     val entries: List<String> = emptyList(),
     val proposals: List<MemoryProposal> = emptyList(),
     val chatCount: Long = 0,
@@ -37,6 +40,9 @@ interface MemoryAdmin {
     suspend fun export(): MemoryExport
 
     suspend fun clearFacts(): String
+
+    /** 单项删除一条生效事实（墓碑，可随包导出防复活）。返回结果文案。 */
+    suspend fun deleteFact(id: String): String
 
     suspend fun clearChats(): String
 

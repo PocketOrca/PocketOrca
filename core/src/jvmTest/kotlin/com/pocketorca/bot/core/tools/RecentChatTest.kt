@@ -111,7 +111,7 @@ class RecentChatTest {
         val block = assertNotNull(RecentChat.build(turns, "conv_self", tz))
         val lines = block.lines().filter { it.startsWith("- [") }
         assertEquals(RecentChat.MAX_MSGS, lines.size)
-        assertTrue(lines.first().contains("消息13"), lines.first()) // 取最后 8 条：13..20
+        assertTrue(lines.first().contains("消息9"), lines.first()) // 取最后 12 条：9..20
         assertTrue(lines.last().contains("消息20"), lines.last())
         assertTrue(lines.last().contains("…"), lines.last())
         val body = lines.last().substringAfter("：")

@@ -28,8 +28,8 @@ object MemoLogic {
     /** 命中行预算上限（≤200 tok）。 */
     const val HITS_TOKENS = 200
 
-    /** 常驻事实段预算（tok）。 */
-    const val RESIDENT_TOKENS = 120
+    /** 常驻事实段预算（tok，vc85 120→240）。 */
+    const val RESIDENT_TOKENS = 240
 
     const val MARK_OPEN = "<memo v="
     const val MARK_CLOSE = "</memo>"

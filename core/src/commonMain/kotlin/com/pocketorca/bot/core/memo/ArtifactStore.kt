@@ -131,22 +131,9 @@ class ArtifactStore(
             return null
         }
         item.id = id
-        // 确定性闭环：无脑补一条 fact，指向 artifact:<id>
-        try {
-            facts?.put(
-                entRaw = Norm.entity(title),
-                predRaw = "产物",
-                valRaw = title,
-                alias = title,
-                kind = "fact",
-                src = "tool",
-                srcRef = "artifact:$id",
-                trust = 0.9,
-                ts = 0L,
-                nowMs = n,
-            )
-        } catch (_: Throwable) {
-        }
+        // vc81：不再顺带写「产物=标题」事实（1225 演示预验实锤：模型生成的标题是废话事实，
+        // 污染事实层；产物可发现性由 artifact 表 + list_artifacts/read_chat 指针联动承担）。
+        // facts 参数保留：调用方签名不变，将来确需事实层联动再启用。
         lastError = ""
         return item
     }

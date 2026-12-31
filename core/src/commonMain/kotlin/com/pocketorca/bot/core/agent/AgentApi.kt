@@ -174,7 +174,7 @@ class AgentLoopRunner(
                 // 注入块必须参与预算计算（旧顺序 inject 在 trim 之后，注入块不计入预算）
                 AgentLoop.compactToolHistory(messages)
                 memory?.inject(messages, scopeKey)
-                // M5：注入类（memo 块/历史窗口/产物回读/技能）合计 ≤950 tok，超了按优先级裁
+                // M5：注入类（memo 块/历史窗口/产物回读/技能）合计 ≤INJECT_BUDGET(2000) tok，超了按优先级裁
                 // vc48 修正：exemptToolIds 语义=不计入预算的 id，须放「非回读」工具（web_search 等）；
                 // vc47 曾传反（只放 readback），搜索结果照旧被 950 预算裁毁（真机 GLM PS5 复测实锤）
                 val exemptToolIds = ContextBudget.nonReadbackToolIds(toolNames)

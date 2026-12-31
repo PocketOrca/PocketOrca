@@ -51,10 +51,10 @@ object ContextBudget {
     /** 工具原文回执单次预算（tok）。超了尾部截断并说明。 */
     const val TOOL_TEXT_TOKENS = 900
 
-    /* ---------------- M5：注入预算统一（memo/历史窗口/产物回读/技能 合计 ≤950 tok） ---------------- */
+    /* ---------------- M5：注入预算统一（memo/历史窗口/产物回读/技能 合计 ≤2000 tok，vc85 放宽） ---------------- */
 
     /** 注入类消息合计预算（tok）。超了按保留优先级裁：事实 > 便签 > 历史窗口 > 产物回读 > 技能。 */
-    const val INJECT_BUDGET = 950
+    const val INJECT_BUDGET = 2000
 
     private const val SKILL_CUT_NOTE = "\n（技能正文已按注入预算截断）"
     private const val HISTORY_CUT_NOTE = "\n（历史窗口已按注入预算截断，可用 read_chat 取原文）"

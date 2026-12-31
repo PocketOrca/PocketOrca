@@ -120,9 +120,11 @@ class NormTest {
     @Test
     fun dictionaryAccessorsMatchOriginalTables() {
         assertEquals(37, Norm.entCount)
-        assertEquals(33, Norm.predCount)
+        // vc81：PRED 增「车型/车→车」两键（33→35），车句拆键用；PRED 末键随之变为「车」
+        assertEquals(35, Norm.predCount)
         assertEquals("我妈", Norm.entKey(0))
         assertEquals("妈妈", Norm.entValue(0))
-        assertEquals("生日", Norm.predValue(Norm.predCount - 1))
+        assertEquals("车", Norm.predKey(Norm.predCount - 1))
+        assertEquals("车", Norm.predValue(Norm.predCount - 1))
     }
 }

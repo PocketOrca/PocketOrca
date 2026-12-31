@@ -27,7 +27,12 @@ class InjectLogicTest {
     fun s0ConstantIsFrozen() {
         val s0 = InjectLogic.S0
         val tok = MemoLogic.estTokens(s0)
-        assertTrue(tok in 300..430, "vc234A: S0 估算 token 在 300-430（估 $tok）")
+        assertTrue(tok in 300..470, "vc85: S0 v5 估算 token 在 300-470（估 $tok；478 tok Qwen 实测口径）")
+        val md5 = java.security.MessageDigest.getInstance("MD5")
+            .digest(s0.encodeToByteArray()).joinToString("") { "%02x".format(it) }
+        assertEquals("d4e42260d0a661b0176625c0be1442b0", md5, "S0 v5 md5 对账（真值=docs/SYSTEM-S0-v5.md）")
+        assertFalse(s0.contains("三句以内"), "vc85: 删「三句以内」铁律")
+        assertTrue(s0.contains("长度跟着问题走") && s0.contains("不要空洞总结"), "vc85: 域分流+信息量条款在位")
         assertFalse(InjectLogic.isBlockText(s0), "vc234A2: S0 提到 <memo v=N> 不得被判成块")
         assertTrue(s0.contains("【角色】") && s0.contains("【红线】"), "vc234B")
         assertTrue(s0.indexOf("[今天]") > 0, "vc234C")

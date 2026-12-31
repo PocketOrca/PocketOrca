@@ -43,6 +43,10 @@ object Norm {
         arrayOf("邮箱", "邮箱"), arrayOf("email", "邮箱"), arrayOf("邮件", "邮箱"),
         arrayOf("名字", "姓名"), arrayOf("姓名", "姓名"), arrayOf("叫什么", "姓名"),
         arrayOf("身高", "身高"), arrayOf("体重", "体重"), arrayOf("生日", "生日"),
+        // vc81：车句拆键。「我的车是黑色途观」此前无键可拆 → 整句落 note 永不取代，
+        // 同谓词 supersede 失效（1225 演示预验实锤，被迫弃车改生日）。单字键对
+        // Recall.expandPreds 无影响（它跳过 <2 字键），只影响 predicateIn/splitSentence。
+        arrayOf("车型", "车"), arrayOf("车", "车"),
     )
 
     private val CN_NUM = arrayOf("零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十")

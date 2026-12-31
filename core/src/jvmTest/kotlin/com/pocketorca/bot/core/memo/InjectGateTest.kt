@@ -21,6 +21,20 @@ class InjectGateTest {
     private fun newStore(): MemoStore = MemoStore(FileMemoFiles(createTempDir()), MapFlagStore(), createJvmDb()) { NOW }
 
     @Test
+    fun singleCharPredicateKeyPassesGate() {
+        // vc81：单字谓词键（车）放行。「我的车是什么？」此前被 ≥2 字规则滤成空词元 →
+        // 三段整段不注入，答错/答不出（1对3错实锤）。
+        val ts = InjectGate.terms("我的车是什么", NOW)
+        assertTrue(ts.contains("车"), "单字谓词键要进词元：$ts")
+        val lines = listOf("- [备忘] 我的车是黑色途观", "我老婆生日是5月8日")
+        val out = InjectGate.filterLines(lines, "我的车是什么", NOW)
+        assertTrue(out?.any { it.contains("黑色途观") } == true, "车相关行要放行：$out")
+        assertTrue(out?.none { it.contains("老婆生日") } == true, "无关行仍要被滤掉：$out")
+        // 单字键不等于全放行：不含该键的问句仍按旧规则（≥2 字实词）过滤
+        assertTrue(InjectGate.terms("讲讲历史", NOW).isEmpty(), "纯泛词仍→空")
+    }
+
+    @Test
     fun termsStripStopwordsAndGenericWords() {
         val ts = InjectGate.terms("香港的上映日期", NOW)
         assertTrue(ts.any { it.contains("香港") }, "实词要含香港：$ts")

@@ -49,19 +49,19 @@ class ArtifactStoreTest {
     }
 
     @Test
-    fun saveAutoCreatesFactWithSrcRef() {
+    fun saveDoesNotPolluteFactLayer() {
+        // vc81：save_artifact 不再顺带写「产物=标题」事实（模型生成的标题是废话事实，污染事实层）。
+        // 旧断言（save 应自动落产物 fact）已按 v0.1.1 任务书 P0-4 修正：产物可发现性由
+        // artifact 表 + list_artifacts/read_chat 指针联动承担，事实层零写入。
         val dir = tmp()
         val db = createJvmDb()
         val files = FileArtifactFiles(File(dir, "artifacts"))
         val facts = FactStore(db, null) { NOW }
         val store = ArtifactStore(db, files, facts) { NOW }
         val item = store.save("杭州游记", "article", "西湖很美")!!
-        val row = facts.activeRows().firstOrNull { it.pred == "产物" }
-        assertNotNull(row, "save 应自动落一条 产物 fact")
-        assertEquals("杭州游记", row.value, "val=title")
-        assertEquals("artifact:${item.id}", row.srcRef, "srcRef 可反查 artifact id")
-        assertEquals("fact", row.kind)
-        assertEquals("杭州游记", row.ent, "ent=标题主题词")
+        assertTrue(facts.activeRows().none { it.pred == "产物" }, "save 不得再写产物 fact：${facts.activeRows()}")
+        assertTrue(facts.activeRows().isEmpty(), "事实层应保持为空：${facts.activeRows()}")
+        assertTrue(item.id > 0, "artifact 正常落库，指针仍可反查")
         dir.deleteRecursively()
     }
 

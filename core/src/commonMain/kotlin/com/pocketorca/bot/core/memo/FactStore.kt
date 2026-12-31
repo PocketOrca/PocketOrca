@@ -278,6 +278,24 @@ class FactStore(
         emptyList()
     }
 
+    /** v0.1.1 #1：到期便签行（kind='note' 且 0<until<=今天末），按 until 升序（最先到期的在前）。 */
+    fun dueNotes(max: Int, nowMs: Long = 0L): List<FactLogic.Row> = try {
+        val now = if (nowMs > 0) nowMs else now()
+        // vc90：口径=「到期含今天」——until<=今天末（次日零点）。untilMs 把「所指日结束」
+        // 编码为次日零点，故今天到期的便签 until=今天末；按 until<=now 会在白天漏掉当天到期。
+        val tz = kotlinx.datetime.TimeZone.currentSystemDefault()
+        val dayEnd = Norm.isoToMs(Norm.msToIso(now, tz), tz) + 86_400_000L
+        val lim = if (max <= 0) 8 else max
+        query(
+            "SELECT $COLS FROM facts WHERE kind='note' AND superseded=0 AND deleted=0 AND pending=0" +
+                " AND until>0 AND until<=$dayEnd ORDER BY until ASC, id DESC LIMIT $lim",
+            emptyList(),
+        )
+    } catch (t: Throwable) {
+        lastError = "到期便签查询失败: " + msg(t)
+        emptyList()
+    }
+
     /** M1：active 情景行（注入用），按 ts DESC（无 ts 回退 updated）。 */
     fun episodeRows(max: Int): List<FactLogic.Row> = try {
         val lim = if (max <= 0) 4 else max

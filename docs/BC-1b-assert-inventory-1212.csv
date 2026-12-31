@@ -1,0 +1,25 @@
+method,line,eq_total,eq_source_text,eq_behavior,verdict,note
+testVc109PrefillWalls,1587,10,10,0,作废,纯源码断言（BmoeServiceManager 文本），无行为
+testVc147,4346,13,5,8,迁移,
+testVc197,5891,40,20,0,作废,McpSettingsLogic 设备设置换算（MCP 作废组）
+testVc203,6192,12,5,7,迁移,
+testVc221,7183,25,25,0,迁移,
+testVc222,7255,31,21,10,迁移,
+testVc224,7409,27,7,20,迁移,
+testVc225,7522,26,25,1,迁移,
+testVc226,7592,16,9,7,迁移,
+testVc227,7652,46,21,25,迁移,
+testVc228,7856,30,23,7,迁移,
+testVc229,7925,2,2,0,迁移,
+testVc230,7993,16,5,11,迁移,
+testVc231,8051,57,13,44,迁移,
+testVc233,8246,33,12,21,迁移,
+testVc234,8427,53,24,29,迁移,
+testVc235,8565,11,7,0,作废,JS 桥/HTML 元素断言，App 端已重写
+testVc236,8619,24,12,12,迁移,
+testVc237,8718,24,13,11,迁移,
+testVc238,8788,40,17,23,迁移,
+testVc239,9102,17,8,9,迁移,
+testVc240,8898,24,0,24,迁移,
+testVc242,9023,17,4,13,迁移,
+testVc245,9151,9,0,9,迁移,

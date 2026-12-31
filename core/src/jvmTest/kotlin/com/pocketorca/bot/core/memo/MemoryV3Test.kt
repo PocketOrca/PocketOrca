@@ -236,7 +236,7 @@ class MemoryV3Test {
                 "core/src/commonMain/kotlin/com/pocketorca/bot/core/tools/BuiltinTools.kt" to 1,
                 "core/src/commonMain/kotlin/com/pocketorca/bot/core/memo/FactExtractor.kt" to 1,
                 "core/src/commonMain/kotlin/com/pocketorca/bot/core/memo/MemoStore.kt" to 2,
-                "core/src/commonMain/kotlin/com/pocketorca/bot/core/memo/ArtifactStore.kt" to 1,
+                // vc81：ArtifactStore 不再直写产物 fact（废话事实治理），put 点 1→0
             ),
             hits,
             "FactStore.put 的新调用方必须走白名单评审（模型不得直写记忆；确定性通道=WriteIntent→remember 工具）",

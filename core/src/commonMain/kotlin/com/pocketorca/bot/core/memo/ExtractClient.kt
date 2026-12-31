@@ -27,7 +27,8 @@ object ExtractClient {
     const val CONNECT_MS = 5000
 
     /** vc244：长对话抽取 prefill+decode；9B@~10t/s 最坏 ~75s，靠 60s 兜底+截断抢救。 */
-    const val READ_MS = 60000
+    /** vc85：9B decode ≈13 t/s，700tok 抽取 ≈54s 贴线 → 60s 上调 20% 余量（LLM 侧教训）。 */
+    const val READ_MS = 72000
     const val MAX_TOKENS = 700
 
     /** 结果：ok=false 时 error 必填。 */

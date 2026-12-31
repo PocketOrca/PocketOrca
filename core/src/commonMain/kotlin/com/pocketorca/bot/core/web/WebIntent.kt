@@ -44,7 +44,10 @@ object WebIntent {
      * （「请把这段话翻译成英文：今天天气很好…」曾触发 TIME 检索，素材把译文任务带跑）。
      * 写文章任务本身由 write_article 技能走工具检索，不依赖这条短路。
      */
-    private val WRITE_CUES = listOf("翻译", "写一篇", "写篇", "帮我写", "撰写", "作文", "润色", "改写", "translate", "write an", "write a", "essay", "proofread", "rewrite")
+    private val WRITE_CUES = listOf("翻译", "写一篇", "写篇", "帮我写", "撰写", "作文", "润色", "改写",
+        // vc88（vc87 真机实锤）：chips 的「总结下面的内容」材料里若带时效词/「搜索」二字
+        // （助手回复有「提供的搜索结果中」），会被短路劫持去联网而非总结——写作任务优先。
+        "总结", "概括", "translate", "write an", "write a", "essay", "proofread", "rewrite", "summarize", "summar")
 
     /**
      * vc66：query 清洗要剥的口语虚词/量词（normalize 只剥提问词，剥不掉「的/款/有」）。
@@ -101,9 +104,11 @@ object WebIntent {
             text.contains("是谁")
     }
 
-    /** 该轮是否确定性短路联网。 */
+    /** 该轮是否确定性短路联网。vc88：写作/翻译/总结任务一律优先——「搜索」二字出现在
+     *  被粘贴的材料里（助手回复的「提供的搜索结果中」）不算显式搜索动词，explicit 同样
+     *  要吃 [writeLike] 拦截，否则 chips 翻译/总结整轮被联网短路劫持（vc87 真机实锤）。 */
     fun hit(text: String): Boolean =
-        explicit(text) || ((timely(text) || factLike(text)) && !writeLike(text))
+        (explicit(text) || timely(text) || factLike(text)) && !writeLike(text)
 
     /** 去掉口语虚词/量词后压空格（确定性，纯函数）。 */
     private fun cleanQuery(q: String): String {

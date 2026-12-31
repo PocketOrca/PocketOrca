@@ -103,6 +103,58 @@ object ActionIntent {
         return ARTIFACT_LIST_CUES.any { t.contains(it, ignoreCase = true) }
     }
 
+    // ------------------------------------------------------ 到期便签查询（v0.1.1 #1）
+
+    /** 到期查询触发词：必须同时含「到期/过期」与便签类名词（防「会员什么时候到期」误短路）。 */
+    private val DUE_NOTE_NOUNS = arrayOf("便签", "待办", "提醒", "note", "todo", "to-do")
+
+    private val DUE_NOTE_CUES = arrayOf("到期", "过期", "due", "expire", "expiring")
+
+    /**
+     * 到期便签查询意图（v0.1.1 #1）：「有什么到期的事/过期便签有哪些」→ 确定性查 until<=今天，
+     * 零模型。便签的 until 由 note 工具 add 时的「有效期至」写入（DDL v3 列在位）。
+     * 双闸：名词+线索缺一不触发——「宽带什么时候到期」不是便签问题。
+     */
+    fun isDueNotes(text: String?): Boolean {
+        val t = Norm.text(text ?: "").jtrim()
+        if (t.isEmpty()) return false
+        if (DUE_NOTE_CUES.none { t.contains(it, ignoreCase = true) }) return false
+        return DUE_NOTE_NOUNS.any { t.contains(it, ignoreCase = true) }
+    }
+
+    // ------------------------------------------------------ 记忆盘点（v0.1.1 #3）
+
+    /** 「你都知道我什么」类盘点问法。刻意不含裸「记住/记得」——那两句归 WriteIntent 写入链。 */
+    private val INVENTORY_CUES = arrayOf(
+        "都知道我什么", "都知道我", "知道我什么", "知道我多少", "了解我什么", "了解我多少",
+        "记得我什么", "记得我哪些", "记住了什么", "记住了哪些", "记忆盘点", "盘点记忆",
+        "我的记忆有哪些", "我的记忆都有", "你还记得什么", "你记得什么", "我的资料",
+        "what do you know about me", "what do you remember about me", "what have you remembered",
+    )
+
+    /** 写入/修改型说法不盘点（「帮我记住…」「改到…」走写入链）。 */
+    private val INVENTORY_WRITE_CUES = arrayOf("帮我记", "帮忙记", "记到", "记进", "写入", "改成", "改到", "帮我设", "remember that", "remind")
+
+    /**
+     * 记忆盘点意图（v0.1.1 #3，信任卖点）：列出事实层全部生效条目，确定性直答零模型。
+     * 「帮我记住X」等写入句由 INVENTORY_WRITE_CUES 挡回（写入链在 stream 里先判 WriteIntent）。
+     */
+    fun isMemoryInventory(text: String?): Boolean {
+        val t = Norm.text(text ?: "").jtrim()
+        if (t.isEmpty()) return false
+        if (INVENTORY_WRITE_CUES.any { t.contains(it, ignoreCase = true) }) return false
+        return INVENTORY_CUES.any { t.contains(it, ignoreCase = true) }
+    }
+
+    // ------------------------------------------------------ 单位换算（v0.1.1 #2）
+
+    /**
+     * 单位换算意图：「5公斤等于多少斤 / 72℉换算成℃」→ UnitConvert 本地换算表确定性直答。
+     * 必须排在 [calc] 之前：换算句常含「等于多少」CALC_CUES，但抽不出二元算式；
+     * 即便抽得出（如 72-32 形态）也必须按换算语义处理，不能当算术。
+     */
+    fun unit(text: String?) = com.pocketorca.bot.core.tools.UnitConvert.convert(text)
+
     /** 倒装便签：「把明天要交电费记到便签」/「将X写到便签」（vc60）。 */
     private val NOTE_INVERT = Regex("(?:把|将)(.+?)(?:记到|记进|记入|写到|写进|写入|加入|加到)便签(.*)$")
 
@@ -143,6 +195,19 @@ object ActionIntent {
         // 带问号的句子不当便签正文（说明这句话里有别的问题要答，交给模型）
         if (QUESTION_CUES.any { content.contains(it, ignoreCase = true) }) return null
         return NoteHit(content)
+    }
+
+    /**
+     * vc90：便签正文的到期时间（毫秒，0=不限期）。取正文里的时间词（今天/明天/周五/X月X日…）
+     * 经 untilMs 绝对化；「所指日结束」编码为次日零点。认不出时间词返回 0（普通便签不进到期清单）。
+     */
+    fun noteUntilMs(text: String?, nowMs: Long): Long {
+        val w = Norm.timeWordIn(text)
+        if (w.isEmpty()) return 0L
+        val direct = Norm.untilMs(w, nowMs)
+        if (direct > 0) return direct
+        // 「12月31日交电费」类：timeWordIn 只回「月日」，回落整句 date 解析（正则锚定全文，安全）
+        return Norm.untilMs(Norm.date(text, nowMs), nowMs)
     }
 
     // ---------------------------------------------------------------- calc
